@@ -1,0 +1,11 @@
+{
+  // Cloudflare Worker serving the built app as static assets. No server code.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "creston-hub",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist",
+    // Any path the app does not have as a file (for example /today) loads the app itself.
+    "not_found_handling": "single-page-application",
+  },
+}

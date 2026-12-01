@@ -1,0 +1,14 @@
+node_modules
+dist
+.wrangler
+playwright-report
+test-results
+*.tsbuildinfo
+.DS_Store
+
+# Environment files hold real values and never enter the repository.
+.env
+.env.*
+!.env.example
+.dev.vars
+.dev.vars.*
