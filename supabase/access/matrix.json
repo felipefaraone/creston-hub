@@ -352,7 +352,7 @@
       "select": "none all none none none",
       "add": "none none none none none",
       "change": "none none none none none",
-      "remove": "none all none none none"
+      "remove": "none none none none none"
     }
   }
 }

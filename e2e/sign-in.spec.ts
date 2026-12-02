@@ -28,7 +28,7 @@ function fakeSession() {
 
 async function simulateSupabase(
   page: Page,
-  opts: { invited?: boolean; codeOk?: boolean; account?: object | null },
+  opts: { invited?: boolean; codeOk?: boolean; account?: object | null | 'offline' },
 ) {
   await page.route(`${SUPABASE}/auth/v1/otp**`, (route) =>
     opts.invited === false
@@ -47,12 +47,15 @@ async function simulateSupabase(
       : route.fulfill({ status: 200, json: fakeSession() }),
   );
   await page.route(`${SUPABASE}/rest/v1/accounts**`, (route) =>
-    opts.account === null
-      ? route.fulfill({ status: 406, json: { code: 'PGRST116', message: 'no rows' } })
-      : route.fulfill({
-          status: 200,
-          json: opts.account ?? { kind: 'resident', person: { full_name: 'Ana Test', nickname: null } },
-        }),
+    opts.account === 'offline'
+      ? route.abort('internetdisconnected')
+      : opts.account === null
+        ? // What the database returns when the rules hide her login row: an empty list.
+          route.fulfill({ status: 200, json: [] })
+        : route.fulfill({
+            status: 200,
+            json: [opts.account ?? { kind: 'resident', person: { full_name: 'Ana Test', nickname: null } }],
+          }),
   );
   await page.route(`${SUPABASE}/auth/v1/logout**`, (route) => route.fulfill({ status: 204 }));
 }
@@ -134,4 +137,25 @@ test('the committee login is greeted as the House Committee', async ({ page }) =
   await page.getByLabel('Code').fill('123456');
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page.getByRole('heading', { name: 'Hello, House Committee' })).toBeVisible();
+});
+
+test('a connection problem after sign in offers to try again, never "no access"', async ({ page }) => {
+  test.setTimeout(60_000);
+  await simulateSupabase(page, { account: 'offline' });
+  await page.goto('/');
+  await page.getByLabel('Your email').fill('ana@example.test');
+  await page.getByRole('button', { name: 'Email me a code' }).click();
+  await page.getByLabel('Code').fill('123456');
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await expect(page.getByRole('heading', { name: 'Cannot connect' })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole('heading', { name: 'No access' })).toHaveCount(0);
+  await page.unroute(`${SUPABASE}/rest/v1/accounts**`);
+  await page.route(`${SUPABASE}/rest/v1/accounts**`, (route) =>
+    route.fulfill({
+      status: 200,
+      json: [{ kind: 'resident', person: { full_name: 'Ana Test', nickname: null } }],
+    }),
+  );
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(page.getByRole('heading', { name: 'Hello, Ana Test' })).toBeVisible();
 });

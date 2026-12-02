@@ -30,7 +30,9 @@ function Page({ title, children }: { title: string; children: React.ReactNode })
 }
 
 function SignedIn({ client, session }: { client: SupabaseClient; session: Session }) {
-  const [account, setAccount] = useState<Account | null | undefined>(undefined);
+  // undefined while loading; null when there is truly no login row; 'error' when it could not be checked.
+  const [account, setAccount] = useState<Account | null | 'error' | undefined>(undefined);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let live = true;
@@ -39,13 +41,14 @@ function SignedIn({ client, session }: { client: SupabaseClient; session: Sessio
       .select('kind, person:people(full_name, nickname)')
       .eq('id', session.user.id)
       .maybeSingle()
-      .then(({ data }) => {
-        if (live) setAccount((data as Account | null) ?? null);
+      .then(({ data, error }) => {
+        if (!live) return;
+        setAccount(error ? 'error' : ((data as Account | null) ?? null));
       });
     return () => {
       live = false;
     };
-  }, [client, session.user.id]);
+  }, [client, session.user.id, attempt]);
 
   const signOut = (
     <button type="button" className={`${quiet} mt-5 self-start`} onClick={() => client.auth.signOut()}>
@@ -57,6 +60,27 @@ function SignedIn({ client, session }: { client: SupabaseClient; session: Sessio
     return (
       <Page title="One moment">
         <p className="m-0 text-t4 text-body">Opening Creston Hub.</p>
+      </Page>
+    );
+  }
+
+  // Could not check (no connection, server trouble): never tell her she has no access.
+  if (account === 'error') {
+    return (
+      <Page title="Cannot connect">
+        <p className="m-0 text-t4 text-body">
+          Creston Hub could not be reached. Check your internet and try again.
+        </p>
+        <button
+          type="button"
+          className={`${quiet} mt-5 self-start`}
+          onClick={() => {
+            setAccount(undefined);
+            setAttempt((n) => n + 1);
+          }}
+        >
+          Try again
+        </button>
       </Page>
     );
   }

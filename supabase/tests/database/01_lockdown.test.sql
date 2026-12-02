@@ -28,7 +28,7 @@ select set_eq(
   $$ select p.proname::text from pg_proc p
      where p.pronamespace = 'public'::regnamespace
        and has_function_privilege('authenticated', p.oid, 'EXECUTE') $$,
-  array['set_my_usual_week', 'set_away', 'cancel_away', 'invite_member'],
+  array['set_my_usual_week', 'set_away', 'cancel_away', 'invite_member', 'cancel_invitation'],
   'Only the usual week, away and invitation functions can be called from the browser'
 );
 
