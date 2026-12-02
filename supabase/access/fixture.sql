@@ -166,6 +166,9 @@ insert into public.photo_queue (person_id, storage_path, status, reviewed_at)
                '10000000-0000-4000-8000-000000000004', '10000000-0000-4000-8000-000000000005',
                '10000000-0000-4000-8000-000000000006');
 
+insert into public.invitations (id, email, kind, person_id) values
+  ('84000000-0000-4000-8000-000000000001', 'test.new.arrival@example.test', 'resident', '10000000-0000-4000-8000-000000000007');
+
 -- ---------------------------------------------------------------------------
 -- Helpers for the tests. They live in pg_temp and vanish with the session.
 -- ---------------------------------------------------------------------------

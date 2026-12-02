@@ -1,6 +1,9 @@
+import { AuthGate } from './auth/AuthGate.tsx';
 import TokensPage from './dev/TokensPage.tsx';
 
-// Until the first real screen exists (M2), the app shows the disposable tokens reference page.
+// The disposable tokens reference page lives at /dev/tokens until the first real screen (M2).
+// Everything else starts at sign in.
 export default function App() {
-  return <TokensPage />;
+  if (window.location.pathname.startsWith('/dev/tokens')) return <TokensPage />;
+  return <AuthGate />;
 }

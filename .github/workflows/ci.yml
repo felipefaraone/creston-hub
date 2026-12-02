@@ -43,6 +43,10 @@ jobs:
 
       - name: Build
         run: npm run build
+        env:
+          # Test values only. The browser tests answer every call to this address themselves.
+          VITE_SUPABASE_URL: https://test-project.supabase.test
+          VITE_SUPABASE_PUBLISHABLE_KEY: test-only-not-a-key
 
       - name: Browser tests
         run: npm run test:e2e

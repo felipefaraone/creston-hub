@@ -3,7 +3,7 @@
 -- by the rule tests generated from supabase/access/rules.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(711);
+select plan(731);
 
 -- Invented rows for the access tests. Never real Creston data.
 -- Copied into every generated access test file by scripts/rls/generate.ts (do not edit the copies).
@@ -172,6 +172,9 @@ insert into public.photo_queue (person_id, storage_path, status, reviewed_at)
   where id in ('10000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000002',
                '10000000-0000-4000-8000-000000000004', '10000000-0000-4000-8000-000000000005',
                '10000000-0000-4000-8000-000000000006');
+
+insert into public.invitations (id, email, kind, person_id) values
+  ('84000000-0000-4000-8000-000000000001', 'test.new.arrival@example.test', 'resident', '10000000-0000-4000-8000-000000000007');
 
 -- ---------------------------------------------------------------------------
 -- Helpers for the tests. They live in pg_temp and vanish with the session.
@@ -1042,6 +1045,28 @@ select is(pg_temp.attempt('20000000-0000-4000-8000-000000000004', $stmt$delete f
 select is(pg_temp.attempt('20000000-0000-4000-8000-000000000005', $stmt$delete from public.audit_log where true$stmt$), 'denied', 'Housekeeping cannot remove audit log entries');
 select is(pg_temp.attempt('20000000-0000-4000-8000-000000000006', $stmt$delete from public.audit_log where true$stmt$), 'denied', 'The cook cannot remove audit log entries');
 select is(pg_temp.attempt('20000000-0000-4000-8000-000000000007', $stmt$delete from public.audit_log where true$stmt$), 'denied', 'The committee login cannot remove audit log entries');
+
+-- invitations: invitations
+select is(pg_temp.count_as('20000000-0000-4000-8000-000000000001', $stmt$select count(*) from public.invitations$stmt$), 0::bigint, 'A resident reads no invitations');
+select is(pg_temp.count_as('20000000-0000-4000-8000-000000000004', $stmt$select count(*) from public.invitations$stmt$), (select count(*) from public.invitations), 'The office reads all invitations');
+select is(pg_temp.count_as('20000000-0000-4000-8000-000000000005', $stmt$select count(*) from public.invitations$stmt$), 0::bigint, 'Housekeeping reads no invitations');
+select is(pg_temp.count_as('20000000-0000-4000-8000-000000000006', $stmt$select count(*) from public.invitations$stmt$), 0::bigint, 'The cook reads no invitations');
+select is(pg_temp.count_as('20000000-0000-4000-8000-000000000007', $stmt$select count(*) from public.invitations$stmt$), 0::bigint, 'The committee login reads no invitations');
+select is(pg_temp.attempt('20000000-0000-4000-8000-000000000001', $stmt$insert into public.invitations (email, kind, person_id) values ('test.other@example.test', 'resident', '10000000-0000-4000-8000-000000000002')$stmt$), 'denied', 'A resident cannot add invitations');
+select is(pg_temp.attempt('20000000-0000-4000-8000-000000000004', $stmt$insert into public.invitations (email, kind, person_id) values ('test.other@example.test', 'resident', '10000000-0000-4000-8000-000000000002')$stmt$), 'denied', 'The office cannot add invitations');
+select is(pg_temp.attempt('20000000-0000-4000-8000-000000000005', $stmt$insert into public.invitations (email, kind, person_id) values ('test.other@example.test', 'resident', '10000000-0000-4000-8000-000000000002')$stmt$), 'denied', 'Housekeeping cannot add invitations');
+select is(pg_temp.attempt('20000000-0000-4000-8000-000000000006', $stmt$insert into public.invitations (email, kind, person_id) values ('test.other@example.test', 'resident', '10000000-0000-4000-8000-000000000002')$stmt$), 'denied', 'The cook cannot add invitations');
+select is(pg_temp.attempt('20000000-0000-4000-8000-000000000007', $stmt$insert into public.invitations (email, kind, person_id) values ('test.other@example.test', 'resident', '10000000-0000-4000-8000-000000000002')$stmt$), 'denied', 'The committee login cannot add invitations');
+select is(pg_temp.attempt('20000000-0000-4000-8000-000000000001', $stmt$update public.invitations set email = email where id = '84000000-0000-4000-8000-000000000001'$stmt$), 'denied', 'A resident cannot change invitations');
+select is(pg_temp.attempt('20000000-0000-4000-8000-000000000004', $stmt$update public.invitations set email = email where id = '84000000-0000-4000-8000-000000000001'$stmt$), 'denied', 'The office cannot change invitations');
+select is(pg_temp.attempt('20000000-0000-4000-8000-000000000005', $stmt$update public.invitations set email = email where id = '84000000-0000-4000-8000-000000000001'$stmt$), 'denied', 'Housekeeping cannot change invitations');
+select is(pg_temp.attempt('20000000-0000-4000-8000-000000000006', $stmt$update public.invitations set email = email where id = '84000000-0000-4000-8000-000000000001'$stmt$), 'denied', 'The cook cannot change invitations');
+select is(pg_temp.attempt('20000000-0000-4000-8000-000000000007', $stmt$update public.invitations set email = email where id = '84000000-0000-4000-8000-000000000001'$stmt$), 'denied', 'The committee login cannot change invitations');
+select is(pg_temp.attempt('20000000-0000-4000-8000-000000000001', $stmt$delete from public.invitations where id = '84000000-0000-4000-8000-000000000001'$stmt$), 'denied', 'A resident cannot remove invitations');
+select is(pg_temp.attempt('20000000-0000-4000-8000-000000000004', $stmt$delete from public.invitations where id = '84000000-0000-4000-8000-000000000001'$stmt$), 'allowed', 'The office can remove invitations');
+select is(pg_temp.attempt('20000000-0000-4000-8000-000000000005', $stmt$delete from public.invitations where id = '84000000-0000-4000-8000-000000000001'$stmt$), 'denied', 'Housekeeping cannot remove invitations');
+select is(pg_temp.attempt('20000000-0000-4000-8000-000000000006', $stmt$delete from public.invitations where id = '84000000-0000-4000-8000-000000000001'$stmt$), 'denied', 'The cook cannot remove invitations');
+select is(pg_temp.attempt('20000000-0000-4000-8000-000000000007', $stmt$delete from public.invitations where id = '84000000-0000-4000-8000-000000000001'$stmt$), 'denied', 'The committee login cannot remove invitations');
 
 select * from finish();
 rollback;

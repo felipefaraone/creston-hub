@@ -343,6 +343,16 @@
       "add": "none none none none none",
       "change": "none none none none none",
       "remove": "none none none none none"
+    },
+    "invitations": {
+      "label": "invitations",
+      "touch": "email",
+      "target": "id = '84000000-0000-4000-8000-000000000001'",
+      "insert": "insert into public.invitations (email, kind, person_id) values ('test.other@example.test', 'resident', '10000000-0000-4000-8000-000000000002')",
+      "select": "none all none none none",
+      "add": "none none none none none",
+      "change": "none none none none none",
+      "remove": "none all none none none"
     }
   }
 }

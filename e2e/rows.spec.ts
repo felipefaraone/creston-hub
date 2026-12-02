@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 // Ported from the prototype's automated checks (doc 12): alignment, row buttons, truncation.
 
 test.beforeEach(async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/dev/tokens');
   await page.evaluate(() => document.fonts.ready);
   await expect(page.locator('[data-row]').first()).toBeVisible();
 });

@@ -13,18 +13,20 @@ test('every design token exists in the running app', async ({ page }) => {
   expect(missing).toEqual([]);
 });
 
-test('the app loads with zero runtime errors', async ({ page }) => {
-  const errors: string[] = [];
-  page.on('pageerror', (e) => errors.push(e.message));
-  page.on('console', (m) => {
-    if (m.type() === 'error') errors.push(m.text());
+for (const path of ['/', '/dev/tokens']) {
+  test(`${path} loads with zero runtime errors`, async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    page.on('console', (m) => {
+      if (m.type() === 'error') errors.push(m.text());
+    });
+    await page.goto(path);
+    await expect(page.locator('#root')).not.toBeEmpty();
+    expect(errors).toEqual([]);
   });
-  await page.goto('/');
-  await expect(page.locator('#root')).not.toBeEmpty();
-  expect(errors).toEqual([]);
-});
+}
 
-test('the app makes no requests to other websites', async ({ page, baseURL }) => {
+test('opening the app makes no requests to other websites', async ({ page, baseURL }) => {
   const origin = new URL(baseURL!).origin;
   const external: string[] = [];
   page.on('request', (r) => {
