@@ -44,6 +44,22 @@ Supabase (Postgres) in Sydney. The schema lives in `supabase/migrations/`, one n
 
 Every table has Row Level Security switched on. Access is granted table by table, each grant arriving with its policies and its tests (document 15). A table with no grant is closed to the browser.
 
+### Who can read and write what
+
+The access table lives in `supabase/access/matrix.json`: one row per table, one cell per account kind (resident, admin, housekeeping, cook, committee) for read, add, change and remove. Tests are generated from it, one per cell, so the table and the database cannot drift apart:
+
+```
+npm run gen:access
+```
+
+That writes:
+
+- `supabase/tests/database/10_access_matrix.test.sql`, one test per cell
+- `supabase/tests/database/1x_*_rules.test.sql`, from the templates in `supabase/access/rules/`, for rules that depend on the row (drafts, deadlines, inboxes, offboarding)
+- `supabase/access/matrix.md`, the readable table for document 15
+
+All three use the invented rows in `supabase/access/fixture.sql`. A unit test fails if any generated file is out of date. To change who can do what: change the policy in a new migration, change the matrix or the rule template, run `npm run gen:access`, and commit all of it together.
+
 Run it locally (needs Docker and the Supabase CLI, version pinned in `.github/workflows/ci.yml`):
 
 ```

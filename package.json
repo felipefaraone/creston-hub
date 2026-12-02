@@ -16,7 +16,8 @@
     "test": "vitest run",
     "test:e2e": "playwright test",
     "check:secrets": "node scripts/check-secrets.ts",
-    "check": "npm run typecheck && npm run lint && npm run check:secrets && npm run test && npm run build && npm run test:e2e"
+    "check": "npm run typecheck && npm run lint && npm run check:secrets && npm run test && npm run build && npm run test:e2e",
+    "gen:access": "node scripts/rls/generate.ts"
   },
   "dependencies": {
     "@fontsource-variable/instrument-sans": "5.3.0",

@@ -2,7 +2,7 @@
 -- Dates are in 2027. 3 March 2027 is a Wednesday (ISO weekday 3). All rows are invented.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(20);
+select plan(21);
 
 insert into public.people (id, full_name) values
   ('00000000-0000-4000-8000-000000000001', 'Test Resident One'),
@@ -158,9 +158,12 @@ select is(
 
 select is_empty(
   $$ select column_name::text from information_schema.columns
-     where table_schema = 'public' and table_name = 'person_diets' and column_name not in ('person_id', 'label') $$,
-  'A dietary label holds the label only, never a reason'
+     where table_schema = 'public' and table_name = 'person_diets' and column_name not in ('person_id', 'diet') $$,
+  'A dietary record holds the code only, never a reason'
 );
+
+select enum_has_labels('public', 'diet_code', array['gluten_free', 'no_beef', 'no_meat', 'no_pork', 'halal'],
+  'Dietary codes are a closed list, so nobody can type a medical reason into one');
 
 select throws_ok(
   $$ insert into public.guest_meals (request_id, host_person_id, on_date, meal, guests)

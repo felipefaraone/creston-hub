@@ -1,4 +1,4 @@
--- Until step 3 opens tables one by one, nothing is reachable from the browser.
+-- What the browser can reach at all. Which rows it reaches is in 10_access_matrix and the rule tests.
 begin;
 create extension if not exists pgtap with schema extensions;
 select plan(6);
@@ -18,23 +18,32 @@ select is_empty(
 
 select is_empty(
   $$ select c.relname::text from pg_class c
-     where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'p', 'v', 'm')
-       and has_table_privilege('authenticated', c.oid, 'SELECT, INSERT, UPDATE, DELETE') $$,
-  'A signed in user has no access to any table yet (step 3 opens them with their policies)'
+     where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'p')
+       and has_table_privilege('authenticated', c.oid, 'SELECT, INSERT, UPDATE, DELETE')
+       and not exists (select 1 from pg_policy p where p.polrelid = c.oid) $$,
+  'Every table a signed in user can reach has at least one rule deciding which rows'
 );
 
-select is_empty(
-  $$ select p.oid::regprocedure::text from pg_proc p
-     where p.pronamespace in ('public'::regnamespace, 'private'::regnamespace)
-       and (has_function_privilege('anon', p.oid, 'EXECUTE')
-            or has_function_privilege('authenticated', p.oid, 'EXECUTE')) $$,
-  'No database function can be called from the browser'
+select set_eq(
+  $$ select p.proname::text from pg_proc p
+     where p.pronamespace = 'public'::regnamespace
+       and has_function_privilege('authenticated', p.oid, 'EXECUTE') $$,
+  array['set_my_usual_week', 'set_away', 'cancel_away'],
+  'Only the usual week and away functions can be called from the browser'
 );
 
 select ok(
   not has_schema_privilege('anon', 'private', 'USAGE')
-  and not has_schema_privilege('authenticated', 'private', 'USAGE'),
-  'The private helper schema is closed to the browser'
+  and not exists (
+    select 1 from pg_proc p
+    where p.pronamespace in ('public'::regnamespace, 'private'::regnamespace)
+      and has_function_privilege('anon', p.oid, 'EXECUTE')
+  )
+  and (select array_agg(p.proname::text order by p.proname) from pg_proc p
+       where p.pronamespace = 'private'::regnamespace
+         and has_function_privilege('authenticated', p.oid, 'EXECUTE'))
+      = array['can_converse', 'duty_key', 'is_kind', 'my_kind', 'my_person'],
+  'A signed out visitor reaches no function; rules use only the five private helpers'
 );
 
 select is_empty(

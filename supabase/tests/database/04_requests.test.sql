@@ -1,11 +1,11 @@
 -- Requests. Hard boundary 1 and the cook's empty inbox are enforced by the database.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(7);
+select plan(8);
 
 select enum_has_labels('public', 'request_kind',
-  array['cover', 'car', 'broken', 'guest', 'meal_feedback', 'message'],
-  'Request types are exactly: cover, car, broken, guest, meal feedback, message');
+  array['cover', 'car', 'broken', 'guest', 'meal_feedback', 'message', 'other'],
+  'Request types are exactly: cover, car, broken, guest, meal feedback, message, something else');
 
 select is_empty(
   $$ select e.enumlabel::text from pg_enum e
@@ -40,8 +40,14 @@ select throws_ok(
 );
 
 select lives_ok(
-  $$ insert into public.requests (kind, route_to, subject) values ('broken', 'admin', 'Test shower tap') $$,
-  'A broken report goes to the office'
+  $$ insert into public.requests (kind, route_to, subject) values ('broken', 'housekeeping', 'Test shower tap') $$,
+  'A broken report goes to housekeeping'
+);
+
+select throws_ok(
+  $$ insert into public.requests (kind, route_to, subject) values ('car', 'housekeeping', 'Test car') $$,
+  '23514', null,
+  'Asking for the car goes to the office, where the dean picks it up'
 );
 
 select * from finish();

@@ -1,0 +1,347 @@
+{
+  "$comment": "Who can read and write what (doc 15 part 2). Cells are listed in the order of 'kinds'. all = every row; own = only her own rows; none = nothing; some = depends on the row, covered by the named rule tests in supabase/access/rules. Changing a cell regenerates the tests: npm run gen:access.",
+  "kinds": ["resident", "admin", "housekeeping", "cook", "committee"],
+  "tables": {
+    "corridors": {
+      "label": "corridors",
+      "touch": "name",
+      "target": "id = '30000000-0000-4000-8000-000000000001'",
+      "insert": "insert into public.corridors (name, colour) values ('Test new corridor', 'red')",
+      "select": "all all all all all",
+      "add": "none all none none none",
+      "change": "none all none none none",
+      "remove": "none all none none none"
+    },
+    "people": {
+      "label": "people in the directory",
+      "owner": "id",
+      "ownerType": "person",
+      "touch": "nickname",
+      "insert": "insert into public.people (full_name) values ('Test new person')",
+      "select": "some all some some some",
+      "add": "none all none none none",
+      "change": "own all own own none",
+      "remove": "none none none none none"
+    },
+    "person_details": {
+      "label": "private details (email, mobile, room, under 18)",
+      "owner": "person_id",
+      "ownerType": "person",
+      "touch": "mobile",
+      "insert": "insert into public.person_details (person_id) values ('10000000-0000-4000-8000-000000000003')",
+      "select": "own all all own none",
+      "add": "none all none none none",
+      "change": "own all own own none",
+      "remove": "none all none none none"
+    },
+    "roles": {
+      "label": "role tags",
+      "touch": "label",
+      "target": "key = 'chaplain'",
+      "insert": "insert into public.roles (key, label) values ('test_role', 'Test role')",
+      "select": "all all all all all",
+      "add": "none all none none none",
+      "change": "none all none none none",
+      "remove": "none all none none none"
+    },
+    "person_roles": {
+      "label": "role tag assignments",
+      "touch": "role_id",
+      "target": "person_id = '10000000-0000-4000-8000-000000000002'",
+      "insert": "insert into public.person_roles (person_id, role_id) select '10000000-0000-4000-8000-000000000001', id from public.roles where key = 'mentor'",
+      "select": "all all all all all",
+      "add": "none all none none none",
+      "change": "none none none none none",
+      "remove": "none all none none none"
+    },
+    "accounts": {
+      "label": "logins",
+      "touch": "kind",
+      "target": "id = '20000000-0000-4000-8000-000000000003'",
+      "insert": "insert into public.accounts (id, kind, person_id) values ('20000000-0000-4000-8000-000000000008', 'resident', '10000000-0000-4000-8000-000000000007')",
+      "select": "all all all all all",
+      "add": "none all none none none",
+      "change": "none all none none none",
+      "remove": "none all none none none"
+    },
+    "duty_types": {
+      "label": "duty types",
+      "touch": "name",
+      "target": "key = 'test_spare'",
+      "insert": "insert into public.duty_types (key, name) values ('test_new', 'Test new duty')",
+      "select": "all all all all all",
+      "add": "none all none none none",
+      "change": "none all none none none",
+      "remove": "none all none none none"
+    },
+    "assignments": {
+      "label": "duties",
+      "owner": "person_id",
+      "ownerType": "person",
+      "touch": "notes",
+      "insert": "insert into public.assignments (duty_type_id, person_id, on_date, published_at) select id, '{owner}', '2100-01-05', now() from public.duty_types where key = 'reception'",
+      "select": "some some some some some",
+      "add": "none some some none none",
+      "change": "none some some none none",
+      "remove": "none some some none none"
+    },
+    "chores": {
+      "label": "chores",
+      "owner": "person_id",
+      "ownerType": "person",
+      "touch": "title",
+      "insert": "insert into public.chores (person_id, title, starts_on, ends_on) values ('{owner}', 'Test new chore', '2100-01-01', '2100-02-01')",
+      "select": "all all all all all",
+      "add": "none none all none none",
+      "change": "none none all none none",
+      "remove": "none none all none none"
+    },
+    "requests": {
+      "label": "requests",
+      "owner": "created_by",
+      "ownerType": "account",
+      "touch": "subject",
+      "insert": "insert into public.requests (kind, route_to, subject, created_by) values ('message', 'admin', 'Test new request', '{me_account}')",
+      "select": "some some some none some",
+      "add": "some some some none some",
+      "change": "some some some none some",
+      "remove": "none all none none none"
+    },
+    "request_messages": {
+      "label": "request conversations",
+      "owner": "author",
+      "ownerType": "account",
+      "touch": "body",
+      "insert": "insert into public.request_messages (request_id, author, body) values ('60000000-0000-4000-8000-000000000002', '{me_account}', 'Test reply')",
+      "select": "some some some none some",
+      "add": "some some some none some",
+      "change": "none none none none none",
+      "remove": "none none none none none"
+    },
+    "meal_patterns": {
+      "label": "usual weeks",
+      "owner": "person_id",
+      "ownerType": "person",
+      "touch": "created_at",
+      "insert": "insert into public.meal_patterns (person_id, applies_from_date, applies_from_meal) values ('{owner}', '2100-01-01', 'breakfast')",
+      "select": "own all all all none",
+      "add": "none none none none none",
+      "change": "none none none none none",
+      "remove": "none none none none none"
+    },
+    "meal_pattern_slots": {
+      "label": "usual week meals",
+      "touch": "variant",
+      "target": "pattern_id = '70000000-0000-4000-8000-000000000002'",
+      "insert": "insert into public.meal_pattern_slots (pattern_id, weekday, meal, variant) values ('70000000-0000-4000-8000-000000000001', 7, 'breakfast', 'normal')",
+      "select": "some all all all none",
+      "add": "none none none none none",
+      "change": "none none none none none",
+      "remove": "none none none none none"
+    },
+    "absences": {
+      "label": "away dates",
+      "owner": "person_id",
+      "ownerType": "person",
+      "touch": "ends_on",
+      "insert": "insert into public.absences (person_id, starts_on, ends_on) values ('{owner}', '2100-03-01', '2100-03-02')",
+      "select": "own all all none none",
+      "add": "none none none none none",
+      "change": "none none none none none",
+      "remove": "none none none none none"
+    },
+    "meal_overrides": {
+      "label": "meal marks",
+      "owner": "person_id",
+      "ownerType": "person",
+      "touch": "eating",
+      "insert": "insert into public.meal_overrides (person_id, on_date, meal, eating, variant) values ('{owner}', '2100-01-10', 'lunch', true, 'normal')",
+      "select": "own all all all none",
+      "add": "own none all none none",
+      "change": "own none all none none",
+      "remove": "own none all none none"
+    },
+    "person_diets": {
+      "label": "dietary codes",
+      "owner": "person_id",
+      "ownerType": "person",
+      "touch": "diet",
+      "insert": "insert into public.person_diets (person_id, diet) values ('{owner}', 'no_pork')",
+      "select": "own all all all none",
+      "add": "none all none none none",
+      "change": "none none none none none",
+      "remove": "none all none none none"
+    },
+    "guest_meals": {
+      "label": "guest meals",
+      "owner": "host_person_id",
+      "ownerType": "person",
+      "touch": "guests",
+      "insert": "insert into public.guest_meals (request_id, host_person_id, on_date, meal, guests) values ('{guest_request}', '{owner}', '2100-01-12', 'dinner', 1)",
+      "select": "own all all all none",
+      "add": "own none all none none",
+      "change": "none none all none none",
+      "remove": "own none all none none"
+    },
+    "events": {
+      "label": "events",
+      "touch": "title",
+      "target": "id = '80000000-0000-4000-8000-000000000002'",
+      "insert": "insert into public.events (title, starts_at) values ('Test new event', '2100-01-01 18:00+11')",
+      "select": "all all all all all",
+      "add": "none all none none all",
+      "change": "none all none none all",
+      "remove": "none all none none all"
+    },
+    "rsvps": {
+      "label": "event answers",
+      "owner": "person_id",
+      "ownerType": "person",
+      "touch": "response",
+      "insert": "insert into public.rsvps (event_id, person_id, response) values ('80000000-0000-4000-8000-000000000002', '{owner}', 'yes')",
+      "select": "all all all all all",
+      "add": "own own own own none",
+      "change": "own own own own none",
+      "remove": "own own own own none"
+    },
+    "notices": {
+      "label": "notices",
+      "owner": "created_by",
+      "ownerType": "account",
+      "touch": "title",
+      "insert": "insert into public.notices (title, expires_at, created_by) values ('Test new notice', '2100-01-01', '{me_account}')",
+      "select": "some all all some all",
+      "add": "none all all none all",
+      "change": "none all own none own",
+      "remove": "none all own none own"
+    },
+    "notice_reads": {
+      "label": "notice read marks",
+      "owner": "account_id",
+      "ownerType": "account",
+      "touch": "read_at",
+      "insert": "insert into public.notice_reads (notice_id, account_id) values ('81000000-0000-4000-8000-000000000003', '{owner}')",
+      "select": "own own own own own",
+      "add": "own own own own own",
+      "change": "none none none none none",
+      "remove": "own own own own own"
+    },
+    "guides": {
+      "label": "guides",
+      "touch": "title",
+      "target": "id = '82000000-0000-4000-8000-000000000002'",
+      "insert": "insert into public.guides (slug, title, review_due_on) values ('test-new', 'Test new guide', '2100-01-01')",
+      "select": "all all all all all",
+      "add": "none all none none none",
+      "change": "none all none none none",
+      "remove": "none all none none none"
+    },
+    "guide_ticks": {
+      "label": "settling in ticks",
+      "owner": "person_id",
+      "ownerType": "person",
+      "touch": "done_at",
+      "insert": "insert into public.guide_ticks (guide_id, person_id) values ('82000000-0000-4000-8000-000000000002', '{owner}')",
+      "select": "own all own own none",
+      "add": "own none none none none",
+      "change": "none none none none none",
+      "remove": "own none none none none"
+    },
+    "laundry_bookings": {
+      "label": "laundry bookings",
+      "owner": "person_id",
+      "ownerType": "person",
+      "touch": "machine",
+      "insert": "insert into public.laundry_bookings (person_id, machine, on_date, starts_at, ends_at) values ('{owner}', 'dryer', '2100-01-05', '08:00', '08:30')",
+      "select": "all all all all all",
+      "add": "own none none none none",
+      "change": "none none none none none",
+      "remove": "own none all none none"
+    },
+    "room_checks": {
+      "label": "room checklists",
+      "owner": "person_id",
+      "ownerType": "person",
+      "touch": "notes",
+      "insert": "insert into public.room_checks (person_id, kind, checked_on) values ('{owner}', 'move_out', '2100-01-01')",
+      "select": "none none all none none",
+      "add": "none none all none none",
+      "change": "none none all none none",
+      "remove": "none none all none none"
+    },
+    "feasts": {
+      "label": "feast days",
+      "touch": "name",
+      "target": "id = '83000000-0000-4000-8000-000000000001'",
+      "insert": "insert into public.feasts (on_date, name) values ('2100-01-01', 'Test new feast')",
+      "select": "all all all all all",
+      "add": "none none all none none",
+      "change": "none none all none none",
+      "remove": "none none all none none"
+    },
+    "settings": {
+      "label": "settings",
+      "touch": "description",
+      "target": "key = 'guest.notice_days'",
+      "insert": "insert into public.settings (key, value, description) values ('test.key', '1', 'Test')",
+      "select": "all all all all all",
+      "add": "none none none none none",
+      "change": "none all none none none",
+      "remove": "none none none none none"
+    },
+    "notifications": {
+      "label": "notifications",
+      "owner": "account_id",
+      "ownerType": "account",
+      "touch": "read_at",
+      "insert": "insert into public.notifications (account_id, kind, title) values ('{owner}', 'notice', 'Test')",
+      "select": "own own own own own",
+      "add": "none none none none none",
+      "change": "own own own own own",
+      "remove": "none none none none none"
+    },
+    "notification_prefs": {
+      "label": "notification switches",
+      "owner": "account_id",
+      "ownerType": "account",
+      "touch": "enabled",
+      "insert": "insert into public.notification_prefs (account_id, kind, enabled) values ('{owner}', 'diary_reminder', false)",
+      "select": "own own own own own",
+      "add": "own own own own own",
+      "change": "own own own own own",
+      "remove": "own own own own own"
+    },
+    "push_subscriptions": {
+      "label": "devices for notifications",
+      "owner": "account_id",
+      "ownerType": "account",
+      "touch": "p256dh",
+      "insert": "insert into public.push_subscriptions (account_id, endpoint, p256dh, auth_key) values ('{owner}', 'https://push.example.test/new', 'k', 'a')",
+      "select": "own own own own own",
+      "add": "own own own own own",
+      "change": "none none none none none",
+      "remove": "own own own own own"
+    },
+    "photo_queue": {
+      "label": "photo approvals",
+      "owner": "person_id",
+      "ownerType": "person",
+      "touch": "storage_path",
+      "insert": "insert into public.photo_queue (person_id, storage_path) values ('{owner}', 'test/new.jpg')",
+      "select": "own all own own none",
+      "add": "own own own own none",
+      "change": "none all none none none",
+      "remove": "none none none none none"
+    },
+    "audit_log": {
+      "label": "audit log entries",
+      "touch": "table_name",
+      "target": "true",
+      "insert": "insert into public.audit_log (action, table_name) values ('insert', 'test')",
+      "select": "none all none none none",
+      "add": "none none none none none",
+      "change": "none none none none none",
+      "remove": "none none none none none"
+    }
+  }
+}
