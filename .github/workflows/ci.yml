@@ -11,6 +11,13 @@ jobs:
   check:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    # Playwright's own image carries the browsers and every system library they need, so the
+    # job never installs anything through apt. (Installing them on the bare runner hung twice on
+    # 2 Dec 2026 on a slow Ubuntu mirror.) The tag must match @playwright/test in package.json;
+    # a unit test enforces it.
+    container:
+      image: mcr.microsoft.com/playwright:v1.65.2-noble
+      options: --user 1001
     steps:
       - uses: actions/checkout@v7
 
@@ -21,9 +28,6 @@ jobs:
 
       - name: Install dependencies
         run: npm ci
-
-      - name: Install test browsers
-        run: npx playwright install --with-deps chromium webkit
 
       - name: Typecheck
         run: npm run typecheck

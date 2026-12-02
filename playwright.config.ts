@@ -4,7 +4,7 @@ import { defineConfig, devices } from '@playwright/test';
 const baseURL = process.env.BASE_URL ?? 'http://localhost:4173';
 
 // LOCAL_CHROME lets a machine that cannot download Playwright's browsers use an installed Chrome.
-// CI downloads its own browsers and leaves this unset.
+// CI runs inside Playwright's own image, which carries the browsers, and leaves this unset.
 const localChrome = process.env.LOCAL_CHROME;
 const chromiumLaunch = localChrome ? { launchOptions: { executablePath: localChrome } } : {};
 
