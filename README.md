@@ -38,6 +38,33 @@ Cloudflare builds and deploys from GitHub on its own. Nothing is deployed by han
 
 Cloudflare settings (build command `npm run build`, deploy command `npx wrangler deploy`) live in the Cloudflare dashboard. The hosting configuration is `wrangler.jsonc`.
 
+## Database
+
+Supabase (Postgres) in Sydney. The schema lives in `supabase/migrations/`, one numbered SQL file per change. Applied migrations are never edited; a change is always a new file. The schema tests (pgTAP) live in `supabase/tests/database/`, one file per area, each test named as the behaviour it protects.
+
+Every table has Row Level Security switched on. Access is granted table by table, each grant arriving with its policies and its tests (document 15). A table with no grant is closed to the browser.
+
+Run it locally (needs Docker and the Supabase CLI, version pinned in `.github/workflows/ci.yml`):
+
+```
+supabase db start
+supabase test db
+```
+
+CI does the same on every push, on a throwaway database. Only when that and the other checks pass, and only for pushes to `m1-foundations` or `main`, CI applies new migrations to the staging project.
+
+The staging address is built inside the workflow from these repository settings (GitHub, Settings, Secrets and variables, Actions). No connection string is ever written in the repository.
+
+| Kind     | Name                  | Holds                                          |
+| -------- | --------------------- | ---------------------------------------------- |
+| Secret   | `STAGING_DB_PASSWORD` | Staging database password                      |
+| Variable | `STAGING_DB_HOST`     | Session pooler host, from Supabase, Connect    |
+| Variable | `STAGING_DB_PORT`     | `5432` (session pooler)                        |
+| Variable | `STAGING_DB_USER`     | `postgres.` followed by the staging project id |
+| Variable | `STAGING_DB_NAME`     | `postgres`                                     |
+
+The session pooler is used because GitHub's machines connect over IPv4 only.
+
 ## Secrets
 
 None in this repository, ever. `.env.example` lists the variable names; values live in the password manager, Cloudflare and GitHub settings. The secret scan fails the build if a key or database password appears. If one is ever committed, rotate it the same day and record it in the credentials register (document 14).
@@ -51,4 +78,5 @@ None in this repository, ever. `.env.example` lists the variable names; values l
 | `src/dev/`        | Disposable pages used during the build. Deleted before launch              |
 | `e2e/`            | Browser tests (Playwright)                                                 |
 | `scripts/`        | Repository checks, such as the secret scan                                 |
+| `supabase/`       | Database migrations, schema tests and the Supabase CLI configuration       |
 | `docs/`           | Backlog, release notes, and a frozen copy of the prototype tokens          |

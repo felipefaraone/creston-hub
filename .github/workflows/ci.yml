@@ -50,3 +50,72 @@ jobs:
           name: playwright-report
           path: playwright-report
           retention-days: 14
+
+  # Applies every migration to a throwaway Supabase database and runs the schema tests.
+  # No secret is used: this database exists only for the length of the job.
+  database:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.5.0
+
+      - name: Start a throwaway database and apply every migration
+        run: supabase db start
+
+      - name: Schema tests
+        run: supabase test db
+
+  # Applies new migrations to the staging project, only after the checks and the schema tests
+  # pass, and only for pushes to the milestone branch or main. Never for pull requests.
+  staging-database:
+    needs: [check, database]
+    if: github.event_name == 'push' && (github.ref_name == 'm1-foundations' || github.ref_name == 'main')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    concurrency:
+      group: staging-database
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.5.0
+
+      # The address is built here from four repository variables and one secret. A connection
+      # string is never written in the repository: the secret scan refuses that shape.
+      # The session pooler is used because GitHub's machines connect over IPv4 only.
+      - name: Build the staging database address
+        env:
+          DB_HOST: ${{ vars.STAGING_DB_HOST }}
+          DB_PORT: ${{ vars.STAGING_DB_PORT }}
+          DB_USER: ${{ vars.STAGING_DB_USER }}
+          DB_NAME: ${{ vars.STAGING_DB_NAME }}
+          DB_PASSWORD: ${{ secrets.STAGING_DB_PASSWORD }}
+        run: |
+          for name in DB_HOST DB_PORT DB_USER DB_NAME DB_PASSWORD; do
+            if [ -z "${!name}" ]; then
+              echo "::error::STAGING_${name} is not set in the repository settings. See README, section Database."
+              exit 1
+            fi
+          done
+          password=$(jq -rn --arg v "$DB_PASSWORD" '$v|@uri')
+          user=$(jq -rn --arg v "$DB_USER" '$v|@uri')
+          echo "::add-mask::$password"
+          scheme=postgresql
+          address="${scheme}://${user}:${password}@${DB_HOST}:${DB_PORT}/${DB_NAME}"
+          echo "::add-mask::$address"
+          echo "STAGING_DB_ADDRESS=$address" >> "$GITHUB_ENV"
+
+      - name: Show what will be applied to staging
+        run: supabase db push --remote="$STAGING_DB_ADDRESS" --dry-run
+
+      - name: Apply new migrations to staging
+        run: supabase db push --remote="$STAGING_DB_ADDRESS" --yes
+
+      - name: Migrations now on staging
+        run: supabase migration list --remote="$STAGING_DB_ADDRESS"

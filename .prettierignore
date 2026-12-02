@@ -5,3 +5,6 @@ test-results
 .wrangler
 package-lock.json
 docs/reference
+
+# Generated and maintained by the Supabase CLI.
+supabase/config.jsonc
