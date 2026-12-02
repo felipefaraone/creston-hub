@@ -61,8 +61,10 @@ function Value({ prefix, name, children }: { prefix: string; name: string; child
   return (
     <div className="flex items-center gap-3 border-b border-line px-[15px] py-[10px] last:border-b-0">
       <span className="w-24 flex-none font-mono text-t5 text-mute">{name}</span>
-      <span className="min-w-0 flex-1">{children}</span>
-      <span className="font-mono text-t5 text-mute">{value}</span>
+      <span className="min-w-0 flex-1 truncate">{children}</span>
+      <span className="max-w-[40%] flex-none truncate text-right font-mono text-t5 text-mute" title={value}>
+        {value}
+      </span>
     </div>
   );
 }
