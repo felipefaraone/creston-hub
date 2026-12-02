@@ -1,1 +1,5 @@
 @import 'tailwindcss';
+@import '@fontsource-variable/instrument-sans/wght.css';
+@import '@fontsource-variable/spline-sans-mono/wght.css';
+@import './tokens.css';
+@import './base.css';

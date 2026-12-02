@@ -1,0 +1,117 @@
+/* Creston Hub design tokens. This file is the design system.
+
+   Source: the :root block of prototype v4.2, frozen in docs/reference/prototype-v4.2-root.css.
+   Prototype names map one to one: --green becomes --color-green, --t3 becomes --text-t3,
+   --gin becomes --spacing-gin, --sans becomes --font-sans.
+
+   One deliberate change from the prototype, decided 2 December 2026:
+   --color-mute is #6E7078 (prototype #82848C) so subtitles and hints meet WCAG AA contrast.
+
+   Everything under "Named from the prototype" was hardcoded in the prototype and is named here
+   with its exact value. Nothing was merged or rounded.
+
+   Two families only, a neo-grotesque and a mono. College green is state and chrome, the three
+   corridor colours are the house's own words, and every action is ink.
+
+   "static" makes every token exist at runtime, even ones no utility uses yet. */
+
+@theme static {
+  /* Reset Tailwind's default palette and breakpoints so only Creston's exist. */
+  --color-*: initial;
+  --breakpoint-*: initial;
+
+  /* ---- From the prototype :root ---- */
+  --color-green: #14472b;
+  --color-green-soft: #ebf1ed;
+  --color-green-mid: #2b6b48;
+  --color-ink: #15171b;
+  --color-body: #3e4149;
+  --color-mute: #6e7078;
+  --color-faint: #a9aab1;
+  --color-paper: #ffffff;
+  --color-wash: #f5f5f2;
+  --color-rule: #e4e3dd;
+  --color-line: #efeee9;
+  --color-yellow: #9c7500;
+  --color-blue: #26518f;
+  --color-red: #8f3a2e;
+  --color-warn: #8a6100;
+  --color-warn-bg: #fcf4e4;
+  --color-ok: #1f6b4a;
+  --color-ok-bg: #e9f3ed;
+
+  --text-t1: 26px;
+  --text-t2: 17px;
+  --text-t3: 15px;
+  --text-t4: 13px;
+  --text-t5: 11.5px;
+  --text-t6: 11px;
+
+  --spacing-gin: 20px;
+  --spacing-gout: 38px;
+
+  --font-sans:
+    'Instrument Sans Variable', 'Instrument Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI',
+    sans-serif;
+  --font-mono:
+    'Spline Sans Mono Variable', 'Spline Sans Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* ---- Named from the prototype: status edges and fills ---- */
+  --color-ok-line: #cbe1d6;
+  --color-warn-line: #efe0be;
+  --color-no-bg: #fbecea;
+  --color-no-line: #f0d5d1;
+  --color-field-error: #fff6f5;
+  --color-green-line: #d8e5dc;
+
+  /* ---- Named from the prototype: colours that lived only in the script ---- */
+  --color-cake: #c8a24a; /* birthdays on calendars and rows */
+  --color-housekeeping: #5b4a2e; /* housekeeping account avatar */
+  --color-on-ink: #ffffff; /* text and icons on ink or green */
+  --color-crop: #111111; /* photo cropper backdrop */
+
+  /* ---- Named from the prototype: overlays and shadows ---- */
+  --color-scrim: rgba(15, 17, 21, 0.34);
+  --color-crop-mask: rgba(15, 17, 21, 0.62);
+  --shadow-menu: 0 14px 36px rgba(15, 17, 21, 0.15);
+  --shadow-dropdown: 0 10px 30px rgba(15, 17, 21, 0.14);
+  --shadow-segment: 0 1px 2px rgba(0, 0, 0, 0.07);
+
+  /* ---- Named from the prototype: corner radii, exact values ---- */
+  --radius-mark: 8px; /* meal marks, dropdown items */
+  --radius-chip: 9px; /* chips, nav items, calendar days, segment buttons */
+  --radius-control: 10px; /* buttons, fields, options, status chips */
+  --radius-box: 11px; /* icon buttons, segments, notes, toasts */
+  --radius-banner: 12px; /* banners, empty states, dropdown menus */
+  --radius-card: 13px; /* cards, tables, calendars, menus */
+  --radius-window: 15px; /* windows on desktop */
+  --radius-sheet: 17px; /* windows on phone, top corners */
+
+  /* ---- Named from the prototype: layout sizes ---- */
+  --spacing-act: 124px; /* every small button and status chip in a row */
+  --spacing-window: 560px; /* windows on desktop */
+  --spacing-side: 246px; /* desktop sidebar */
+  --spacing-col: 700px; /* reading column */
+  --spacing-col-wide: 1160px; /* wide column (tables, staff screens) */
+  --spacing-tap: 44px; /* minimum touch target */
+  --spacing-tap-sm: 36px; /* small button height */
+  --spacing-row: 54px; /* minimum row height */
+
+  /* Phone is below 700px. Windows switch from bottom sheet to centred at 700px.
+     The sidebar replaces the tab bar at 920px. */
+  --breakpoint-tablet: 700px;
+  --breakpoint-desktop: 920px;
+
+  /* ---- Named from the prototype: the big kitchen count ---- */
+  --text-count: 40px;
+
+  /* ---- Named from the prototype: motion ---- */
+  --ease-sheet: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* Motion durations are plain variables: Tailwind has no theme slot for them. */
+:root {
+  --motion-in: 220ms; /* window opens */
+  --motion-out: 160ms; /* window closes */
+  --motion-fade: 180ms; /* overlay fades */
+}

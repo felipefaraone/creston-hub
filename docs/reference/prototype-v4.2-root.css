@@ -1,0 +1,13 @@
+/* Frozen copy of the :root block from prototype v4.2 (index.html, crestonhub.netlify.app), taken 2 December 2026.
+   Reference only: the token parity test compares src/styles/tokens.css against it. Do not edit. */
+:root{
+  --green:#14472B; --green-soft:#EBF1ED; --green-mid:#2B6B48;
+  --ink:#15171B; --body:#3E4149; --mute:#82848C; --faint:#A9AAB1;
+  --paper:#FFFFFF; --wash:#F5F5F2; --rule:#E4E3DD; --line:#EFEEE9;
+  --yellow:#9C7500; --blue:#26518F; --red:#8F3A2E;
+  --warn:#8A6100; --warn-bg:#FCF4E4; --ok:#1F6B4A; --ok-bg:#E9F3ED;
+  --t1:26px; --t2:17px; --t3:15px; --t4:13px; --t5:11.5px; --t6:11px;
+  --gin:20px; --gout:38px;
+  --sans:'Instrument Sans',ui-sans-serif,system-ui,-apple-system,'Segoe UI',sans-serif;
+  --mono:'Spline Sans Mono',ui-monospace,SFMono-Regular,Menlo,monospace;
+}
