@@ -113,8 +113,9 @@ select is_empty(
 select set_eq(
   $$ select key from public.settings where key like 'meal.%' or key like 'guest.%' or key like 'laundry.%' $$,
   array['meal.breakfast.closes', 'meal.packed_lunch.closes', 'meal.lunch.closes', 'meal.dinner.closes',
-        'meal.reminder_minutes_before_close', 'guest.notice_days', 'laundry.opens', 'laundry.closes'],
-  'Meal deadlines, the meal reminder, guest notice and laundry hours are settings, not constants'
+        'meal.reminder_minutes_before_close', 'guest.notice_days', 'laundry.opens', 'laundry.closes',
+        'laundry.max_days_ahead', 'laundry.max_future_bookings'],
+  'Meal deadlines, the meal reminder, guest notice, laundry hours and laundry limits are settings, not constants'
 );
 
 select is(

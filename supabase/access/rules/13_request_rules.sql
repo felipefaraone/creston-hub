@@ -4,7 +4,7 @@
 -- to office.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(27);
+select plan(31);
 
 -- @fixture
 
@@ -51,6 +51,15 @@ select is(pg_temp.attempt('20000000-0000-4000-8000-000000000001',
   $$insert into public.requests (kind, route_to, subject, created_by) values ('message', 'admin', 'Test', '20000000-0000-4000-8000-000000000002')$$),
   'denied', 'Nobody can ask in someone else''s name');
 
+select ok(pg_temp.error_as('20000000-0000-4000-8000-000000000001',
+  $$insert into public.requests (kind, route_to, subject, created_by, assignment_id, body) values ('cover', 'admin', 'Test cover', '20000000-0000-4000-8000-000000000001', '50000000-0000-4000-8000-000000000001', 'I am unwell')$$)
+  like '%requests_cover_has_no_text_or_photo%',
+  'A cover request carries no text, so other residents never read her reason');
+select is(pg_temp.value_as('20000000-0000-4000-8000-000000000001',
+  $$insert into public.requests (kind, route_to, subject, created_by, assignment_id) values ('cover', 'admin', 'Test cover', '20000000-0000-4000-8000-000000000001', '50000000-0000-4000-8000-000000000004')$$,
+  $$select route_to::text from public.requests where assignment_id = '50000000-0000-4000-8000-000000000004'$$),
+  'housekeeping', 'Cover for a kitchen shift goes to housekeeping, whatever inbox the asker picks');
+
 -- Changing a request
 select is(pg_temp.value_as('20000000-0000-4000-8000-000000000001',
   $$update public.requests set status = 'withdrawn' where id = '60000000-0000-4000-8000-000000000001'$$,
@@ -74,6 +83,14 @@ select is(pg_temp.attempt('20000000-0000-4000-8000-000000000005',
 select is(pg_temp.attempt('20000000-0000-4000-8000-000000000004',
   $$update public.requests set owner = '20000000-0000-4000-8000-000000000004', status = 'claimed' where id = '60000000-0000-4000-8000-000000000003'$$),
   'allowed', 'The office can claim any request');
+
+select is(pg_temp.error_as('20000000-0000-4000-8000-000000000005',
+  $$update public.requests set about_person_id = '10000000-0000-4000-8000-000000000001' where id = '60000000-0000-4000-8000-000000000003'$$),
+  'Who a request is from or about, its kind and its duty cannot change',
+  'Housekeeping cannot change who a request is about, which would show it to someone else');
+select is(pg_temp.error_as('20000000-0000-4000-8000-000000000005',
+  $$update public.requests set route_to = 'admin' where id = '60000000-0000-4000-8000-000000000003'$$),
+  'Only the office can move a request to another inbox', 'Housekeeping cannot move a request to the office inbox');
 
 -- Conversations
 select is(pg_temp.count_as('20000000-0000-4000-8000-000000000001',

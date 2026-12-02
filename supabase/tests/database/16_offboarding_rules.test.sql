@@ -4,7 +4,7 @@
 -- dependence on her session ending.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(8);
+select plan(14);
 
 -- Invented rows for the access tests. Never real Creston data.
 -- Copied into every generated access test file by scripts/rls/generate.ts (do not edit the copies).
@@ -44,6 +44,7 @@ insert into public.accounts (id, kind, person_id) values
 insert into public.person_details (person_id, mobile, room) values
   ('10000000-0000-4000-8000-000000000001', '+61400000001', 'T1'),
   ('10000000-0000-4000-8000-000000000002', '+61400000002', 'T2'),
+  ('10000000-0000-4000-8000-000000000003', '+61400000003', 'T3'),
   ('10000000-0000-4000-8000-000000000004', '+61400000004', null),
   ('10000000-0000-4000-8000-000000000005', '+61400000005', null),
   ('10000000-0000-4000-8000-000000000006', '+61400000006', null);
@@ -87,8 +88,8 @@ insert into public.request_messages (request_id, author, body) values
   ('60000000-0000-4000-8000-000000000005', '20000000-0000-4000-8000-000000000005', 'Test note from housekeeping');
 
 insert into public.meal_patterns (id, person_id, applies_from_date, applies_from_meal) values
-  ('70000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000001', '2099-01-01', 'breakfast'),
-  ('70000000-0000-4000-8000-000000000002', '10000000-0000-4000-8000-000000000002', '2099-01-01', 'breakfast');
+  ('70000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000001', '2026-01-01', 'breakfast'),
+  ('70000000-0000-4000-8000-000000000002', '10000000-0000-4000-8000-000000000002', '2026-01-01', 'breakfast');
 insert into public.meal_pattern_slots (pattern_id, weekday, meal, variant) values
   ('70000000-0000-4000-8000-000000000001', 1, 'dinner', 'normal'),
   ('70000000-0000-4000-8000-000000000002', 1, 'dinner', 'late');
@@ -103,15 +104,18 @@ insert into public.meal_overrides (person_id, on_date, meal, eating, variant) va
 
 insert into public.person_diets (person_id, diet) values
   ('10000000-0000-4000-8000-000000000001', 'halal'),
-  ('10000000-0000-4000-8000-000000000002', 'gluten_free');
+  ('10000000-0000-4000-8000-000000000002', 'gluten_free'),
+  ('10000000-0000-4000-8000-000000000003', 'no_pork');
 
 insert into public.guest_meals (request_id, host_person_id, on_date, meal, guests) values
   ('60000000-0000-4000-8000-000000000006', '10000000-0000-4000-8000-000000000001', '2099-01-12', 'dinner', 1),
   ('60000000-0000-4000-8000-000000000007', '10000000-0000-4000-8000-000000000002', '2099-01-12', 'dinner', 2);
 
-insert into public.events (id, title, starts_at) values
-  ('80000000-0000-4000-8000-000000000001', 'Test formal dinner', '2099-03-20 18:00+11'),
-  ('80000000-0000-4000-8000-000000000002', 'Test talk', '2099-03-21 19:00+11');
+-- e2's author is R2 only so that "someone else's event" exists for every actor.
+insert into public.events (id, title, starts_at, created_by) values
+  ('80000000-0000-4000-8000-000000000001', 'Test formal dinner', '2099-03-20 18:00+11', '20000000-0000-4000-8000-000000000004'),
+  ('80000000-0000-4000-8000-000000000002', 'Test talk', '2099-03-21 19:00+11', '20000000-0000-4000-8000-000000000002'),
+  ('80000000-0000-4000-8000-000000000004', 'Test committee social', '2099-03-22 19:00+11', '20000000-0000-4000-8000-000000000007');
 
 insert into public.rsvps (event_id, person_id, response)
   select '80000000-0000-4000-8000-000000000001', id, 'yes' from public.people
@@ -120,12 +124,12 @@ insert into public.rsvps (event_id, person_id, response)
                '10000000-0000-4000-8000-000000000006');
 
 insert into public.notices (id, title, published_at, expires_at, created_by) values
-  ('81000000-0000-4000-8000-000000000001', 'Test live notice', '2026-01-01', '2099-01-01', '20000000-0000-4000-8000-000000000004'),
+  ('81000000-0000-4000-8000-000000000001', 'Test live notice', now() - interval '1 day', now() + interval '30 days', '20000000-0000-4000-8000-000000000004'),
   ('81000000-0000-4000-8000-000000000002', 'Test expired notice', '2000-01-01', '2001-01-01', '20000000-0000-4000-8000-000000000004'),
-  ('81000000-0000-4000-8000-000000000003', 'Test housekeeping notice', '2026-01-01', '2099-01-01', '20000000-0000-4000-8000-000000000005'),
-  ('81000000-0000-4000-8000-000000000004', 'Test committee notice', '2026-01-01', '2099-01-01', '20000000-0000-4000-8000-000000000007'),
+  ('81000000-0000-4000-8000-000000000003', 'Test housekeeping notice', now() - interval '1 day', now() + interval '30 days', '20000000-0000-4000-8000-000000000005'),
+  ('81000000-0000-4000-8000-000000000004', 'Test committee notice', now() - interval '1 day', now() + interval '30 days', '20000000-0000-4000-8000-000000000007'),
   -- Not something a resident can publish; present so "someone else's notice" exists for every actor.
-  ('81000000-0000-4000-8000-000000000005', 'Test notice by two', '2026-01-01', '2099-01-01', '20000000-0000-4000-8000-000000000002');
+  ('81000000-0000-4000-8000-000000000005', 'Test notice by two', now() - interval '1 day', now() + interval '30 days', '20000000-0000-4000-8000-000000000002');
 
 insert into public.notice_reads (notice_id, account_id)
   select '81000000-0000-4000-8000-000000000001', id from public.accounts where id <> '20000000-0000-4000-8000-000000000003';
@@ -165,7 +169,7 @@ insert into public.push_subscriptions (account_id, endpoint, p256dh, auth_key)
   where id <> '20000000-0000-4000-8000-000000000003';
 
 insert into public.photo_queue (person_id, storage_path, status, reviewed_at)
-  select id, 'test/' || id || '.jpg', 'approved', now() from public.people
+  select id, id || '/test.jpg', 'approved', now() from public.people
   where id in ('10000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000002',
                '10000000-0000-4000-8000-000000000004', '10000000-0000-4000-8000-000000000005',
                '10000000-0000-4000-8000-000000000006');
@@ -285,12 +289,29 @@ select is(
   0::numeric,
   'Someone signed in to Supabase but never given a login by the office reads nothing');
 
+select is(pg_temp.attempt('20000000-0000-4000-8000-000000000003',
+  $$insert into public.rsvps (event_id, person_id, response) values ('80000000-0000-4000-8000-000000000002', '10000000-0000-4000-8000-000000000003', 'yes')$$),
+  'denied', 'Someone who has left cannot answer an event');
+select is(pg_temp.attempt('20000000-0000-4000-8000-000000000003',
+  $$insert into public.laundry_bookings (person_id, machine, on_date, starts_at, ends_at) values ('10000000-0000-4000-8000-000000000003', 'dryer', (now() at time zone 'Australia/Sydney')::date + 1, '22:00', '22:30')$$),
+  'denied', 'Someone who has left cannot book the laundry');
+select is(pg_temp.attempt('20000000-0000-4000-8000-000000000003',
+  $$insert into public.push_subscriptions (account_id, endpoint, p256dh, auth_key) values ('20000000-0000-4000-8000-000000000003', 'https://push.example.test/left', 'k', 'a')$$),
+  'denied', 'Someone who has left cannot register a device for notifications');
+
 update public.people set active = false, deactivated_at = now() where id = '10000000-0000-4000-8000-000000000002';
 select is(pg_temp.count_as('20000000-0000-4000-8000-000000000002', 'select count(*) from public.people'), 0::bigint,
   'Deactivating a resident takes effect immediately, not when her session ends');
 select is(pg_temp.count_as('20000000-0000-4000-8000-000000000001',
   $$select count(*) from public.people where id = '10000000-0000-4000-8000-000000000002'$$), 0::bigint,
   'Once deactivated, she disappears from everyone else''s directory');
+
+select is((select count(*) from public.assignments where person_id = '10000000-0000-4000-8000-000000000002'), 0::bigint,
+  'Deactivating a resident removes her future duties');
+select is((select count(*) from public.laundry_bookings where person_id = '10000000-0000-4000-8000-000000000002'), 0::bigint,
+  'Deactivating a resident frees her laundry slots');
+select is((select count(*) from public.push_subscriptions where account_id = '20000000-0000-4000-8000-000000000002'), 0::bigint,
+  'Deactivating a resident stops notifications to her devices');
 
 delete from public.accounts where id = '20000000-0000-4000-8000-000000000007';
 select is(pg_temp.count_as('20000000-0000-4000-8000-000000000007', 'select count(*) from public.events'), 0::bigint,

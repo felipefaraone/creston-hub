@@ -3,7 +3,7 @@
 -- dependence on her session ending.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(8);
+select plan(14);
 
 -- @fixture
 
@@ -27,12 +27,29 @@ select is(
   0::numeric,
   'Someone signed in to Supabase but never given a login by the office reads nothing');
 
+select is(pg_temp.attempt('20000000-0000-4000-8000-000000000003',
+  $$insert into public.rsvps (event_id, person_id, response) values ('80000000-0000-4000-8000-000000000002', '10000000-0000-4000-8000-000000000003', 'yes')$$),
+  'denied', 'Someone who has left cannot answer an event');
+select is(pg_temp.attempt('20000000-0000-4000-8000-000000000003',
+  $$insert into public.laundry_bookings (person_id, machine, on_date, starts_at, ends_at) values ('10000000-0000-4000-8000-000000000003', 'dryer', (now() at time zone 'Australia/Sydney')::date + 1, '22:00', '22:30')$$),
+  'denied', 'Someone who has left cannot book the laundry');
+select is(pg_temp.attempt('20000000-0000-4000-8000-000000000003',
+  $$insert into public.push_subscriptions (account_id, endpoint, p256dh, auth_key) values ('20000000-0000-4000-8000-000000000003', 'https://push.example.test/left', 'k', 'a')$$),
+  'denied', 'Someone who has left cannot register a device for notifications');
+
 update public.people set active = false, deactivated_at = now() where id = '10000000-0000-4000-8000-000000000002';
 select is(pg_temp.count_as('20000000-0000-4000-8000-000000000002', 'select count(*) from public.people'), 0::bigint,
   'Deactivating a resident takes effect immediately, not when her session ends');
 select is(pg_temp.count_as('20000000-0000-4000-8000-000000000001',
   $$select count(*) from public.people where id = '10000000-0000-4000-8000-000000000002'$$), 0::bigint,
   'Once deactivated, she disappears from everyone else''s directory');
+
+select is((select count(*) from public.assignments where person_id = '10000000-0000-4000-8000-000000000002'), 0::bigint,
+  'Deactivating a resident removes her future duties');
+select is((select count(*) from public.laundry_bookings where person_id = '10000000-0000-4000-8000-000000000002'), 0::bigint,
+  'Deactivating a resident frees her laundry slots');
+select is((select count(*) from public.push_subscriptions where account_id = '20000000-0000-4000-8000-000000000002'), 0::bigint,
+  'Deactivating a resident stops notifications to her devices');
 
 delete from public.accounts where id = '20000000-0000-4000-8000-000000000007';
 select is(pg_temp.count_as('20000000-0000-4000-8000-000000000007', 'select count(*) from public.events'), 0::bigint,

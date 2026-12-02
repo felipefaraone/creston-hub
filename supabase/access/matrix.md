@@ -7,7 +7,7 @@ Every member check also requires the person to be active: someone who has left r
 |---|---|---|---|---|---|
 | `corridors` (corridors) | read all | read all, add all, change all, remove all | read all | read all | read all |
 | `people` (people in the directory) | read by rule, change own | read all, add all, change all | read by rule, change own | read by rule, change own | read by rule |
-| `person_details` (private details (email, mobile, room, under 18)) | read own, change own | read all, add all, change all, remove all | read all, change own | read own, change own | nothing |
+| `person_details` (private details (email, mobile, room, under 18)) | read own, change own | read all, add all, change all, remove all | read by rule, change own | read own, change own | nothing |
 | `roles` (role tags) | read all | read all, add all, change all, remove all | read all | read all | read all |
 | `person_roles` (role tag assignments) | read all | read all, add all, remove all | read all | read all | read all |
 | `accounts` (logins) | read all | read all, add all, change all, remove all | read all | read all | read all |
@@ -20,9 +20,9 @@ Every member check also requires the person to be active: someone who has left r
 | `meal_pattern_slots` (usual week meals) | read by rule | read all | read all | read all | nothing |
 | `absences` (away dates) | read own | read all | read all | nothing | nothing |
 | `meal_overrides` (meal marks) | read own, add own, change own, remove own | read all | read all, add all, change all, remove all | read all | nothing |
-| `person_diets` (dietary codes) | read own | read all, add all, remove all | read all | read all | nothing |
+| `person_diets` (dietary codes) | read own | read all, add all, remove all | read by rule | read by rule | nothing |
 | `guest_meals` (guest meals) | read own, add own, remove own | read all | read all, add all, change all, remove all | read all | nothing |
-| `events` (events) | read all | read all, add all, change all, remove all | read all | read all | read all, add all, change all, remove all |
+| `events` (events) | read all | read all, add own, change all, remove all | read all | read all | read all, add own, change own, remove own |
 | `rsvps` (event answers) | read all, add own, change own, remove own | read all, add own, change own, remove own | read all, add own, change own, remove own | read all, add own, change own, remove own | read all |
 | `notices` (notices) | read by rule | read all, add all, change all, remove all | read all, add all, change own, remove own | read by rule | read all, add all, change own, remove own |
 | `notice_reads` (notice read marks) | read own, add own, remove own | read own, add own, remove own | read own, add own, remove own | read own, add own, remove own | read own, add own, remove own |

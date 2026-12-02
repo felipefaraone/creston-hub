@@ -3,7 +3,7 @@
 -- by the rule tests generated from supabase/access/rules.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(710);
+select plan(711);
 
 -- Invented rows for the access tests. Never real Creston data.
 -- Copied into every generated access test file by scripts/rls/generate.ts (do not edit the copies).
@@ -43,6 +43,7 @@ insert into public.accounts (id, kind, person_id) values
 insert into public.person_details (person_id, mobile, room) values
   ('10000000-0000-4000-8000-000000000001', '+61400000001', 'T1'),
   ('10000000-0000-4000-8000-000000000002', '+61400000002', 'T2'),
+  ('10000000-0000-4000-8000-000000000003', '+61400000003', 'T3'),
   ('10000000-0000-4000-8000-000000000004', '+61400000004', null),
   ('10000000-0000-4000-8000-000000000005', '+61400000005', null),
   ('10000000-0000-4000-8000-000000000006', '+61400000006', null);
@@ -86,8 +87,8 @@ insert into public.request_messages (request_id, author, body) values
   ('60000000-0000-4000-8000-000000000005', '20000000-0000-4000-8000-000000000005', 'Test note from housekeeping');
 
 insert into public.meal_patterns (id, person_id, applies_from_date, applies_from_meal) values
-  ('70000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000001', '2099-01-01', 'breakfast'),
-  ('70000000-0000-4000-8000-000000000002', '10000000-0000-4000-8000-000000000002', '2099-01-01', 'breakfast');
+  ('70000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000001', '2026-01-01', 'breakfast'),
+  ('70000000-0000-4000-8000-000000000002', '10000000-0000-4000-8000-000000000002', '2026-01-01', 'breakfast');
 insert into public.meal_pattern_slots (pattern_id, weekday, meal, variant) values
   ('70000000-0000-4000-8000-000000000001', 1, 'dinner', 'normal'),
   ('70000000-0000-4000-8000-000000000002', 1, 'dinner', 'late');
@@ -102,15 +103,18 @@ insert into public.meal_overrides (person_id, on_date, meal, eating, variant) va
 
 insert into public.person_diets (person_id, diet) values
   ('10000000-0000-4000-8000-000000000001', 'halal'),
-  ('10000000-0000-4000-8000-000000000002', 'gluten_free');
+  ('10000000-0000-4000-8000-000000000002', 'gluten_free'),
+  ('10000000-0000-4000-8000-000000000003', 'no_pork');
 
 insert into public.guest_meals (request_id, host_person_id, on_date, meal, guests) values
   ('60000000-0000-4000-8000-000000000006', '10000000-0000-4000-8000-000000000001', '2099-01-12', 'dinner', 1),
   ('60000000-0000-4000-8000-000000000007', '10000000-0000-4000-8000-000000000002', '2099-01-12', 'dinner', 2);
 
-insert into public.events (id, title, starts_at) values
-  ('80000000-0000-4000-8000-000000000001', 'Test formal dinner', '2099-03-20 18:00+11'),
-  ('80000000-0000-4000-8000-000000000002', 'Test talk', '2099-03-21 19:00+11');
+-- e2's author is R2 only so that "someone else's event" exists for every actor.
+insert into public.events (id, title, starts_at, created_by) values
+  ('80000000-0000-4000-8000-000000000001', 'Test formal dinner', '2099-03-20 18:00+11', '20000000-0000-4000-8000-000000000004'),
+  ('80000000-0000-4000-8000-000000000002', 'Test talk', '2099-03-21 19:00+11', '20000000-0000-4000-8000-000000000002'),
+  ('80000000-0000-4000-8000-000000000004', 'Test committee social', '2099-03-22 19:00+11', '20000000-0000-4000-8000-000000000007');
 
 insert into public.rsvps (event_id, person_id, response)
   select '80000000-0000-4000-8000-000000000001', id, 'yes' from public.people
@@ -119,12 +123,12 @@ insert into public.rsvps (event_id, person_id, response)
                '10000000-0000-4000-8000-000000000006');
 
 insert into public.notices (id, title, published_at, expires_at, created_by) values
-  ('81000000-0000-4000-8000-000000000001', 'Test live notice', '2026-01-01', '2099-01-01', '20000000-0000-4000-8000-000000000004'),
+  ('81000000-0000-4000-8000-000000000001', 'Test live notice', now() - interval '1 day', now() + interval '30 days', '20000000-0000-4000-8000-000000000004'),
   ('81000000-0000-4000-8000-000000000002', 'Test expired notice', '2000-01-01', '2001-01-01', '20000000-0000-4000-8000-000000000004'),
-  ('81000000-0000-4000-8000-000000000003', 'Test housekeeping notice', '2026-01-01', '2099-01-01', '20000000-0000-4000-8000-000000000005'),
-  ('81000000-0000-4000-8000-000000000004', 'Test committee notice', '2026-01-01', '2099-01-01', '20000000-0000-4000-8000-000000000007'),
+  ('81000000-0000-4000-8000-000000000003', 'Test housekeeping notice', now() - interval '1 day', now() + interval '30 days', '20000000-0000-4000-8000-000000000005'),
+  ('81000000-0000-4000-8000-000000000004', 'Test committee notice', now() - interval '1 day', now() + interval '30 days', '20000000-0000-4000-8000-000000000007'),
   -- Not something a resident can publish; present so "someone else's notice" exists for every actor.
-  ('81000000-0000-4000-8000-000000000005', 'Test notice by two', '2026-01-01', '2099-01-01', '20000000-0000-4000-8000-000000000002');
+  ('81000000-0000-4000-8000-000000000005', 'Test notice by two', now() - interval '1 day', now() + interval '30 days', '20000000-0000-4000-8000-000000000002');
 
 insert into public.notice_reads (notice_id, account_id)
   select '81000000-0000-4000-8000-000000000001', id from public.accounts where id <> '20000000-0000-4000-8000-000000000003';
@@ -164,7 +168,7 @@ insert into public.push_subscriptions (account_id, endpoint, p256dh, auth_key)
   where id <> '20000000-0000-4000-8000-000000000003';
 
 insert into public.photo_queue (person_id, storage_path, status, reviewed_at)
-  select id, 'test/' || id || '.jpg', 'approved', now() from public.people
+  select id, id || '/test.jpg', 'approved', now() from public.people
   where id in ('10000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000002',
                '10000000-0000-4000-8000-000000000004', '10000000-0000-4000-8000-000000000005',
                '10000000-0000-4000-8000-000000000006');
@@ -311,15 +315,14 @@ select is(pg_temp.attempt('20000000-0000-4000-8000-000000000007', $stmt$delete f
 select is(pg_temp.count_as('20000000-0000-4000-8000-000000000001', $stmt$select count(*) from public.person_details where person_id is distinct from '10000000-0000-4000-8000-000000000001'$stmt$), 0::bigint, 'A resident reads no one else''s private details (email, mobile, room, under 18)');
 select is(pg_temp.count_as('20000000-0000-4000-8000-000000000001', $stmt$select count(*) from public.person_details where person_id = '10000000-0000-4000-8000-000000000001'$stmt$), (select count(*) from public.person_details where person_id = '10000000-0000-4000-8000-000000000001'), 'A resident reads her own private details (email, mobile, room, under 18)');
 select is(pg_temp.count_as('20000000-0000-4000-8000-000000000004', $stmt$select count(*) from public.person_details$stmt$), (select count(*) from public.person_details), 'The office reads all private details (email, mobile, room, under 18)');
-select is(pg_temp.count_as('20000000-0000-4000-8000-000000000005', $stmt$select count(*) from public.person_details$stmt$), (select count(*) from public.person_details), 'Housekeeping reads all private details (email, mobile, room, under 18)');
 select is(pg_temp.count_as('20000000-0000-4000-8000-000000000006', $stmt$select count(*) from public.person_details where person_id is distinct from '10000000-0000-4000-8000-000000000006'$stmt$), 0::bigint, 'The cook reads no one else''s private details (email, mobile, room, under 18)');
 select is(pg_temp.count_as('20000000-0000-4000-8000-000000000006', $stmt$select count(*) from public.person_details where person_id = '10000000-0000-4000-8000-000000000006'$stmt$), (select count(*) from public.person_details where person_id = '10000000-0000-4000-8000-000000000006'), 'The cook reads her own private details (email, mobile, room, under 18)');
 select is(pg_temp.count_as('20000000-0000-4000-8000-000000000007', $stmt$select count(*) from public.person_details$stmt$), 0::bigint, 'The committee login reads no private details (email, mobile, room, under 18)');
-select is(pg_temp.attempt('20000000-0000-4000-8000-000000000001', $stmt$insert into public.person_details (person_id) values ('10000000-0000-4000-8000-000000000003')$stmt$), 'denied', 'A resident cannot add private details (email, mobile, room, under 18)');
-select is(pg_temp.attempt('20000000-0000-4000-8000-000000000004', $stmt$insert into public.person_details (person_id) values ('10000000-0000-4000-8000-000000000003')$stmt$), 'allowed', 'The office can add private details (email, mobile, room, under 18)');
-select is(pg_temp.attempt('20000000-0000-4000-8000-000000000005', $stmt$insert into public.person_details (person_id) values ('10000000-0000-4000-8000-000000000003')$stmt$), 'denied', 'Housekeeping cannot add private details (email, mobile, room, under 18)');
-select is(pg_temp.attempt('20000000-0000-4000-8000-000000000006', $stmt$insert into public.person_details (person_id) values ('10000000-0000-4000-8000-000000000003')$stmt$), 'denied', 'The cook cannot add private details (email, mobile, room, under 18)');
-select is(pg_temp.attempt('20000000-0000-4000-8000-000000000007', $stmt$insert into public.person_details (person_id) values ('10000000-0000-4000-8000-000000000003')$stmt$), 'denied', 'The committee login cannot add private details (email, mobile, room, under 18)');
+select is(pg_temp.attempt('20000000-0000-4000-8000-000000000001', $stmt$insert into public.person_details (person_id) values ('10000000-0000-4000-8000-000000000007')$stmt$), 'denied', 'A resident cannot add private details (email, mobile, room, under 18)');
+select is(pg_temp.attempt('20000000-0000-4000-8000-000000000004', $stmt$insert into public.person_details (person_id) values ('10000000-0000-4000-8000-000000000007')$stmt$), 'allowed', 'The office can add private details (email, mobile, room, under 18)');
+select is(pg_temp.attempt('20000000-0000-4000-8000-000000000005', $stmt$insert into public.person_details (person_id) values ('10000000-0000-4000-8000-000000000007')$stmt$), 'denied', 'Housekeeping cannot add private details (email, mobile, room, under 18)');
+select is(pg_temp.attempt('20000000-0000-4000-8000-000000000006', $stmt$insert into public.person_details (person_id) values ('10000000-0000-4000-8000-000000000007')$stmt$), 'denied', 'The cook cannot add private details (email, mobile, room, under 18)');
+select is(pg_temp.attempt('20000000-0000-4000-8000-000000000007', $stmt$insert into public.person_details (person_id) values ('10000000-0000-4000-8000-000000000007')$stmt$), 'denied', 'The committee login cannot add private details (email, mobile, room, under 18)');
 select is(pg_temp.attempt('20000000-0000-4000-8000-000000000001', $stmt$update public.person_details set mobile = mobile where person_id = '10000000-0000-4000-8000-000000000001'$stmt$), 'allowed', 'A resident can change her own private details (email, mobile, room, under 18)');
 select is(pg_temp.attempt('20000000-0000-4000-8000-000000000001', $stmt$update public.person_details set mobile = mobile where person_id = '10000000-0000-4000-8000-000000000002'$stmt$), 'denied', 'A resident cannot change private details (email, mobile, room, under 18) for someone else');
 select is(pg_temp.attempt('20000000-0000-4000-8000-000000000004', $stmt$update public.person_details set mobile = mobile where person_id = '10000000-0000-4000-8000-000000000002'$stmt$), 'allowed', 'The office can change private details (email, mobile, room, under 18)');
@@ -576,8 +579,6 @@ select is(pg_temp.attempt('20000000-0000-4000-8000-000000000007', $stmt$delete f
 select is(pg_temp.count_as('20000000-0000-4000-8000-000000000001', $stmt$select count(*) from public.person_diets where person_id is distinct from '10000000-0000-4000-8000-000000000001'$stmt$), 0::bigint, 'A resident reads no one else''s dietary codes');
 select is(pg_temp.count_as('20000000-0000-4000-8000-000000000001', $stmt$select count(*) from public.person_diets where person_id = '10000000-0000-4000-8000-000000000001'$stmt$), (select count(*) from public.person_diets where person_id = '10000000-0000-4000-8000-000000000001'), 'A resident reads her own dietary codes');
 select is(pg_temp.count_as('20000000-0000-4000-8000-000000000004', $stmt$select count(*) from public.person_diets$stmt$), (select count(*) from public.person_diets), 'The office reads all dietary codes');
-select is(pg_temp.count_as('20000000-0000-4000-8000-000000000005', $stmt$select count(*) from public.person_diets$stmt$), (select count(*) from public.person_diets), 'Housekeeping reads all dietary codes');
-select is(pg_temp.count_as('20000000-0000-4000-8000-000000000006', $stmt$select count(*) from public.person_diets$stmt$), (select count(*) from public.person_diets), 'The cook reads all dietary codes');
 select is(pg_temp.count_as('20000000-0000-4000-8000-000000000007', $stmt$select count(*) from public.person_diets$stmt$), 0::bigint, 'The committee login reads no dietary codes');
 select is(pg_temp.attempt('20000000-0000-4000-8000-000000000001', $stmt$insert into public.person_diets (person_id, diet) values ('10000000-0000-4000-8000-000000000001', 'no_pork')$stmt$), 'denied', 'A resident cannot add dietary codes');
 select is(pg_temp.attempt('20000000-0000-4000-8000-000000000004', $stmt$insert into public.person_diets (person_id, diet) values ('10000000-0000-4000-8000-000000000002', 'no_pork')$stmt$), 'allowed', 'The office can add dietary codes');
@@ -626,21 +627,25 @@ select is(pg_temp.count_as('20000000-0000-4000-8000-000000000004', $stmt$select 
 select is(pg_temp.count_as('20000000-0000-4000-8000-000000000005', $stmt$select count(*) from public.events$stmt$), (select count(*) from public.events), 'Housekeeping reads all events');
 select is(pg_temp.count_as('20000000-0000-4000-8000-000000000006', $stmt$select count(*) from public.events$stmt$), (select count(*) from public.events), 'The cook reads all events');
 select is(pg_temp.count_as('20000000-0000-4000-8000-000000000007', $stmt$select count(*) from public.events$stmt$), (select count(*) from public.events), 'The committee login reads all events');
-select is(pg_temp.attempt('20000000-0000-4000-8000-000000000001', $stmt$insert into public.events (title, starts_at) values ('Test new event', '2100-01-01 18:00+11')$stmt$), 'denied', 'A resident cannot add events');
-select is(pg_temp.attempt('20000000-0000-4000-8000-000000000004', $stmt$insert into public.events (title, starts_at) values ('Test new event', '2100-01-01 18:00+11')$stmt$), 'allowed', 'The office can add events');
-select is(pg_temp.attempt('20000000-0000-4000-8000-000000000005', $stmt$insert into public.events (title, starts_at) values ('Test new event', '2100-01-01 18:00+11')$stmt$), 'denied', 'Housekeeping cannot add events');
-select is(pg_temp.attempt('20000000-0000-4000-8000-000000000006', $stmt$insert into public.events (title, starts_at) values ('Test new event', '2100-01-01 18:00+11')$stmt$), 'denied', 'The cook cannot add events');
-select is(pg_temp.attempt('20000000-0000-4000-8000-000000000007', $stmt$insert into public.events (title, starts_at) values ('Test new event', '2100-01-01 18:00+11')$stmt$), 'allowed', 'The committee login can add events');
-select is(pg_temp.attempt('20000000-0000-4000-8000-000000000001', $stmt$update public.events set title = title where id = '80000000-0000-4000-8000-000000000002'$stmt$), 'denied', 'A resident cannot change events');
-select is(pg_temp.attempt('20000000-0000-4000-8000-000000000004', $stmt$update public.events set title = title where id = '80000000-0000-4000-8000-000000000002'$stmt$), 'allowed', 'The office can change events');
-select is(pg_temp.attempt('20000000-0000-4000-8000-000000000005', $stmt$update public.events set title = title where id = '80000000-0000-4000-8000-000000000002'$stmt$), 'denied', 'Housekeeping cannot change events');
-select is(pg_temp.attempt('20000000-0000-4000-8000-000000000006', $stmt$update public.events set title = title where id = '80000000-0000-4000-8000-000000000002'$stmt$), 'denied', 'The cook cannot change events');
-select is(pg_temp.attempt('20000000-0000-4000-8000-000000000007', $stmt$update public.events set title = title where id = '80000000-0000-4000-8000-000000000002'$stmt$), 'allowed', 'The committee login can change events');
-select is(pg_temp.attempt('20000000-0000-4000-8000-000000000001', $stmt$delete from public.events where id = '80000000-0000-4000-8000-000000000002'$stmt$), 'denied', 'A resident cannot remove events');
-select is(pg_temp.attempt('20000000-0000-4000-8000-000000000004', $stmt$delete from public.events where id = '80000000-0000-4000-8000-000000000002'$stmt$), 'allowed', 'The office can remove events');
-select is(pg_temp.attempt('20000000-0000-4000-8000-000000000005', $stmt$delete from public.events where id = '80000000-0000-4000-8000-000000000002'$stmt$), 'denied', 'Housekeeping cannot remove events');
-select is(pg_temp.attempt('20000000-0000-4000-8000-000000000006', $stmt$delete from public.events where id = '80000000-0000-4000-8000-000000000002'$stmt$), 'denied', 'The cook cannot remove events');
-select is(pg_temp.attempt('20000000-0000-4000-8000-000000000007', $stmt$delete from public.events where id = '80000000-0000-4000-8000-000000000002'$stmt$), 'allowed', 'The committee login can remove events');
+select is(pg_temp.attempt('20000000-0000-4000-8000-000000000001', $stmt$insert into public.events (title, starts_at, created_by) values ('Test new event', '2100-01-01 18:00+11', '20000000-0000-4000-8000-000000000001')$stmt$), 'denied', 'A resident cannot add events');
+select is(pg_temp.attempt('20000000-0000-4000-8000-000000000004', $stmt$insert into public.events (title, starts_at, created_by) values ('Test new event', '2100-01-01 18:00+11', '20000000-0000-4000-8000-000000000004')$stmt$), 'allowed', 'The office can add its own events');
+select is(pg_temp.attempt('20000000-0000-4000-8000-000000000004', $stmt$insert into public.events (title, starts_at, created_by) values ('Test new event', '2100-01-01 18:00+11', '20000000-0000-4000-8000-000000000002')$stmt$), 'denied', 'The office cannot add events for someone else');
+select is(pg_temp.attempt('20000000-0000-4000-8000-000000000005', $stmt$insert into public.events (title, starts_at, created_by) values ('Test new event', '2100-01-01 18:00+11', '20000000-0000-4000-8000-000000000005')$stmt$), 'denied', 'Housekeeping cannot add events');
+select is(pg_temp.attempt('20000000-0000-4000-8000-000000000006', $stmt$insert into public.events (title, starts_at, created_by) values ('Test new event', '2100-01-01 18:00+11', '20000000-0000-4000-8000-000000000006')$stmt$), 'denied', 'The cook cannot add events');
+select is(pg_temp.attempt('20000000-0000-4000-8000-000000000007', $stmt$insert into public.events (title, starts_at, created_by) values ('Test new event', '2100-01-01 18:00+11', '20000000-0000-4000-8000-000000000007')$stmt$), 'allowed', 'The committee login can add its own events');
+select is(pg_temp.attempt('20000000-0000-4000-8000-000000000007', $stmt$insert into public.events (title, starts_at, created_by) values ('Test new event', '2100-01-01 18:00+11', '20000000-0000-4000-8000-000000000002')$stmt$), 'denied', 'The committee login cannot add events for someone else');
+select is(pg_temp.attempt('20000000-0000-4000-8000-000000000001', $stmt$update public.events set title = title where created_by = '20000000-0000-4000-8000-000000000001'$stmt$), 'denied', 'A resident cannot change events');
+select is(pg_temp.attempt('20000000-0000-4000-8000-000000000004', $stmt$update public.events set title = title where created_by = '20000000-0000-4000-8000-000000000002'$stmt$), 'allowed', 'The office can change events');
+select is(pg_temp.attempt('20000000-0000-4000-8000-000000000005', $stmt$update public.events set title = title where created_by = '20000000-0000-4000-8000-000000000005'$stmt$), 'denied', 'Housekeeping cannot change events');
+select is(pg_temp.attempt('20000000-0000-4000-8000-000000000006', $stmt$update public.events set title = title where created_by = '20000000-0000-4000-8000-000000000006'$stmt$), 'denied', 'The cook cannot change events');
+select is(pg_temp.attempt('20000000-0000-4000-8000-000000000007', $stmt$update public.events set title = title where created_by = '20000000-0000-4000-8000-000000000007'$stmt$), 'allowed', 'The committee login can change its own events');
+select is(pg_temp.attempt('20000000-0000-4000-8000-000000000007', $stmt$update public.events set title = title where created_by = '20000000-0000-4000-8000-000000000002'$stmt$), 'denied', 'The committee login cannot change events for someone else');
+select is(pg_temp.attempt('20000000-0000-4000-8000-000000000001', $stmt$delete from public.events where created_by = '20000000-0000-4000-8000-000000000001'$stmt$), 'denied', 'A resident cannot remove events');
+select is(pg_temp.attempt('20000000-0000-4000-8000-000000000004', $stmt$delete from public.events where created_by = '20000000-0000-4000-8000-000000000002'$stmt$), 'allowed', 'The office can remove events');
+select is(pg_temp.attempt('20000000-0000-4000-8000-000000000005', $stmt$delete from public.events where created_by = '20000000-0000-4000-8000-000000000005'$stmt$), 'denied', 'Housekeeping cannot remove events');
+select is(pg_temp.attempt('20000000-0000-4000-8000-000000000006', $stmt$delete from public.events where created_by = '20000000-0000-4000-8000-000000000006'$stmt$), 'denied', 'The cook cannot remove events');
+select is(pg_temp.attempt('20000000-0000-4000-8000-000000000007', $stmt$delete from public.events where created_by = '20000000-0000-4000-8000-000000000007'$stmt$), 'allowed', 'The committee login can remove its own events');
+select is(pg_temp.attempt('20000000-0000-4000-8000-000000000007', $stmt$delete from public.events where created_by = '20000000-0000-4000-8000-000000000002'$stmt$), 'denied', 'The committee login cannot remove events for someone else');
 
 -- rsvps: event answers
 select is(pg_temp.count_as('20000000-0000-4000-8000-000000000001', $stmt$select count(*) from public.rsvps$stmt$), (select count(*) from public.rsvps), 'A resident reads all event answers');
@@ -680,11 +685,11 @@ select is(pg_temp.attempt('20000000-0000-4000-8000-000000000007', $stmt$delete f
 select is(pg_temp.count_as('20000000-0000-4000-8000-000000000004', $stmt$select count(*) from public.notices$stmt$), (select count(*) from public.notices), 'The office reads all notices');
 select is(pg_temp.count_as('20000000-0000-4000-8000-000000000005', $stmt$select count(*) from public.notices$stmt$), (select count(*) from public.notices), 'Housekeeping reads all notices');
 select is(pg_temp.count_as('20000000-0000-4000-8000-000000000007', $stmt$select count(*) from public.notices$stmt$), (select count(*) from public.notices), 'The committee login reads all notices');
-select is(pg_temp.attempt('20000000-0000-4000-8000-000000000001', $stmt$insert into public.notices (title, expires_at, created_by) values ('Test new notice', '2100-01-01', '20000000-0000-4000-8000-000000000001')$stmt$), 'denied', 'A resident cannot add notices');
-select is(pg_temp.attempt('20000000-0000-4000-8000-000000000004', $stmt$insert into public.notices (title, expires_at, created_by) values ('Test new notice', '2100-01-01', '20000000-0000-4000-8000-000000000004')$stmt$), 'allowed', 'The office can add notices');
-select is(pg_temp.attempt('20000000-0000-4000-8000-000000000005', $stmt$insert into public.notices (title, expires_at, created_by) values ('Test new notice', '2100-01-01', '20000000-0000-4000-8000-000000000005')$stmt$), 'allowed', 'Housekeeping can add notices');
-select is(pg_temp.attempt('20000000-0000-4000-8000-000000000006', $stmt$insert into public.notices (title, expires_at, created_by) values ('Test new notice', '2100-01-01', '20000000-0000-4000-8000-000000000006')$stmt$), 'denied', 'The cook cannot add notices');
-select is(pg_temp.attempt('20000000-0000-4000-8000-000000000007', $stmt$insert into public.notices (title, expires_at, created_by) values ('Test new notice', '2100-01-01', '20000000-0000-4000-8000-000000000007')$stmt$), 'allowed', 'The committee login can add notices');
+select is(pg_temp.attempt('20000000-0000-4000-8000-000000000001', $stmt$insert into public.notices (title, expires_at, created_by) values ('Test new notice', now() + interval '30 days', '20000000-0000-4000-8000-000000000001')$stmt$), 'denied', 'A resident cannot add notices');
+select is(pg_temp.attempt('20000000-0000-4000-8000-000000000004', $stmt$insert into public.notices (title, expires_at, created_by) values ('Test new notice', now() + interval '30 days', '20000000-0000-4000-8000-000000000004')$stmt$), 'allowed', 'The office can add notices');
+select is(pg_temp.attempt('20000000-0000-4000-8000-000000000005', $stmt$insert into public.notices (title, expires_at, created_by) values ('Test new notice', now() + interval '30 days', '20000000-0000-4000-8000-000000000005')$stmt$), 'allowed', 'Housekeeping can add notices');
+select is(pg_temp.attempt('20000000-0000-4000-8000-000000000006', $stmt$insert into public.notices (title, expires_at, created_by) values ('Test new notice', now() + interval '30 days', '20000000-0000-4000-8000-000000000006')$stmt$), 'denied', 'The cook cannot add notices');
+select is(pg_temp.attempt('20000000-0000-4000-8000-000000000007', $stmt$insert into public.notices (title, expires_at, created_by) values ('Test new notice', now() + interval '30 days', '20000000-0000-4000-8000-000000000007')$stmt$), 'allowed', 'The committee login can add notices');
 select is(pg_temp.attempt('20000000-0000-4000-8000-000000000001', $stmt$update public.notices set title = title where created_by = '20000000-0000-4000-8000-000000000001'$stmt$), 'denied', 'A resident cannot change notices');
 select is(pg_temp.attempt('20000000-0000-4000-8000-000000000004', $stmt$update public.notices set title = title where created_by = '20000000-0000-4000-8000-000000000002'$stmt$), 'allowed', 'The office can change notices');
 select is(pg_temp.attempt('20000000-0000-4000-8000-000000000005', $stmt$update public.notices set title = title where created_by = '20000000-0000-4000-8000-000000000005'$stmt$), 'allowed', 'Housekeeping can change her own notices');
@@ -792,12 +797,12 @@ select is(pg_temp.count_as('20000000-0000-4000-8000-000000000004', $stmt$select 
 select is(pg_temp.count_as('20000000-0000-4000-8000-000000000005', $stmt$select count(*) from public.laundry_bookings$stmt$), (select count(*) from public.laundry_bookings), 'Housekeeping reads all laundry bookings');
 select is(pg_temp.count_as('20000000-0000-4000-8000-000000000006', $stmt$select count(*) from public.laundry_bookings$stmt$), (select count(*) from public.laundry_bookings), 'The cook reads all laundry bookings');
 select is(pg_temp.count_as('20000000-0000-4000-8000-000000000007', $stmt$select count(*) from public.laundry_bookings$stmt$), (select count(*) from public.laundry_bookings), 'The committee login reads all laundry bookings');
-select is(pg_temp.attempt('20000000-0000-4000-8000-000000000001', $stmt$insert into public.laundry_bookings (person_id, machine, on_date, starts_at, ends_at) values ('10000000-0000-4000-8000-000000000001', 'dryer', '2100-01-05', '08:00', '08:30')$stmt$), 'allowed', 'A resident can add her own laundry bookings');
-select is(pg_temp.attempt('20000000-0000-4000-8000-000000000001', $stmt$insert into public.laundry_bookings (person_id, machine, on_date, starts_at, ends_at) values ('10000000-0000-4000-8000-000000000002', 'dryer', '2100-01-05', '08:00', '08:30')$stmt$), 'denied', 'A resident cannot add laundry bookings for someone else');
-select is(pg_temp.attempt('20000000-0000-4000-8000-000000000004', $stmt$insert into public.laundry_bookings (person_id, machine, on_date, starts_at, ends_at) values ('10000000-0000-4000-8000-000000000004', 'dryer', '2100-01-05', '08:00', '08:30')$stmt$), 'denied', 'The office cannot add laundry bookings');
-select is(pg_temp.attempt('20000000-0000-4000-8000-000000000005', $stmt$insert into public.laundry_bookings (person_id, machine, on_date, starts_at, ends_at) values ('10000000-0000-4000-8000-000000000005', 'dryer', '2100-01-05', '08:00', '08:30')$stmt$), 'denied', 'Housekeeping cannot add laundry bookings');
-select is(pg_temp.attempt('20000000-0000-4000-8000-000000000006', $stmt$insert into public.laundry_bookings (person_id, machine, on_date, starts_at, ends_at) values ('10000000-0000-4000-8000-000000000006', 'dryer', '2100-01-05', '08:00', '08:30')$stmt$), 'denied', 'The cook cannot add laundry bookings');
-select is(pg_temp.attempt('20000000-0000-4000-8000-000000000007', $stmt$insert into public.laundry_bookings (person_id, machine, on_date, starts_at, ends_at) values ('10000000-0000-4000-8000-000000000002', 'dryer', '2100-01-05', '08:00', '08:30')$stmt$), 'denied', 'The committee login cannot add laundry bookings');
+select is(pg_temp.attempt('20000000-0000-4000-8000-000000000001', $stmt$insert into public.laundry_bookings (person_id, machine, on_date, starts_at, ends_at) values ('10000000-0000-4000-8000-000000000001', 'dryer', (now() at time zone 'Australia/Sydney')::date + 1, '22:00', '22:30')$stmt$), 'allowed', 'A resident can add her own laundry bookings');
+select is(pg_temp.attempt('20000000-0000-4000-8000-000000000001', $stmt$insert into public.laundry_bookings (person_id, machine, on_date, starts_at, ends_at) values ('10000000-0000-4000-8000-000000000002', 'dryer', (now() at time zone 'Australia/Sydney')::date + 1, '22:00', '22:30')$stmt$), 'denied', 'A resident cannot add laundry bookings for someone else');
+select is(pg_temp.attempt('20000000-0000-4000-8000-000000000004', $stmt$insert into public.laundry_bookings (person_id, machine, on_date, starts_at, ends_at) values ('10000000-0000-4000-8000-000000000004', 'dryer', (now() at time zone 'Australia/Sydney')::date + 1, '22:00', '22:30')$stmt$), 'denied', 'The office cannot add laundry bookings');
+select is(pg_temp.attempt('20000000-0000-4000-8000-000000000005', $stmt$insert into public.laundry_bookings (person_id, machine, on_date, starts_at, ends_at) values ('10000000-0000-4000-8000-000000000005', 'dryer', (now() at time zone 'Australia/Sydney')::date + 1, '22:00', '22:30')$stmt$), 'denied', 'Housekeeping cannot add laundry bookings');
+select is(pg_temp.attempt('20000000-0000-4000-8000-000000000006', $stmt$insert into public.laundry_bookings (person_id, machine, on_date, starts_at, ends_at) values ('10000000-0000-4000-8000-000000000006', 'dryer', (now() at time zone 'Australia/Sydney')::date + 1, '22:00', '22:30')$stmt$), 'denied', 'The cook cannot add laundry bookings');
+select is(pg_temp.attempt('20000000-0000-4000-8000-000000000007', $stmt$insert into public.laundry_bookings (person_id, machine, on_date, starts_at, ends_at) values ('10000000-0000-4000-8000-000000000002', 'dryer', (now() at time zone 'Australia/Sydney')::date + 1, '22:00', '22:30')$stmt$), 'denied', 'The committee login cannot add laundry bookings');
 select is(pg_temp.attempt('20000000-0000-4000-8000-000000000001', $stmt$update public.laundry_bookings set machine = machine where person_id = '10000000-0000-4000-8000-000000000001'$stmt$), 'denied', 'A resident cannot change laundry bookings');
 select is(pg_temp.attempt('20000000-0000-4000-8000-000000000004', $stmt$update public.laundry_bookings set machine = machine where person_id = '10000000-0000-4000-8000-000000000004'$stmt$), 'denied', 'The office cannot change laundry bookings');
 select is(pg_temp.attempt('20000000-0000-4000-8000-000000000005', $stmt$update public.laundry_bookings set machine = machine where person_id = '10000000-0000-4000-8000-000000000005'$stmt$), 'denied', 'Housekeeping cannot change laundry bookings');
@@ -996,15 +1001,15 @@ select is(pg_temp.count_as('20000000-0000-4000-8000-000000000005', $stmt$select 
 select is(pg_temp.count_as('20000000-0000-4000-8000-000000000006', $stmt$select count(*) from public.photo_queue where person_id is distinct from '10000000-0000-4000-8000-000000000006'$stmt$), 0::bigint, 'The cook reads no one else''s photo approvals');
 select is(pg_temp.count_as('20000000-0000-4000-8000-000000000006', $stmt$select count(*) from public.photo_queue where person_id = '10000000-0000-4000-8000-000000000006'$stmt$), (select count(*) from public.photo_queue where person_id = '10000000-0000-4000-8000-000000000006'), 'The cook reads her own photo approvals');
 select is(pg_temp.count_as('20000000-0000-4000-8000-000000000007', $stmt$select count(*) from public.photo_queue$stmt$), 0::bigint, 'The committee login reads no photo approvals');
-select is(pg_temp.attempt('20000000-0000-4000-8000-000000000001', $stmt$insert into public.photo_queue (person_id, storage_path) values ('10000000-0000-4000-8000-000000000001', 'test/new.jpg')$stmt$), 'allowed', 'A resident can add her own photo approvals');
-select is(pg_temp.attempt('20000000-0000-4000-8000-000000000001', $stmt$insert into public.photo_queue (person_id, storage_path) values ('10000000-0000-4000-8000-000000000002', 'test/new.jpg')$stmt$), 'denied', 'A resident cannot add photo approvals for someone else');
-select is(pg_temp.attempt('20000000-0000-4000-8000-000000000004', $stmt$insert into public.photo_queue (person_id, storage_path) values ('10000000-0000-4000-8000-000000000004', 'test/new.jpg')$stmt$), 'allowed', 'The office can add its own photo approvals');
-select is(pg_temp.attempt('20000000-0000-4000-8000-000000000004', $stmt$insert into public.photo_queue (person_id, storage_path) values ('10000000-0000-4000-8000-000000000002', 'test/new.jpg')$stmt$), 'denied', 'The office cannot add photo approvals for someone else');
-select is(pg_temp.attempt('20000000-0000-4000-8000-000000000005', $stmt$insert into public.photo_queue (person_id, storage_path) values ('10000000-0000-4000-8000-000000000005', 'test/new.jpg')$stmt$), 'allowed', 'Housekeeping can add her own photo approvals');
-select is(pg_temp.attempt('20000000-0000-4000-8000-000000000005', $stmt$insert into public.photo_queue (person_id, storage_path) values ('10000000-0000-4000-8000-000000000002', 'test/new.jpg')$stmt$), 'denied', 'Housekeeping cannot add photo approvals for someone else');
-select is(pg_temp.attempt('20000000-0000-4000-8000-000000000006', $stmt$insert into public.photo_queue (person_id, storage_path) values ('10000000-0000-4000-8000-000000000006', 'test/new.jpg')$stmt$), 'allowed', 'The cook can add her own photo approvals');
-select is(pg_temp.attempt('20000000-0000-4000-8000-000000000006', $stmt$insert into public.photo_queue (person_id, storage_path) values ('10000000-0000-4000-8000-000000000002', 'test/new.jpg')$stmt$), 'denied', 'The cook cannot add photo approvals for someone else');
-select is(pg_temp.attempt('20000000-0000-4000-8000-000000000007', $stmt$insert into public.photo_queue (person_id, storage_path) values ('10000000-0000-4000-8000-000000000002', 'test/new.jpg')$stmt$), 'denied', 'The committee login cannot add photo approvals');
+select is(pg_temp.attempt('20000000-0000-4000-8000-000000000001', $stmt$insert into public.photo_queue (person_id, storage_path) values ('10000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000001/new.jpg')$stmt$), 'allowed', 'A resident can add her own photo approvals');
+select is(pg_temp.attempt('20000000-0000-4000-8000-000000000001', $stmt$insert into public.photo_queue (person_id, storage_path) values ('10000000-0000-4000-8000-000000000002', '10000000-0000-4000-8000-000000000002/new.jpg')$stmt$), 'denied', 'A resident cannot add photo approvals for someone else');
+select is(pg_temp.attempt('20000000-0000-4000-8000-000000000004', $stmt$insert into public.photo_queue (person_id, storage_path) values ('10000000-0000-4000-8000-000000000004', '10000000-0000-4000-8000-000000000004/new.jpg')$stmt$), 'allowed', 'The office can add its own photo approvals');
+select is(pg_temp.attempt('20000000-0000-4000-8000-000000000004', $stmt$insert into public.photo_queue (person_id, storage_path) values ('10000000-0000-4000-8000-000000000002', '10000000-0000-4000-8000-000000000002/new.jpg')$stmt$), 'denied', 'The office cannot add photo approvals for someone else');
+select is(pg_temp.attempt('20000000-0000-4000-8000-000000000005', $stmt$insert into public.photo_queue (person_id, storage_path) values ('10000000-0000-4000-8000-000000000005', '10000000-0000-4000-8000-000000000005/new.jpg')$stmt$), 'allowed', 'Housekeeping can add her own photo approvals');
+select is(pg_temp.attempt('20000000-0000-4000-8000-000000000005', $stmt$insert into public.photo_queue (person_id, storage_path) values ('10000000-0000-4000-8000-000000000002', '10000000-0000-4000-8000-000000000002/new.jpg')$stmt$), 'denied', 'Housekeeping cannot add photo approvals for someone else');
+select is(pg_temp.attempt('20000000-0000-4000-8000-000000000006', $stmt$insert into public.photo_queue (person_id, storage_path) values ('10000000-0000-4000-8000-000000000006', '10000000-0000-4000-8000-000000000006/new.jpg')$stmt$), 'allowed', 'The cook can add her own photo approvals');
+select is(pg_temp.attempt('20000000-0000-4000-8000-000000000006', $stmt$insert into public.photo_queue (person_id, storage_path) values ('10000000-0000-4000-8000-000000000002', '10000000-0000-4000-8000-000000000002/new.jpg')$stmt$), 'denied', 'The cook cannot add photo approvals for someone else');
+select is(pg_temp.attempt('20000000-0000-4000-8000-000000000007', $stmt$insert into public.photo_queue (person_id, storage_path) values ('10000000-0000-4000-8000-000000000002', '10000000-0000-4000-8000-000000000002/new.jpg')$stmt$), 'denied', 'The committee login cannot add photo approvals');
 select is(pg_temp.attempt('20000000-0000-4000-8000-000000000001', $stmt$update public.photo_queue set storage_path = storage_path where person_id = '10000000-0000-4000-8000-000000000001'$stmt$), 'denied', 'A resident cannot change photo approvals');
 select is(pg_temp.attempt('20000000-0000-4000-8000-000000000004', $stmt$update public.photo_queue set storage_path = storage_path where person_id = '10000000-0000-4000-8000-000000000002'$stmt$), 'allowed', 'The office can change photo approvals');
 select is(pg_temp.attempt('20000000-0000-4000-8000-000000000005', $stmt$update public.photo_queue set storage_path = storage_path where person_id = '10000000-0000-4000-8000-000000000005'$stmt$), 'denied', 'Housekeeping cannot change photo approvals');

@@ -1,11 +1,19 @@
 -- GENERATED from supabase/access/rules/14_meal_rules.sql by scripts/rls/generate.ts. Edit the template.
--- Rule tests: meal deadlines, the usual week, away and guests (003 §2, prototype v4.2).
--- Meal deadline logic: reviewed by a fresh session before merge (doc 12).
--- Deadlines are settings, so each test sets the ones it needs. Dates far in the past are always
--- closed; dates far in the future are always open.
+-- Rule tests: meal deadlines, the usual week, away and guests (003 §2, prototype v4.2, review of
+-- 2 December 2026). Meal deadline logic: reviewed by a fresh session before merge (doc 12).
+--
+-- Every deadline used here falls at midnight, so no test depends on the time of day it runs.
+-- "today" is today in Sydney. Dates far in the past are always closed, far in the future open.
+--
+-- Settings used:
+--   A  every meal closes at midnight at the start of its day: today closed, tomorrow onwards open.
+--   P  packed lunch closes at midnight the day before, lunch at midnight on the day: tomorrow's
+--      packed lunch is closed while tomorrow's lunch is open.
+--   B  the same numbers as P, used for the usual week: tomorrow's breakfast is still open but
+--      tomorrow's packed lunch, later that day, has closed (deadlines out of meal order).
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(23);
+select plan(31);
 
 -- Invented rows for the access tests. Never real Creston data.
 -- Copied into every generated access test file by scripts/rls/generate.ts (do not edit the copies).
@@ -45,6 +53,7 @@ insert into public.accounts (id, kind, person_id) values
 insert into public.person_details (person_id, mobile, room) values
   ('10000000-0000-4000-8000-000000000001', '+61400000001', 'T1'),
   ('10000000-0000-4000-8000-000000000002', '+61400000002', 'T2'),
+  ('10000000-0000-4000-8000-000000000003', '+61400000003', 'T3'),
   ('10000000-0000-4000-8000-000000000004', '+61400000004', null),
   ('10000000-0000-4000-8000-000000000005', '+61400000005', null),
   ('10000000-0000-4000-8000-000000000006', '+61400000006', null);
@@ -88,8 +97,8 @@ insert into public.request_messages (request_id, author, body) values
   ('60000000-0000-4000-8000-000000000005', '20000000-0000-4000-8000-000000000005', 'Test note from housekeeping');
 
 insert into public.meal_patterns (id, person_id, applies_from_date, applies_from_meal) values
-  ('70000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000001', '2099-01-01', 'breakfast'),
-  ('70000000-0000-4000-8000-000000000002', '10000000-0000-4000-8000-000000000002', '2099-01-01', 'breakfast');
+  ('70000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000001', '2026-01-01', 'breakfast'),
+  ('70000000-0000-4000-8000-000000000002', '10000000-0000-4000-8000-000000000002', '2026-01-01', 'breakfast');
 insert into public.meal_pattern_slots (pattern_id, weekday, meal, variant) values
   ('70000000-0000-4000-8000-000000000001', 1, 'dinner', 'normal'),
   ('70000000-0000-4000-8000-000000000002', 1, 'dinner', 'late');
@@ -104,15 +113,18 @@ insert into public.meal_overrides (person_id, on_date, meal, eating, variant) va
 
 insert into public.person_diets (person_id, diet) values
   ('10000000-0000-4000-8000-000000000001', 'halal'),
-  ('10000000-0000-4000-8000-000000000002', 'gluten_free');
+  ('10000000-0000-4000-8000-000000000002', 'gluten_free'),
+  ('10000000-0000-4000-8000-000000000003', 'no_pork');
 
 insert into public.guest_meals (request_id, host_person_id, on_date, meal, guests) values
   ('60000000-0000-4000-8000-000000000006', '10000000-0000-4000-8000-000000000001', '2099-01-12', 'dinner', 1),
   ('60000000-0000-4000-8000-000000000007', '10000000-0000-4000-8000-000000000002', '2099-01-12', 'dinner', 2);
 
-insert into public.events (id, title, starts_at) values
-  ('80000000-0000-4000-8000-000000000001', 'Test formal dinner', '2099-03-20 18:00+11'),
-  ('80000000-0000-4000-8000-000000000002', 'Test talk', '2099-03-21 19:00+11');
+-- e2's author is R2 only so that "someone else's event" exists for every actor.
+insert into public.events (id, title, starts_at, created_by) values
+  ('80000000-0000-4000-8000-000000000001', 'Test formal dinner', '2099-03-20 18:00+11', '20000000-0000-4000-8000-000000000004'),
+  ('80000000-0000-4000-8000-000000000002', 'Test talk', '2099-03-21 19:00+11', '20000000-0000-4000-8000-000000000002'),
+  ('80000000-0000-4000-8000-000000000004', 'Test committee social', '2099-03-22 19:00+11', '20000000-0000-4000-8000-000000000007');
 
 insert into public.rsvps (event_id, person_id, response)
   select '80000000-0000-4000-8000-000000000001', id, 'yes' from public.people
@@ -121,12 +133,12 @@ insert into public.rsvps (event_id, person_id, response)
                '10000000-0000-4000-8000-000000000006');
 
 insert into public.notices (id, title, published_at, expires_at, created_by) values
-  ('81000000-0000-4000-8000-000000000001', 'Test live notice', '2026-01-01', '2099-01-01', '20000000-0000-4000-8000-000000000004'),
+  ('81000000-0000-4000-8000-000000000001', 'Test live notice', now() - interval '1 day', now() + interval '30 days', '20000000-0000-4000-8000-000000000004'),
   ('81000000-0000-4000-8000-000000000002', 'Test expired notice', '2000-01-01', '2001-01-01', '20000000-0000-4000-8000-000000000004'),
-  ('81000000-0000-4000-8000-000000000003', 'Test housekeeping notice', '2026-01-01', '2099-01-01', '20000000-0000-4000-8000-000000000005'),
-  ('81000000-0000-4000-8000-000000000004', 'Test committee notice', '2026-01-01', '2099-01-01', '20000000-0000-4000-8000-000000000007'),
+  ('81000000-0000-4000-8000-000000000003', 'Test housekeeping notice', now() - interval '1 day', now() + interval '30 days', '20000000-0000-4000-8000-000000000005'),
+  ('81000000-0000-4000-8000-000000000004', 'Test committee notice', now() - interval '1 day', now() + interval '30 days', '20000000-0000-4000-8000-000000000007'),
   -- Not something a resident can publish; present so "someone else's notice" exists for every actor.
-  ('81000000-0000-4000-8000-000000000005', 'Test notice by two', '2026-01-01', '2099-01-01', '20000000-0000-4000-8000-000000000002');
+  ('81000000-0000-4000-8000-000000000005', 'Test notice by two', now() - interval '1 day', now() + interval '30 days', '20000000-0000-4000-8000-000000000002');
 
 insert into public.notice_reads (notice_id, account_id)
   select '81000000-0000-4000-8000-000000000001', id from public.accounts where id <> '20000000-0000-4000-8000-000000000003';
@@ -166,7 +178,7 @@ insert into public.push_subscriptions (account_id, endpoint, p256dh, auth_key)
   where id <> '20000000-0000-4000-8000-000000000003';
 
 insert into public.photo_queue (person_id, storage_path, status, reviewed_at)
-  select id, 'test/' || id || '.jpg', 'approved', now() from public.people
+  select id, id || '/test.jpg', 'approved', now() from public.people
   where id in ('10000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000002',
                '10000000-0000-4000-8000-000000000004', '10000000-0000-4000-8000-000000000005',
                '10000000-0000-4000-8000-000000000006');
@@ -266,13 +278,18 @@ begin
 end;
 $$;
 
--- Deadlines used below, relative to today in Sydney:
---   breakfast and packed lunch: closed for today and tomorrow (midnight the day before)
---   lunch and dinner:           open until 23:59 on the day
-update public.settings set value = '{"days_before": 1, "at": "00:00"}' where key in ('meal.breakfast.closes', 'meal.packed_lunch.closes');
-update public.settings set value = '{"days_before": 0, "at": "23:59"}' where key in ('meal.lunch.closes', 'meal.dinner.closes');
+create function pg_temp.deadlines(breakfast int, packed int, lunch int, dinner int) returns void
+language sql
+as $$
+  update public.settings set value = jsonb_build_object('days_before', breakfast, 'at', '00:00') where key = 'meal.breakfast.closes';
+  update public.settings set value = jsonb_build_object('days_before', packed, 'at', '00:00') where key = 'meal.packed_lunch.closes';
+  update public.settings set value = jsonb_build_object('days_before', lunch, 'at', '00:00') where key = 'meal.lunch.closes';
+  update public.settings set value = jsonb_build_object('days_before', dinner, 'at', '00:00') where key = 'meal.dinner.closes';
+$$;
 
--- ---- marking ----------------------------------------------------------------------
+select pg_temp.deadlines(0, 0, 0, 0); -- A
+
+-- ---- marking ----------------------------------------------------------------------------
 
 select is(pg_temp.attempt('20000000-0000-4000-8000-000000000001',
   $$insert into public.meal_overrides (person_id, on_date, meal, eating, variant) values ('10000000-0000-4000-8000-000000000001', '2099-02-10', 'lunch', true, 'normal')$$),
@@ -289,15 +306,9 @@ select is(pg_temp.error_as('20000000-0000-4000-8000-000000000001',
 select is(pg_temp.error_as('20000000-0000-4000-8000-000000000001',
   $$update public.meal_overrides set on_date = '2099-02-11' where person_id = '10000000-0000-4000-8000-000000000001' and on_date = '2099-01-10'$$),
   'A mark cannot be moved to another day or meal', 'A mark cannot be moved to another day');
-
-select is(pg_temp.error_as('20000000-0000-4000-8000-000000000001',
-  format($$insert into public.meal_overrides (person_id, on_date, meal, eating, variant) values ('10000000-0000-4000-8000-000000000001', %L, 'lunch', true, 'packed')$$, private.college_today() + 1)),
-  'This meal has closed', 'A resident cannot switch to packed lunch after packed lunch has closed');
-insert into public.meal_overrides (person_id, on_date, meal, eating, variant)
-  values ('10000000-0000-4000-8000-000000000001', private.college_today() + 1, 'lunch', true, 'packed');
 select is(pg_temp.attempt('20000000-0000-4000-8000-000000000001',
-  format($$update public.meal_overrides set variant = 'normal' where person_id = '10000000-0000-4000-8000-000000000001' and on_date = %L and meal = 'lunch'$$, private.college_today() + 1)),
-  'allowed', 'A resident can switch from packed back to normal lunch while lunch is open');
+  $$insert into public.meal_overrides (person_id, on_date, meal, eating, variant) values ('10000000-0000-4000-8000-000000000002', '2099-02-10', 'lunch', true, 'normal')$$),
+  'denied', 'A resident cannot mark another resident''s meal');
 
 select is(pg_temp.attempt('20000000-0000-4000-8000-000000000005',
   $$insert into public.meal_overrides (person_id, on_date, meal, eating, variant) values ('10000000-0000-4000-8000-000000000002', '2000-01-12', 'dinner', false, null)$$),
@@ -310,37 +321,73 @@ select is(pg_temp.value_as('20000000-0000-4000-8000-000000000001',
   $$insert into public.meal_overrides (person_id, on_date, meal, eating, variant, changed_by) values ('10000000-0000-4000-8000-000000000001', '2099-02-12', 'dinner', true, 'normal', '20000000-0000-4000-8000-000000000005')$$,
   $$select changed_by::text from public.meal_overrides where person_id = '10000000-0000-4000-8000-000000000001' and on_date = '2099-02-12'$$),
   '20000000-0000-4000-8000-000000000001', 'A resident cannot pretend housekeeping changed her meal');
-select is(pg_temp.attempt('20000000-0000-4000-8000-000000000001',
-  $$insert into public.meal_overrides (person_id, on_date, meal, eating, variant) values ('10000000-0000-4000-8000-000000000002', '2099-02-10', 'lunch', true, 'normal')$$),
-  'denied', 'A resident cannot mark another resident''s meal');
 
--- ---- usual week -------------------------------------------------------------------------
+-- ---- usual week ----------------------------------------------------------------------------
 
 select is(pg_temp.value_as('20000000-0000-4000-8000-000000000001', null,
   $$select starts_date::text || ' ' || starts_meal from public.set_my_usual_week('[{"weekday": 1, "meal": "dinner", "variant": "late"}]')$$),
-  (private.college_today()::text || ' dinner'),
-  'A new usual week starts from the first meal where every choice is still open');
+  ((private.college_today() + 1)::text || ' breakfast'),
+  'A new usual week starts right after the last meal that has closed');
 select is(pg_temp.value_as('20000000-0000-4000-8000-000000000001',
   $$select public.set_my_usual_week('[{"weekday": 1, "meal": "dinner", "variant": "late"}]'), public.set_my_usual_week('[{"weekday": 2, "meal": "lunch", "variant": "packed"}]')$$,
   $$select count(*)::text from public.meal_patterns where person_id = '10000000-0000-4000-8000-000000000001'$$),
   '2', 'Saving the usual week twice before it starts keeps one new version, not two');
 select is(pg_temp.value_as('20000000-0000-4000-8000-000000000001',
   $$select public.set_my_usual_week('[{"weekday": 1, "meal": "dinner", "variant": "late"}]'), public.set_my_usual_week('[{"weekday": 2, "meal": "lunch", "variant": "packed"}]')$$,
-  $$select string_agg(s.weekday || ' ' || s.meal || ' ' || s.variant, ', ') from public.meal_pattern_slots s join public.meal_patterns p on p.id = s.pattern_id where p.person_id = '10000000-0000-4000-8000-000000000001' and p.applies_from_date <> '2099-01-01'$$),
+  $$select string_agg(s.weekday || ' ' || s.meal || ' ' || s.variant, ', ') from public.meal_pattern_slots s join public.meal_patterns p on p.id = s.pattern_id where p.person_id = '10000000-0000-4000-8000-000000000001' and p.applies_from_date > '2026-01-01'$$),
   '2 lunch packed', 'The second save replaces the first');
 select is(pg_temp.value_as('20000000-0000-4000-8000-000000000004', null,
   $$select starts_meal::text from public.set_my_usual_week('[]')$$),
   'error: Only an active resident can do this', 'Staff do not set a usual week');
+select is(pg_temp.value_as('20000000-0000-4000-8000-000000000001', null,
+  $$select starts_meal::text from public.set_my_usual_week(null)$$),
+  'error: slots must be a list', 'A missing week is refused rather than saved as not eating at all');
 
--- ---- away ----------------------------------------------------------------------------------
+select pg_temp.deadlines(0, 1, 0, 0); -- B
+select is(pg_temp.value_as('20000000-0000-4000-8000-000000000001', null,
+  $$select starts_date::text || ' ' || starts_meal from public.set_my_usual_week('[]')$$),
+  ((private.college_today() + 1)::text || ' dinner'),
+  'When deadlines close out of order, the usual week still never rewrites a closed meal');
 
+select pg_temp.deadlines(0, 0, 0, 0); -- A
+insert into public.meal_patterns (person_id, applies_from_date, applies_from_meal)
+  values ('10000000-0000-4000-8000-000000000001', private.college_today() + 3, 'lunch');
+select is(pg_temp.value_as('20000000-0000-4000-8000-000000000001', null,
+  $$select starts_date::text || ' ' || starts_meal from public.set_my_usual_week('[]')$$),
+  ((private.college_today() + 3)::text || ' lunch'),
+  'A new save never starts before a version already saved, even after the office relaxes a deadline');
+delete from public.meal_patterns where person_id = '10000000-0000-4000-8000-000000000001' and applies_from_date > '2026-01-01';
+
+-- ---- packed lunch (P) ------------------------------------------------------------------------
+
+select pg_temp.deadlines(0, 1, 0, 0); -- P
+select is(pg_temp.error_as('20000000-0000-4000-8000-000000000001',
+  format($$insert into public.meal_overrides (person_id, on_date, meal, eating, variant) values ('10000000-0000-4000-8000-000000000001', %L, 'lunch', true, 'packed')$$, private.college_today() + 1)),
+  'This meal has closed', 'A resident cannot switch to packed lunch after packed lunch has closed');
+insert into public.meal_overrides (person_id, on_date, meal, eating, variant)
+  values ('10000000-0000-4000-8000-000000000001', private.college_today() + 1, 'lunch', true, 'packed');
+select is(pg_temp.attempt('20000000-0000-4000-8000-000000000001',
+  format($$update public.meal_overrides set variant = 'normal' where person_id = '10000000-0000-4000-8000-000000000001' and on_date = %L and meal = 'lunch'$$, private.college_today() + 1)),
+  'allowed', 'A resident can switch from packed back to normal lunch while lunch is open');
+
+update public.meal_overrides set eating = false, variant = null
+  where person_id = '10000000-0000-4000-8000-000000000001' and on_date = private.college_today() + 1 and meal = 'lunch';
+insert into public.meal_pattern_slots (pattern_id, weekday, meal, variant)
+  values ('70000000-0000-4000-8000-000000000001', extract(isodow from private.college_today() + 1)::smallint, 'lunch', 'packed');
+select is(pg_temp.error_as('20000000-0000-4000-8000-000000000001',
+  format($$delete from public.meal_overrides where person_id = '10000000-0000-4000-8000-000000000001' and on_date = %L and meal = 'lunch'$$, private.college_today() + 1)),
+  'This meal has closed', 'Clearing a mark cannot bring back a usual week choice that has closed');
+
+-- ---- away (A) ---------------------------------------------------------------------------------
+
+select pg_temp.deadlines(0, 0, 0, 0); -- A
 insert into public.meal_overrides (person_id, on_date, meal, eating, variant)
   values ('10000000-0000-4000-8000-000000000001', private.college_today(), 'breakfast', true, 'normal');
 
 select is(pg_temp.value_as('20000000-0000-4000-8000-000000000001',
   format('select public.set_away(%L, %L)', private.college_today(), private.college_today() + 1),
   $$select count(*)::text from public.meal_overrides where person_id = '10000000-0000-4000-8000-000000000001' and absence_id is not null$$),
-  '4', 'Going away clears only the meals still open in the range');
+  '3', 'Going away clears only the meals still open in the range');
 select is(pg_temp.value_as('20000000-0000-4000-8000-000000000001',
   format('select public.set_away(%L, %L)', private.college_today(), private.college_today() + 1),
   format($$select eating::text from public.meal_overrides where person_id = '10000000-0000-4000-8000-000000000001' and on_date = %L and meal = 'breakfast'$$, private.college_today())),
@@ -349,6 +396,15 @@ select is(pg_temp.value_as('20000000-0000-4000-8000-000000000001',
   format('select public.cancel_away(public.set_away(%L, %L))', private.college_today(), private.college_today() + 1),
   format($$select count(*)::text from public.meal_overrides where person_id = '10000000-0000-4000-8000-000000000001' and on_date between %L and %L$$, private.college_today(), private.college_today() + 1)),
   '1', 'Coming back early returns the open meals to her usual week');
+select is(pg_temp.value_as('20000000-0000-4000-8000-000000000001',
+  format('select public.cancel_away(public.set_away(%L, %L))', private.college_today(), private.college_today() + 3),
+  format($$select ends_on::text from public.absences where person_id = '10000000-0000-4000-8000-000000000001' and starts_on = %L$$, private.college_today())),
+  private.college_today()::text, 'Coming back early keeps the record of the days already away');
+select is(pg_temp.value_as('20000000-0000-4000-8000-000000000001',
+  format($$select public.set_away(%L, %L); update public.meal_overrides set eating = true, variant = 'normal' where person_id = '10000000-0000-4000-8000-000000000001' and on_date = %L and meal = 'dinner'$$,
+         private.college_today() + 1, private.college_today() + 2, private.college_today() + 1),
+  format($$select (absence_id is null)::text from public.meal_overrides where person_id = '10000000-0000-4000-8000-000000000001' and on_date = %L and meal = 'dinner'$$, private.college_today() + 1)),
+  'true', 'Marking a meal while away takes it out of the away period, so coming back does not erase it');
 select is(pg_temp.value_as('20000000-0000-4000-8000-000000000001', null,
   $$select public.set_away('2000-01-01', '2000-01-02')::text$$),
   'error: Away cannot start in the past', 'Away cannot start in the past');
@@ -359,7 +415,7 @@ select is(pg_temp.value_as('20000000-0000-4000-8000-000000000001', null,
   $$select public.cancel_away('71000000-0000-4000-8000-000000000002')::text$$),
   'error: That away period is not yours', 'A resident cannot end another resident''s away period');
 
--- ---- guests ----------------------------------------------------------------------------------
+-- ---- guests -----------------------------------------------------------------------------------
 
 update public.settings set value = '1' where key = 'guest.notice_days';
 select is(pg_temp.error_as('20000000-0000-4000-8000-000000000001',
@@ -371,6 +427,17 @@ select is(pg_temp.attempt('20000000-0000-4000-8000-000000000001',
 select is(pg_temp.attempt('20000000-0000-4000-8000-000000000005',
   format($$insert into public.guest_meals (request_id, host_person_id, on_date, meal, guests) values ('60000000-0000-4000-8000-000000000009', '10000000-0000-4000-8000-000000000002', %L, 'dinner', 1)$$, private.college_today())),
   'allowed', 'Housekeeping can add a guest on the day');
+
+update public.requests set status = 'withdrawn', closed_at = now() where id = '60000000-0000-4000-8000-000000000008';
+select is(pg_temp.attempt('20000000-0000-4000-8000-000000000001',
+  format($$insert into public.guest_meals (request_id, host_person_id, on_date, meal, guests) values ('60000000-0000-4000-8000-000000000008', '10000000-0000-4000-8000-000000000001', %L, 'dinner', 1)$$, private.college_today() + 2)),
+  'denied', 'A guest cannot be attached to a request she has withdrawn');
+
+insert into public.requests (id, kind, created_by, route_to, subject)
+  values ('60000000-0000-4000-8000-000000000011', 'guest', '20000000-0000-4000-8000-000000000004', 'housekeeping', 'Test guest of the office');
+select is(pg_temp.attempt('20000000-0000-4000-8000-000000000004',
+  format($$insert into public.guest_meals (request_id, host_person_id, on_date, meal, guests) values ('60000000-0000-4000-8000-000000000011', '10000000-0000-4000-8000-000000000004', %L, 'dinner', 1)$$, private.college_today() + 2)),
+  'denied', 'Only residents host guests, even with a guest request of her own');
 
 select * from finish();
 rollback;
