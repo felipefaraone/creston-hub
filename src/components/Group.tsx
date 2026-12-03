@@ -12,7 +12,7 @@ type GroupProps = {
 
 export function Group({ title, action, onAction, children }: GroupProps) {
   return (
-    <section className="mt-gout">
+    <section className="mt-gout" aria-label={title}>
       {(title || action) && (
         <div className="mb-[9px] flex items-baseline justify-between gap-3">
           <h2 className="m-0 font-mono text-t6 font-medium tracking-[0.1em] text-mute uppercase">{title}</h2>

@@ -5,7 +5,9 @@ import {
   closesAt,
   dayIn,
   isoWeekday,
+  latestVersion,
   markFor,
+  usualFor,
   mondayOf,
   type MealSettings,
   type PatternVersion,
@@ -131,5 +133,31 @@ describe('calendar helpers', () => {
   });
   it('today is the Sydney day, not the UTC day', () => {
     expect(dayIn(at('2027-03-02T21:30:00Z'), 'Australia/Sydney')).toBe('2027-03-03');
+  });
+});
+
+describe('her usual week on screen', () => {
+  const v = (
+    date: string,
+    meal: 'breakfast' | 'lunch' | 'dinner',
+    variant: 'normal' | 'late',
+  ): PatternVersion => ({
+    applies_from_date: date,
+    applies_from_meal: meal,
+    slots: [{ weekday: 3, meal: 'dinner', variant }],
+  });
+  it('the usual week shown is the latest saved, even one not started yet', () => {
+    const older = v('2027-03-01', 'dinner', 'normal');
+    const newer = v('2027-03-03', 'breakfast', 'late');
+    const sameDayLater = v('2027-03-03', 'dinner', 'normal');
+    expect(latestVersion([newer, older])).toBe(newer);
+    expect(latestVersion([older, sameDayLater, newer])).toBe(sameDayLater);
+    expect(latestVersion([])).toBeNull();
+  });
+  it('a meal missing from the usual week means not eating', () => {
+    const w = v('2027-03-01', 'breakfast', 'late');
+    expect(usualFor(w, 3, 'dinner')).toBe('late');
+    expect(usualFor(w, 3, 'lunch')).toBeNull();
+    expect(usualFor(null, 3, 'dinner')).toBeNull();
   });
 });

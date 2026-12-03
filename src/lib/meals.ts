@@ -198,3 +198,17 @@ export function markFor(overrides: Override[], versions: PatternVersion[], day: 
   const slot = v.slots.find((s) => s.weekday === isoWeekday(day) && s.meal === meal);
   return { variant: slot ? slot.variant : null, source: 'usual' };
 }
+
+/** The latest saved usual week, including one that starts at the next open meal. */
+export function latestVersion(versions: PatternVersion[]): PatternVersion | null {
+  const later = (a: PatternVersion, b: PatternVersion) =>
+    a.applies_from_date > b.applies_from_date ||
+    (a.applies_from_date === b.applies_from_date &&
+      mealOrder(a.applies_from_meal) > mealOrder(b.applies_from_meal));
+  return versions.reduce<PatternVersion | null>((best, v) => (!best || later(v, best) ? v : best), null);
+}
+
+/** Her usual choice for a meal on a weekday in a version, or null (not eating). */
+export function usualFor(version: PatternVersion | null, weekday: number, meal: Meal): Variant | null {
+  return version?.slots.find((s) => s.weekday === weekday && s.meal === meal)?.variant ?? null;
+}

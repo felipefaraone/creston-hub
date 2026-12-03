@@ -10,7 +10,8 @@ const USER_ID = '20000000-0000-4000-8000-000000000001';
 // A session shaped like Supabase's. Built at run time so no token-like text sits in the repository.
 function fakeSession() {
   const enc = (o: object) => Buffer.from(JSON.stringify(o)).toString('base64url');
-  const exp = Math.floor(Date.now() / 1000) + 3600;
+  // Far in the future, so tests that fix the clock in 2027 still hold a live session.
+  const exp = 4_000_000_000;
   const token = [
     enc({ alg: 'HS256', typ: 'JWT' }),
     enc({ sub: USER_ID, exp, role: 'authenticated' }),
