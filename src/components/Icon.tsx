@@ -1,0 +1,90 @@
+/* One icon per concept across every account kind (003 §6). Paths copied from prototype v4.2 `Ico`. */
+
+const PATHS = {
+  today: <path d="M12 3v2M12 19v2M5.6 5.6 7 7M17 17l1.4 1.4M3 12h2M19 12h2M5.6 18.4 7 17M17 7l1.4-1.4" />,
+  meals: <path d="M4 3v7a3 3 0 0 0 6 0V3M7 13v8M17 3c-1.6 0-2.8 2.2-2.8 5s1.2 4 2.8 4v9" />,
+  events: (
+    <g>
+      <rect x="3" y="5" width="18" height="16" rx="2" />
+      <path d="M3 10h18M8 3v4M16 3v4" />
+    </g>
+  ),
+  house: (
+    <g>
+      <path d="M4 10 12 4l8 6v10H4z" />
+      <path d="M10 20v-6h4v6" />
+    </g>
+  ),
+  grid: (
+    <g>
+      <rect x="3" y="3" width="7" height="7" rx="1.5" />
+      <rect x="14" y="3" width="7" height="7" rx="1.5" />
+      <rect x="3" y="14" width="7" height="7" rx="1.5" />
+      <rect x="14" y="14" width="7" height="7" rx="1.5" />
+    </g>
+  ),
+  inbox: (
+    <g>
+      <path d="M3 13h5l1.5 3h5L16 13h5" />
+      <path d="M5 5h14l2 8v6H3v-6z" />
+    </g>
+  ),
+  roster: (
+    <g>
+      <rect x="3" y="4" width="18" height="17" rx="2" />
+      <path d="M3 9h18M9 9v12M15 9v12" />
+    </g>
+  ),
+  week: (
+    <g>
+      <rect x="3" y="5" width="18" height="16" rx="2" />
+      <path d="M3 10h18" />
+    </g>
+  ),
+  people: (
+    <g>
+      <circle cx="9" cy="8" r="3.2" />
+      <path d="M3 20a6 6 0 0 1 12 0" />
+      <path d="M16 5.5a3 3 0 0 1 0 5.6M17.5 20a6 6 0 0 0-2-4.3" />
+    </g>
+  ),
+  bell: (
+    <g>
+      <path d="M6 9a6 6 0 0 1 12 0c0 5 2 6 2 6H4s2-1 2-6" />
+      <path d="M10 20a2 2 0 0 0 4 0" />
+    </g>
+  ),
+  hand: (
+    <g>
+      <circle cx="12" cy="12" r="9" />
+      <circle cx="12" cy="12" r="3.5" />
+      <path d="M5.6 5.6l3.9 3.9M14.5 14.5l3.9 3.9M18.4 5.6l-3.9 3.9M9.5 14.5l-3.9 3.9" />
+    </g>
+  ),
+  chev: <path d="M9 5l7 7-7 7" />,
+  chevl: <path d="M15 5l-7 7 7 7" />,
+  plus: <path d="M12 5v14M5 12h14" />,
+  minus: <path d="M5 12h14" />,
+  close: <path d="M6 6l12 12M18 6L6 18" />,
+  check: <path d="M4 12.5 9.5 18 20 6.5" />,
+} as const;
+
+export type IconKey = keyof typeof PATHS;
+
+export function Icon({ n, size = 18 }: { n: IconKey; size?: number }) {
+  return (
+    <svg
+      aria-hidden
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.7}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      {PATHS[n]}
+    </svg>
+  );
+}

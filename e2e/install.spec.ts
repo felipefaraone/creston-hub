@@ -206,7 +206,7 @@ test.describe('the service worker', () => {
         .map((u) => new URL(u).pathname)
         .filter(
           (p) =>
-            !/^\/(index\.html|manifest\.webmanifest|assets\/[^/]+\.(js|css|woff2)|icons\/[^/]+\.png)$/.test(
+            !/^\/(index\.html|manifest\.webmanifest|assets\/[^/]+\.(js|css|woff2|png)|icons\/[^/]+\.png)$/.test(
               p,
             ),
         ),

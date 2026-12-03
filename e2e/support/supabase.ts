@@ -26,6 +26,18 @@ function fakeSession() {
   };
 }
 
+// Invented people only. The corridor names are invented too.
+export const RESIDENT = {
+  id: USER_ID,
+  kind: 'resident',
+  person: {
+    id: '30000000-0000-4000-8000-000000000001',
+    full_name: 'Ana Test',
+    nickname: null,
+    corridor: { name: 'North Wing', colour: 'blue' },
+  },
+};
+
 export async function simulateSupabase(
   page: Page | BrowserContext,
   opts: { invited?: boolean; codeOk?: boolean; account?: object | null | 'offline' },
@@ -54,8 +66,16 @@ export async function simulateSupabase(
           route.fulfill({ status: 200, json: [] })
         : route.fulfill({
             status: 200,
-            json: [opts.account ?? { kind: 'resident', person: { full_name: 'Ana Test', nickname: null } }],
+            json: [opts.account ?? RESIDENT],
           }),
   );
   await page.route(`${SUPABASE}/auth/v1/logout**`, (route) => route.fulfill({ status: 204 }));
+}
+
+/** Opens the app already signed in, as Supabase keeps a session on the device (doc 15 part 4). */
+export async function signedIn(page: Page, account: object = RESIDENT): Promise<void> {
+  await simulateSupabase(page, { account });
+  await page.addInitScript((session) => {
+    localStorage.setItem('sb-test-project-auth-token', JSON.stringify(session));
+  }, fakeSession());
 }
