@@ -180,7 +180,7 @@ begin
   ),
   closing as (
     -- A meal closes when its last choice closes; a missing deadline means no reminder (R3).
-    select c.on_date, c.meal, case when bool_and(c.closes_at is not null) then max(c.closes_at) end as closes_at
+    select c.on_date, c.meal, max(c.closes_at) as closes_at
     from choices c
     group by c.on_date, c.meal
   ),
@@ -203,7 +203,7 @@ begin
       and not exists (
         select 1 from public.meal_patterns p
         where p.person_id = r.person_id
-          and (p.applies_from_date, p.applies_from_meal) <= (due.on_date, due.meal)
+          and p.applies_from_date <= due.on_date
       )
   ),
   grouped as (
@@ -211,7 +211,7 @@ begin
       array_agg(u.on_date order by u.on_date, u.meal) as on_dates,
       array_agg(u.meal order by u.on_date, u.meal) as meals
     from unmarked u
-    group by u.account_id, u.closes_at
+    group by u.account_id, u.closes_at, u.on_date
   )
   insert into public.notifications (account_id, kind, title, body, link_path, dedup_key)
   select
