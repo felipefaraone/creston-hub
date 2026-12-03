@@ -13,6 +13,8 @@ export type FakeDb = {
   calls: { method: string; path: string; body: unknown }[];
   refuse: ((table: string, method: string, body: unknown) => string | null) | null;
   rpc: Record<string, (args: Row) => unknown>;
+  /** Runs after a write, as a database trigger would. */
+  after: ((table: string, method: string, rows: Row[]) => void) | null;
 };
 
 let n = 0;
@@ -44,7 +46,7 @@ function matches(row: Row, params: URLSearchParams): boolean {
 }
 
 export function fakeDb(tables: Record<string, Row[]>): FakeDb {
-  return { tables, calls: [], refuse: null, rpc: {} };
+  return { tables, calls: [], refuse: null, rpc: {}, after: null };
 }
 
 export async function servePostgrest(page: Page, db: FakeDb): Promise<void> {
@@ -103,6 +105,7 @@ export async function servePostgrest(page: Page, db: FakeDb): Promise<void> {
     if (method === 'PATCH') {
       const hit = table.filter((r) => matches(r, params));
       hit.forEach((r) => Object.assign(r, body));
+      db.after?.(path, method, hit);
       return wantsRows ? reply(hit) : route.fulfill({ status: 204, body: '' });
     }
     if (method === 'DELETE') {

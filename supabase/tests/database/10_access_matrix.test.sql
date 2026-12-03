@@ -3,7 +3,7 @@
 -- by the rule tests generated from supabase/access/rules.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(731);
+select plan(730);
 
 -- Invented rows for the access tests. Never real Creston data.
 -- Copied into every generated access test file by scripts/rls/generate.ts (do not edit the copies).
@@ -557,7 +557,7 @@ select is(pg_temp.count_as('20000000-0000-4000-8000-000000000001', $stmt$select 
 select is(pg_temp.count_as('20000000-0000-4000-8000-000000000001', $stmt$select count(*) from public.meal_overrides where person_id = '10000000-0000-4000-8000-000000000001'$stmt$), (select count(*) from public.meal_overrides where person_id = '10000000-0000-4000-8000-000000000001'), 'A resident reads her own meal marks');
 select is(pg_temp.count_as('20000000-0000-4000-8000-000000000004', $stmt$select count(*) from public.meal_overrides$stmt$), (select count(*) from public.meal_overrides), 'The office reads all meal marks');
 select is(pg_temp.count_as('20000000-0000-4000-8000-000000000005', $stmt$select count(*) from public.meal_overrides$stmt$), (select count(*) from public.meal_overrides), 'Housekeeping reads all meal marks');
-select is(pg_temp.count_as('20000000-0000-4000-8000-000000000006', $stmt$select count(*) from public.meal_overrides$stmt$), (select count(*) from public.meal_overrides), 'The cook reads all meal marks');
+select is(pg_temp.count_as('20000000-0000-4000-8000-000000000006', $stmt$select count(*) from public.meal_overrides$stmt$), 0::bigint, 'The cook reads no meal marks');
 select is(pg_temp.count_as('20000000-0000-4000-8000-000000000007', $stmt$select count(*) from public.meal_overrides$stmt$), 0::bigint, 'The committee login reads no meal marks');
 select is(pg_temp.attempt('20000000-0000-4000-8000-000000000001', $stmt$insert into public.meal_overrides (person_id, on_date, meal, eating, variant) values ('10000000-0000-4000-8000-000000000001', '2100-01-10', 'lunch', true, 'normal')$stmt$), 'allowed', 'A resident can add her own meal marks');
 select is(pg_temp.attempt('20000000-0000-4000-8000-000000000001', $stmt$insert into public.meal_overrides (person_id, on_date, meal, eating, variant) values ('10000000-0000-4000-8000-000000000002', '2100-01-10', 'lunch', true, 'normal')$stmt$), 'denied', 'A resident cannot add meal marks for someone else');
@@ -606,8 +606,7 @@ select is(pg_temp.count_as('20000000-0000-4000-8000-000000000004', $stmt$select 
 select is(pg_temp.count_as('20000000-0000-4000-8000-000000000005', $stmt$select count(*) from public.guest_meals$stmt$), (select count(*) from public.guest_meals), 'Housekeeping reads all guest meals');
 select is(pg_temp.count_as('20000000-0000-4000-8000-000000000006', $stmt$select count(*) from public.guest_meals$stmt$), (select count(*) from public.guest_meals), 'The cook reads all guest meals');
 select is(pg_temp.count_as('20000000-0000-4000-8000-000000000007', $stmt$select count(*) from public.guest_meals$stmt$), 0::bigint, 'The committee login reads no guest meals');
-select is(pg_temp.attempt('20000000-0000-4000-8000-000000000001', $stmt$insert into public.guest_meals (request_id, host_person_id, on_date, meal, guests) values ('60000000-0000-4000-8000-000000000008', '10000000-0000-4000-8000-000000000001', '2100-01-12', 'dinner', 1)$stmt$), 'allowed', 'A resident can add her own guest meals');
-select is(pg_temp.attempt('20000000-0000-4000-8000-000000000001', $stmt$insert into public.guest_meals (request_id, host_person_id, on_date, meal, guests) values ('60000000-0000-4000-8000-000000000009', '10000000-0000-4000-8000-000000000002', '2100-01-12', 'dinner', 1)$stmt$), 'denied', 'A resident cannot add guest meals for someone else');
+select is(pg_temp.attempt('20000000-0000-4000-8000-000000000001', $stmt$insert into public.guest_meals (request_id, host_person_id, on_date, meal, guests) values ('60000000-0000-4000-8000-000000000008', '10000000-0000-4000-8000-000000000001', '2100-01-12', 'dinner', 1)$stmt$), 'denied', 'A resident cannot add guest meals');
 select is(pg_temp.attempt('20000000-0000-4000-8000-000000000004', $stmt$insert into public.guest_meals (request_id, host_person_id, on_date, meal, guests) values ('60000000-0000-4000-8000-000000000009', '10000000-0000-4000-8000-000000000004', '2100-01-12', 'dinner', 1)$stmt$), 'denied', 'The office cannot add guest meals');
 select is(pg_temp.attempt('20000000-0000-4000-8000-000000000005', $stmt$insert into public.guest_meals (request_id, host_person_id, on_date, meal, guests) values ('60000000-0000-4000-8000-000000000009', '10000000-0000-4000-8000-000000000002', '2100-01-12', 'dinner', 1)$stmt$), 'allowed', 'Housekeeping can add guest meals');
 select is(pg_temp.attempt('20000000-0000-4000-8000-000000000006', $stmt$insert into public.guest_meals (request_id, host_person_id, on_date, meal, guests) values ('60000000-0000-4000-8000-000000000009', '10000000-0000-4000-8000-000000000006', '2100-01-12', 'dinner', 1)$stmt$), 'denied', 'The cook cannot add guest meals');

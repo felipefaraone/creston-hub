@@ -22,6 +22,9 @@ import {
 /* What housekeeping and the cook read for the kitchen count (M2 items 5 and 6), under the access
    rules (doc 15 part 2): every resident's marks, usual weeks, dietary codes and guests. Away
    dates are read by housekeeping only; the cook has no access to them (doc 05 §3).
+   Residents and marks come through kitchen_residents() and kitchen_marks() (migration 16): the
+   list includes a resident invited but not signed in yet, and marks carry no away period, so
+   the cook never sees one (fresh review H1, M3).
 
    Marks are worked out here with the same rule as the database (private.meal_marks_on):
    a change for that day, else the usual week, else not eating. People who have left are never
@@ -67,12 +70,8 @@ export async function loadKitchen(client: SupabaseClient, withAbsences: boolean)
   const last = addDays(today, KITCHEN_DAYS - 1);
 
   const [accounts, overrides, versions, diets, guests, absences] = await Promise.all([
-    client.from('accounts').select('person:people(id, full_name, nickname, active)').eq('kind', 'resident'),
-    client
-      .from('meal_overrides')
-      .select('person_id, on_date, meal, eating, variant, changed_by, absence_id')
-      .gte('on_date', today)
-      .lte('on_date', last),
+    client.rpc('kitchen_residents'),
+    client.rpc('kitchen_marks', { from_date: today, to_date: last }),
     client
       .from('meal_patterns')
       .select(
@@ -101,48 +100,61 @@ export async function loadKitchen(client: SupabaseClient, withAbsences: boolean)
   for (const d of diets.data as { person_id: string; diet: Diet }[]) {
     dietsBy.set(d.person_id, [...(dietsBy.get(d.person_id) ?? []), d.diet]);
   }
-  type P = { id: string; full_name: string; nickname: string | null; active: boolean };
-  const residents = (accounts.data as unknown as { person: P | null }[])
-    .map((a) => a.person)
-    .filter((p): p is P => !!p && p.active)
+  const residents = (accounts.data as { id: string; full_name: string; nickname: string | null }[])
     .map((p) => ({ id: p.id, full_name: p.full_name, nickname: p.nickname, diets: dietsBy.get(p.id) ?? [] }))
     .sort((a, b) => a.full_name.localeCompare(b.full_name));
+  // Someone who has left is never shown or counted, even through a guest or an away period (L3).
+  const here = new Set(residents.map((r) => r.id));
 
   return {
     settings,
     today,
     residents,
-    overrides: overrides.data as KitchenData['overrides'],
-    versions: versions.data as KitchenData['versions'],
-    guests: guests.data as KitchenGuest[],
-    absences: absences.data as KitchenAbsence[] | null,
+    overrides: (overrides.data as Omit<KitchenData['overrides'][number], 'changed_by' | 'absence_id'>[]).map(
+      (o) => ({
+        ...o,
+        changed_by: null,
+        absence_id: null,
+      }),
+    ),
+    versions: (versions.data as KitchenData['versions']).filter((v) => here.has(v.person_id)),
+    guests: (guests.data as KitchenGuest[]).filter((g) => here.has(g.host_person_id)),
+    absences: absences.data ? (absences.data as KitchenAbsence[]).filter((a) => here.has(a.person_id)) : null,
   };
 }
 
 export function useKitchenData(client: SupabaseClient, withAbsences: boolean) {
   const [data, setData] = useState<KitchenData | null>(null);
   const [failed, setFailed] = useState(false);
-  const [attempt, setAttempt] = useState(0);
+  const reload = useCallback(async (): Promise<boolean> => {
+    try {
+      setData(await loadKitchen(client, withAbsences));
+      setFailed(false);
+      return true;
+    } catch {
+      setFailed(true);
+      return false;
+    }
+  }, [client, withAbsences]);
   useEffect(() => {
     let live = true;
-    loadKitchen(client, withAbsences).then(
-      (d) => {
-        if (!live) return;
-        setData(d);
-        setFailed(false);
-      },
-      () => live && setFailed(true),
-    );
+    const load = () =>
+      loadKitchen(client, withAbsences).then(
+        (d) => {
+          if (!live) return;
+          setData(d);
+          setFailed(false);
+        },
+        () => live && setFailed(true),
+      );
+    void load();
+    // The count changes as residents mark meals: read it again every minute while the screen is open.
+    const t = setInterval(() => void load(), 60_000);
     return () => {
       live = false;
+      clearInterval(t);
     };
-  }, [client, withAbsences, attempt]);
-  // The count changes as residents mark meals: read it again every minute while the screen is open.
-  useEffect(() => {
-    const t = setInterval(() => setAttempt((n) => n + 1), 60_000);
-    return () => clearInterval(t);
-  }, []);
-  const reload = useCallback(() => setAttempt((n) => n + 1), []);
+  }, [client, withAbsences]);
   return { data, failed, reload };
 }
 

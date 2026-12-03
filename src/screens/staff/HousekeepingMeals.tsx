@@ -9,7 +9,7 @@ import { useSay } from '../../components/say.ts';
 import { Button, Buttons, Chip, Hint, Opt, Seg, Title } from '../../components/Controls.tsx';
 import { clockWords, dayRange, longDate, shortWeekday } from '../../lib/dates.ts';
 import { addDays, CHOICES, MEALS, type Day, type Meal, type Variant } from '../../lib/meals.ts';
-import { useNow, zoneOf } from '../resident/mealsData.ts';
+import { refusalWords, useNow, zoneOf } from '../resident/mealsData.ts';
 import { deadlineSentences, MEAL_LABEL, NOT_EATING, OPTION_LABEL } from '../resident/mealCopy.ts';
 import { CountBoxes, NamesTable, WeekCounts } from './Counts.tsx';
 import {
@@ -50,7 +50,7 @@ function ResidentDay({
   data: KitchenData;
   resident: Resident;
   day: Day;
-  onDone: () => void;
+  onDone: () => Promise<boolean>;
 }) {
   const say = useSay();
   const [busy, setBusy] = useState(false);
@@ -58,15 +58,17 @@ function ResidentDay({
   const set = async (meal: Meal, v: Variant | null) => {
     if (busy || residentMark(data, resident.id, day, meal) === v) return;
     setBusy(true);
+    let ok = false;
     try {
       await setResidentMeal(client, resident.id, day, meal, v);
-      say(`Changed, and ${first} has been told.`);
-    } catch {
-      say('Could not save. Check your internet and try again.');
-    } finally {
-      setBusy(false);
-      onDone();
+      ok = true;
+    } catch (e) {
+      say(refusalWords(e));
     }
+    // Stay busy until the table shows the result, so a second tap starts from it.
+    await onDone();
+    setBusy(false);
+    if (ok) say(`Changed, and ${first} has been told.`);
   };
   return (
     <>

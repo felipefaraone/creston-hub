@@ -135,7 +135,8 @@ export function isOpen(settings: MealSettings, now: Date, day: Day, meal: Meal, 
   return c !== null && now.getTime() < c.getTime();
 }
 
-/** A choice can be picked while it is open; "not eating" while any choice of the meal is open. */
+/** A choice can be picked while it is open. "Not eating" goes with the normal choice's deadline,
+    as the database decides (meal_override_rules checks 'normal' for not eating). */
 export function canChoose(
   settings: MealSettings,
   now: Date,
@@ -143,8 +144,7 @@ export function canChoose(
   meal: Meal,
   choice: Variant | null,
 ): boolean {
-  if (choice === null) return CHOICES[meal].some((v) => isOpen(settings, now, day, meal, v));
-  return isOpen(settings, now, day, meal, choice);
+  return isOpen(settings, now, day, meal, choice ?? 'normal');
 }
 
 /** Going back to the usual week needs every choice of the meal open (doc 15 part 2). */

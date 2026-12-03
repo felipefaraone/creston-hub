@@ -83,6 +83,12 @@ describe('what she can still choose', () => {
     expect(canChoose(seeded, morning, '2027-03-03', 'lunch', 'packed')).toBe(false);
     expect(canChoose(seeded, morning, '2027-03-03', 'lunch', null)).toBe(true);
   });
+  it('"not eating" follows the normal deadline, as the database does, even if packed lunch closes later', () => {
+    const s = { ...seeded, 'meal.packed_lunch.closes': { days_before: 0, at: '11:00' } };
+    const ten = at('2027-03-02T23:00:00Z'); // 10am: normal lunch closed at 9, packed still open
+    expect(canChoose(s, ten, '2027-03-03', 'lunch', 'packed')).toBe(true);
+    expect(canChoose(s, ten, '2027-03-03', 'lunch', null)).toBe(false);
+  });
   it('going back to the usual week needs every choice of the meal open', () => {
     expect(canClear(seeded, morning, '2027-03-03', 'lunch')).toBe(false);
     expect(canClear(seeded, morning, '2027-03-03', 'dinner')).toBe(true);

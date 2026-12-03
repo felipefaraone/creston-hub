@@ -35,7 +35,7 @@ export const COOK = {
 };
 
 export function kitchenDb(): FakeDb {
-  return fakeDb({
+  const db = fakeDb({
     settings,
     accounts: [
       person('p-ana', 'Ana Test'),
@@ -87,8 +87,33 @@ export function kitchenDb(): FakeDb {
         status: 'requested',
       },
     ],
-    absences: [{ id: 'a1', person_id: 'p-bea', starts_on: '2027-03-06', ends_on: '2027-03-07' }],
+    absences: [
+      { id: 'a1', person_id: 'p-bea', starts_on: '2027-03-06', ends_on: '2027-03-07' },
+      { id: 'a2', person_id: 'p-dee', starts_on: '2027-03-05', ends_on: '2027-03-06' },
+    ],
   });
+  type P = { id: string; full_name: string; nickname: null; active: boolean };
+  const active = () => (db.tables.accounts as { person: P }[]).map((a) => a.person).filter((p) => p.active);
+  // As kitchen_residents() and kitchen_marks() do (migration 16): active residents only, and
+  // marks without their away period.
+  db.rpc.kitchen_residents = () =>
+    active().map(({ id, full_name, nickname }) => ({ id, full_name, nickname }));
+  db.rpc.kitchen_marks = ({ from_date, to_date }) =>
+    db.tables
+      .meal_overrides!.filter(
+        (o) =>
+          String(o.on_date) >= String(from_date) &&
+          String(o.on_date) <= String(to_date) &&
+          active().some((p) => p.id === o.person_id),
+      )
+      .map(({ person_id, on_date, meal, eating, variant }) => ({
+        person_id,
+        on_date,
+        meal,
+        eating,
+        variant,
+      }));
+  return db;
 }
 
 export async function openAs(page: Page, account: object, db: FakeDb, path: string) {

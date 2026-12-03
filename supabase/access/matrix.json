@@ -156,7 +156,7 @@
       "ownerType": "person",
       "touch": "eating",
       "insert": "insert into public.meal_overrides (person_id, on_date, meal, eating, variant) values ('{owner}', '2100-01-10', 'lunch', true, 'normal')",
-      "select": "own all all all none",
+      "select": "own all all none none",
       "add": "own none all none none",
       "change": "own none all none none",
       "remove": "own none all none none"
@@ -179,7 +179,7 @@
       "touch": "guests",
       "insert": "insert into public.guest_meals (request_id, host_person_id, on_date, meal, guests) values ('{guest_request}', '{owner}', '2100-01-12', 'dinner', 1)",
       "select": "own all all all none",
-      "add": "own none all none none",
+      "add": "none none all none none",
       "change": "none none all none none",
       "remove": "own none all none none"
     },

@@ -117,7 +117,18 @@ export async function loadMeals(client: SupabaseClient, personId: string): Promi
 export function useMealsData(client: SupabaseClient, personId: string) {
   const [data, setData] = useState<MealsData | null>(null);
   const [failed, setFailed] = useState(false);
-  const [attempt, setAttempt] = useState(0);
+
+  /** Reads everything again. Resolves true when the screen now shows what the database holds. */
+  const reload = useCallback(async (): Promise<boolean> => {
+    try {
+      setData(await loadMeals(client, personId));
+      setFailed(false);
+      return true;
+    } catch {
+      setFailed(true);
+      return false;
+    }
+  }, [client, personId]);
 
   useEffect(() => {
     let live = true;
@@ -132,16 +143,29 @@ export function useMealsData(client: SupabaseClient, personId: string) {
     return () => {
       live = false;
     };
-  }, [client, personId, attempt]);
+  }, [client, personId]);
 
-  const reload = useCallback(() => setAttempt((n) => n + 1), []);
   return { data, failed, reload };
 }
 
-/** True when the database refused because a deadline passed (or a notice period). */
-export function isClosedError(error: unknown): boolean {
-  const m = (error as { message?: string } | null)?.message ?? '';
-  return /has closed|notice|No open meal/i.test(m);
+/** What to tell her when a write does not go through (fresh review M4). The database's own
+    refusals get a plain sentence; only a lost connection mentions the internet. */
+export function refusalWords(error: unknown): string {
+  const e = (error ?? {}) as { message?: string; code?: string };
+  const m = e.message ?? '';
+  if (/has closed|No open meal/i.test(m)) return 'That has just closed.';
+  if (/Guests need/i.test(m)) return 'Too late for that day. Guests need more notice.';
+  if (/Guest notice is not set/i.test(m))
+    return 'Guests cannot be asked for at the moment. Ask housekeeping.';
+  if (e.code === '23P01' || /absences_do_not_overlap/.test(m))
+    return 'You are already away on some of those days.';
+  if (/at most a year/i.test(m)) return 'Away can be at most a year.';
+  if (/start in the past/i.test(m)) return 'Away cannot start in the past.';
+  if (/Only an active resident/i.test(m)) return 'Your access has changed. Please ask the office.';
+  if (/Failed to fetch|NetworkError|Load failed|network/i.test(m) || !e.code) {
+    return 'Could not save. Check your internet and try again.';
+  }
+  return 'That could not be saved. Please try again.';
 }
 
 // ---- writes ---------------------------------------------------------------------------------
@@ -198,39 +222,19 @@ export async function cancelAway(client: SupabaseClient, away: string) {
   if (error) throw error;
 }
 
-/** A guest: a request to housekeeping plus the structured guest row the kitchen counts (S4).
-    If the guest row is refused, the request is withdrawn so nothing is left half made. */
-export async function askForGuest(
-  client: SupabaseClient,
-  personId: string,
-  g: { name: string; day: Day; meal: Meal; subject: string },
-) {
-  const req = await client
-    .from('requests')
-    .insert({ kind: 'guest', route_to: 'housekeeping', subject: g.subject })
-    .select('id')
-    .single();
-  if (req.error) throw req.error;
-  const id = (req.data as { id: string }).id;
-  const guest = await client.from('guest_meals').insert({
-    request_id: id,
-    host_person_id: personId,
-    on_date: g.day,
-    meal: g.meal,
-    guests: 1,
-    guest_names: g.name,
-    status: 'requested',
-  });
-  if (guest.error) {
-    await client.from('requests').update({ status: 'withdrawn' }).eq('id', id);
-    throw guest.error;
-  }
+/** A guest: one call makes the request to housekeeping and the counted guest together (S4, G7). */
+export async function askForGuest(client: SupabaseClient, g: { name: string; day: Day; meal: Meal }) {
+  const { error } = await client.rpc('ask_for_guest', { on_date: g.day, meal: g.meal, guest_name: g.name });
+  if (error) throw error;
 }
 
-/** Withdraws a guest housekeeping has not answered yet. */
+/** Withdraws her guest request; the database takes the guest off the count in the same step. */
 export async function withdrawGuest(client: SupabaseClient, guest: Guest) {
-  const del = await client.from('guest_meals').delete().eq('id', guest.id);
-  if (del.error) throw del.error;
-  const req = await client.from('requests').update({ status: 'withdrawn' }).eq('id', guest.request_id);
-  if (req.error) throw req.error;
+  const { data, error } = await client
+    .from('requests')
+    .update({ status: 'withdrawn' })
+    .eq('id', guest.request_id)
+    .select('id');
+  if (error) throw error;
+  if (!data || data.length === 0) throw new Error('Nothing was withdrawn');
 }

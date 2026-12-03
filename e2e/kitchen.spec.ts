@@ -72,6 +72,8 @@ test('housekeeping sees who never set up meals, and who is away', async ({ page 
   );
   await expect(page.getByRole('region', { name: 'Away this week' })).toContainText('Bea Test');
   await expect(page.getByRole('region', { name: 'Away this week' })).toContainText('Sat 6 Mar to Sun 7 Mar');
+  // Dee has left: her away period is not listed (fresh review L3).
+  await expect(page.getByRole('region', { name: 'Away this week' }).locator('[data-row]')).toHaveCount(1);
 });
 
 test('housekeeping finds a resident by name and can show only gaps', async ({ page }) => {
@@ -97,9 +99,11 @@ test('the cook sees today and tomorrow, with names and labels, and cannot change
   await expect(page.getByLabel('Find a resident')).toHaveCount(0);
   await page.getByRole('button', { name: 'Tomorrow' }).click();
   await expect(page.getByRole('heading', { name: "Tomorrow's names." })).toBeVisible();
-  // The cook has no access to away dates (doc 05 §3), so the screen never asks for them.
-  expect(db.calls.filter((c) => c.path === 'absences')).toEqual([]);
-  expect(db.calls.filter((c) => c.method !== 'GET')).toEqual([]);
+  // The cook has no access to away dates (doc 05 §3): she never reads them, nor the marks table
+  // whose rows carry them; her marks come through kitchen_marks (fresh review H1).
+  expect(db.calls.filter((c) => c.path === 'absences' || c.path === 'meal_overrides')).toEqual([]);
+  expect(db.calls.some((c) => c.path === 'rpc/kitchen_marks')).toBe(true);
+  expect(db.calls.filter((c) => c.method !== 'GET' && !c.path.startsWith('rpc/kitchen_'))).toEqual([]);
 });
 
 test('the cook sees the week ahead and the guests, counted', async ({ page }) => {

@@ -1,26 +1,28 @@
 import { useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { useSay } from '../../components/say.ts';
-import { isClosedError, type MealsData } from './mealsData.ts';
+import { refusalWords, type MealsData } from './mealsData.ts';
 
-/** Runs a write, then reloads. Says what happened in one line. */
-export function useRun(reload: () => void) {
+/** Runs a write, then reloads, and stays busy until the screen shows what the database holds,
+    so a second tap always starts from the result of the first (fresh review M2). */
+export function useRun(reload: () => Promise<boolean>) {
   const say = useSay();
   const [busy, setBusy] = useState(false);
   const run = async (write: () => Promise<unknown>, done?: string): Promise<boolean> => {
     if (busy) return false;
     setBusy(true);
+    let ok = false;
     try {
       await write();
-      if (done) say(done);
-      return true;
+      ok = true;
     } catch (e) {
-      say(isClosedError(e) ? 'That has just closed.' : 'Could not save. Check your internet and try again.');
-      return false;
-    } finally {
-      setBusy(false);
-      reload();
+      say(refusalWords(e));
     }
+    const fresh = await reload();
+    setBusy(false);
+    if (ok && done) say(fresh ? done : `${done} Could not refresh: check your internet.`);
+    else if (ok && !fresh) say('Saved. Could not refresh: check your internet.');
+    return ok;
   };
   return { run, busy };
 }

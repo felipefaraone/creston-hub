@@ -13,7 +13,7 @@
 --      tomorrow's packed lunch, later that day, has closed (deadlines out of meal order).
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(31);
+select plan(37);
 
 -- Invented rows for the access tests. Never real Creston data.
 -- Copied into every generated access test file by scripts/rls/generate.ts (do not edit the copies).
@@ -419,28 +419,53 @@ select is(pg_temp.value_as('20000000-0000-4000-8000-000000000001', null,
   'error: That away period is not yours', 'A resident cannot end another resident''s away period');
 
 -- ---- guests -----------------------------------------------------------------------------------
+-- A resident asks for a guest only through ask_for_guest (review of 4 December 2026, M1 and L4).
 
 update public.settings set value = '1' where key = 'guest.notice_days';
 select is(pg_temp.error_as('20000000-0000-4000-8000-000000000001',
-  format($$insert into public.guest_meals (request_id, host_person_id, on_date, meal, guests) values ('60000000-0000-4000-8000-000000000008', '10000000-0000-4000-8000-000000000001', %L, 'dinner', 1)$$, private.college_today())),
+  format($$select public.ask_for_guest(%L, 'dinner', 'Test Friend')$$, private.college_today())),
   'Guests need 1 day(s) notice', 'A guest needs the notice set in settings');
+select is(pg_temp.value_as('20000000-0000-4000-8000-000000000001',
+  format($$select public.ask_for_guest(%L, 'dinner', 'Test Friend')$$, private.college_today() + 1),
+  $$select count(*)::text from public.guest_meals g join public.requests r on r.id = g.request_id
+    where g.guest_names = 'Test Friend' and g.guests = 1 and g.status = 'requested'
+      and r.kind = 'guest' and r.route_to = 'housekeeping' and r.status = 'open'$$),
+  '1', 'Asking for a guest for tomorrow makes the request to housekeeping and the counted guest together');
+select is(pg_temp.error_as('20000000-0000-4000-8000-000000000001',
+  format($$select public.ask_for_guest(%L, 'breakfast', 'Test Friend')$$, private.college_today() + 2)),
+  'Guests come to lunch or dinner', 'Guests come to lunch or dinner only');
+select is(pg_temp.error_as('20000000-0000-4000-8000-000000000001',
+  format($$select public.ask_for_guest(%L, 'lunch', '  ')$$, private.college_today() + 2)),
+  'Give your friend''s name', 'A guest needs a name');
 select is(pg_temp.attempt('20000000-0000-4000-8000-000000000001',
-  format($$insert into public.guest_meals (request_id, host_person_id, on_date, meal, guests) values ('60000000-0000-4000-8000-000000000008', '10000000-0000-4000-8000-000000000001', %L, 'dinner', 1)$$, private.college_today() + 1)),
-  'allowed', 'A guest for tomorrow is accepted');
+  format($$insert into public.guest_meals (request_id, host_person_id, on_date, meal, guests) values ('60000000-0000-4000-8000-000000000008', '10000000-0000-4000-8000-000000000001', %L, 'dinner', 20)$$, private.college_today() + 2)),
+  'denied', 'A resident cannot add guest rows directly, only by asking for a guest');
+select is(pg_temp.error_as('20000000-0000-4000-8000-000000000004',
+  format($$select public.ask_for_guest(%L, 'dinner', 'Test Friend')$$, private.college_today() + 2)),
+  'Only an active resident can do this', 'Only residents host guests');
 select is(pg_temp.attempt('20000000-0000-4000-8000-000000000005',
   format($$insert into public.guest_meals (request_id, host_person_id, on_date, meal, guests) values ('60000000-0000-4000-8000-000000000009', '10000000-0000-4000-8000-000000000002', %L, 'dinner', 1)$$, private.college_today())),
   'allowed', 'Housekeeping can add a guest on the day');
 
-update public.requests set status = 'withdrawn', closed_at = now() where id = '60000000-0000-4000-8000-000000000008';
-select is(pg_temp.attempt('20000000-0000-4000-8000-000000000001',
-  format($$insert into public.guest_meals (request_id, host_person_id, on_date, meal, guests) values ('60000000-0000-4000-8000-000000000008', '10000000-0000-4000-8000-000000000001', %L, 'dinner', 1)$$, private.college_today() + 2)),
-  'denied', 'A guest cannot be attached to a request she has withdrawn');
-
-insert into public.requests (id, kind, created_by, route_to, subject)
-  values ('60000000-0000-4000-8000-000000000011', 'guest', '20000000-0000-4000-8000-000000000004', 'housekeeping', 'Test guest of the office');
-select is(pg_temp.attempt('20000000-0000-4000-8000-000000000004',
-  format($$insert into public.guest_meals (request_id, host_person_id, on_date, meal, guests) values ('60000000-0000-4000-8000-000000000011', '10000000-0000-4000-8000-000000000004', %L, 'dinner', 1)$$, private.college_today() + 2)),
-  'denied', 'Only residents host guests, even with a guest request of her own');
+insert into public.guest_meals (request_id, host_person_id, on_date, meal, guests, guest_names)
+  values ('60000000-0000-4000-8000-000000000008', '10000000-0000-4000-8000-000000000001', private.college_today() + 3, 'lunch', 1, 'Test Waiting');
+select is(pg_temp.value_as('20000000-0000-4000-8000-000000000001',
+  $$update public.requests set status = 'withdrawn' where id = '60000000-0000-4000-8000-000000000008'$$,
+  $$select count(*)::text from public.guest_meals where request_id = '60000000-0000-4000-8000-000000000008'$$),
+  '0', 'Withdrawing a guest request takes the guest off the count in the same step');
+update public.guest_meals set status = 'confirmed' where request_id = '60000000-0000-4000-8000-000000000008';
+select is(pg_temp.value_as('20000000-0000-4000-8000-000000000001',
+  $$update public.requests set status = 'withdrawn' where id = '60000000-0000-4000-8000-000000000008'$$,
+  $$select count(*)::text from public.guest_meals where request_id = '60000000-0000-4000-8000-000000000008'$$),
+  '0', 'Withdrawing takes a confirmed guest off the count too');
+select is(pg_temp.value_as('20000000-0000-4000-8000-000000000005',
+  $$update public.requests set status = 'declined', closed_at = now() where id = '60000000-0000-4000-8000-000000000008'$$,
+  $$select status::text from public.guest_meals where request_id = '60000000-0000-4000-8000-000000000008'$$),
+  'declined', 'When housekeeping declines a guest request, the guest is marked declined and no longer counted');
+update public.guest_meals set on_date = private.college_today() where request_id = '60000000-0000-4000-8000-000000000008';
+select is(pg_temp.error_as('20000000-0000-4000-8000-000000000004',
+  $$update public.requests set status = 'declined', closed_at = now() where id = '60000000-0000-4000-8000-000000000008'$$),
+  'no error', 'The office can decline a guest for today: notice applies to asking, not to an answer');
 
 select * from finish();
 rollback;

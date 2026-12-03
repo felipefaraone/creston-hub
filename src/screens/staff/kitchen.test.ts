@@ -64,6 +64,17 @@ const data: KitchenData = {
       guest_names: 'Two friends',
       status: 'requested',
     },
+    // Tomorrow's guest is not in today's count.
+    {
+      id: 'g2',
+      request_id: 'r2',
+      host_person_id: 'B',
+      on_date: '2027-03-04',
+      meal: 'lunch',
+      guests: 1,
+      guest_names: 'Tomorrow Friend',
+      status: 'confirmed',
+    },
   ],
   absences: null,
 };
@@ -75,6 +86,10 @@ describe('the kitchen count', () => {
       lunch: { normal: 1, alt: 0, guests: 0 },
       dinner: { normal: 1, alt: 1, guests: 2 },
     });
+  });
+  it('a guest counts on her own day only', () => {
+    expect(countDay(data, '2027-03-04').lunch.guests).toBe(1);
+    expect(countDay(data, '2027-03-04').dinner.guests).toBe(0);
   });
   it("uses each resident's own marks only", () => {
     expect(residentMark(data, 'A', '2027-03-03', 'lunch')).toBe('normal');

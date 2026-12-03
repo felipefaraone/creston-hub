@@ -191,21 +191,13 @@ test('bring a friend: today is too late, tomorrow works, and a waiting guest can
     .click();
   await window(page).getByRole('button', { name: 'Add her to the count' }).click();
   await expect(page.getByRole('status')).toHaveText('Maria Test is on the count. Housekeeping has it.');
-  expect(db.tables.requests).toEqual([
-    expect.objectContaining({
-      kind: 'guest',
-      route_to: 'housekeeping',
-      subject: 'Maria Test at lunch, Thu 4 Mar',
-    }),
-  ]);
-  expect(db.tables.guest_meals).toEqual([
-    expect.objectContaining({
-      host_person_id: ME,
-      on_date: '2027-03-04',
-      meal: 'lunch',
-      guest_names: 'Maria Test',
-    }),
-  ]);
+  expect(db.calls.find((c) => c.path === 'rpc/ask_for_guest')?.body).toEqual({
+    on_date: '2027-03-04',
+    meal: 'lunch',
+    guest_name: 'Maria Test',
+  });
+  // One call only: no separate writes to requests or guests from the screen (fresh review M1).
+  expect(db.calls.filter((c) => c.method === 'POST' && !c.path.startsWith('rpc/'))).toEqual([]);
   db.tables.guest_meals![0]!.status = 'requested';
   await page.reload();
   await expect(page.getByText('Maria Test at lunch')).toBeVisible();
@@ -213,6 +205,7 @@ test('bring a friend: today is too late, tomorrow works, and a waiting guest can
   await window(page).getByRole('button', { name: 'Withdraw' }).click();
   await expect(page.getByText('Maria Test at lunch')).toHaveCount(0);
   expect(db.tables.requests![0]!.status).toBe('withdrawn');
+  expect(db.calls.filter((c) => c.method === 'DELETE')).toEqual([]);
 });
 
 test('the meals screen has no runtime errors and every row button is 124px', async ({ page }) => {
@@ -251,4 +244,28 @@ test('the meals screen has no runtime errors and every row button is 124px', asy
   );
   expect(offsets.filter((o) => o > 2)).toEqual([]);
   expect(errors).toEqual([]);
+});
+
+test('away over days she is already away says so in plain words, not "check your internet"', async ({
+  page,
+}) => {
+  const db = freshDb();
+  db.refuse = (name) =>
+    name === 'set_away'
+      ? 'conflicting key value violates exclusion constraint "absences_do_not_overlap"'
+      : null;
+  await open(page, db);
+  await page.getByRole('button', { name: /I will be away/ }).click();
+  await window(page).locator('[data-day="2027-03-10"]').click();
+  await window(page).getByRole('button', { name: 'I will be away' }).click();
+  await expect(page.getByRole('status')).toHaveText('You are already away on some of those days.');
+});
+
+test('before her first usual week, the window says what setting one means', async ({ page }) => {
+  await open(page, freshDb({ meal_patterns: [] }));
+  await page.getByRole('button', { name: 'My usual week' }).click();
+  await dayRows(page).first().click();
+  await expect(
+    window(page).getByText('Once your usual week is set, it is your answer, so meal reminders stop.'),
+  ).toBeVisible();
 });

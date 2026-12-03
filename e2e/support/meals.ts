@@ -57,5 +57,28 @@ export function freshDb(extra: Partial<Record<string, Record<string, unknown>[]>
     });
     return [{ starts_date: '2027-03-03', starts_meal: 'lunch' }];
   };
+  // As ask_for_guest does: the request and the counted guest together (migration 16).
+  db.rpc.ask_for_guest = ({ on_date, meal, guest_name }) => {
+    const id = `req-${db.tables.requests!.length + 1}`;
+    db.tables.requests!.push({ id, kind: 'guest', route_to: 'housekeeping', status: 'open' });
+    db.tables.guest_meals!.push({
+      id: `guest-${id}`,
+      request_id: id,
+      host_person_id: ME,
+      on_date,
+      meal,
+      guests: 1,
+      guest_names: guest_name,
+      status: 'requested',
+    });
+    return id;
+  };
+  // As the trigger on requests does: withdrawing a guest request takes the guest off the count.
+  db.after = (table, _method, rows) => {
+    if (table !== 'requests') return;
+    for (const r of rows)
+      if (r.status === 'withdrawn')
+        db.tables.guest_meals = db.tables.guest_meals!.filter((g) => g.request_id !== r.id);
+  };
   return db;
 }

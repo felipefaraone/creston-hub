@@ -90,6 +90,12 @@ function UsualEditor({ weekday, ctx }: { weekday: number; ctx: Ctx }) {
       <p className="m-0 mb-4 text-t4 text-body">
         This sets every {weekdayName(weekday)} from now on. Days you have already changed stay as they are.
       </p>
+      {!version && (
+        <Hint>
+          Meals you leave out mean not eating. Once your usual week is set, it is your answer, so meal
+          reminders stop.
+        </Hint>
+      )}
       {MEALS.map((meal) => {
         const cur = usualFor(version, weekday, meal);
         return (
@@ -166,7 +172,7 @@ function AwayForm({ ctx, onDone }: { ctx: Ctx; onDone: () => void }) {
 }
 
 function GuestForm({ ctx, onDone }: { ctx: Ctx; onDone: () => void }) {
-  const { data, run, busy, client, personId } = ctx;
+  const { data, run, busy, client } = ctx;
   const [name, setName] = useState('');
   const [meal, setMeal] = useState<Meal>('dinner');
   const [day, setDay] = useState<Day | null>(null);
@@ -215,11 +221,10 @@ function GuestForm({ ctx, onDone }: { ctx: Ctx; onDone: () => void }) {
             const who = name.trim();
             const ok = await run(
               () =>
-                askForGuest(client, personId, {
+                askForGuest(client, {
                   name: who,
                   day,
                   meal,
-                  subject: `${who} at ${meal}, ${niceDay(day)}`,
                 }),
               `${who} is on the count. Housekeeping has it.`,
             );
