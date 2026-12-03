@@ -112,7 +112,7 @@ test.describe('on an Android phone in the browser', () => {
     expect(
       await page.evaluate(() => (window as Window & { installDialogShown?: boolean }).installDialogShown),
     ).toBe(true);
-    await expect(card(page)).toContainText('Open Creston Hub from its icon on your home screen.');
+    await expect(card(page)).toContainText('Open Creston Hub from your home screen.');
   });
 
   test('if she says no, the button goes, because Android allows one offer', async ({ page }) => {
@@ -125,9 +125,7 @@ test.describe('on an Android phone in the browser', () => {
 
   test('without an offer from the browser, the card names the menu item instead', async ({ page }) => {
     await page.goto('/');
-    await expect(card(page)).toContainText(
-      'Open your browser menu and tap Install app or Add to Home screen.',
-    );
+    await expect(card(page)).toContainText('In the browser menu, tap Install app.');
     await expect(page.getByRole('button', { name: 'Install', exact: true })).toHaveCount(0);
   });
 

@@ -13,19 +13,20 @@ const primary =
 const link =
   'min-h-tap-sm border-0 bg-transparent p-0 text-t4 font-semibold text-green underline underline-offset-3';
 
+const IPHONE_WHY = 'iPhone only sends reminders to apps on the home screen.';
+
 function IphoneSteps() {
   return (
     <ol className="m-0 mt-4 flex list-none flex-col gap-3 p-0" aria-label="How to add Creston Hub">
       {[
         <>
-          Tap the <span className="font-semibold">Share</span> button. In Safari it is at the bottom of the
-          screen, or inside the <span className="font-semibold">three dots</span> menu next to the address.
+          Tap <span className="font-semibold">Share</span>, at the bottom of Safari or in the three dots menu.
         </>,
         <>
-          Scroll down and tap <span className="font-semibold">Add to Home Screen</span>.
+          Tap <span className="font-semibold">Add to Home Screen</span>.
         </>,
         <>
-          Tap <span className="font-semibold">Add</span>, then open Creston Hub from its new icon.
+          Tap <span className="font-semibold">Add</span>, then open Creston Hub from its icon.
         </>,
       ].map((step, i) => (
         <li key={i} className="flex gap-3 text-t4 leading-[1.5] text-body">
@@ -62,9 +63,7 @@ export function InstallCard({ offer, signedIn }: { offer: InstallOffer; signedIn
   if (offer.kind === 'installed') {
     return (
       <Card title="Installed">
-        <p className="m-0 mt-2 text-t4 leading-[1.5] text-body">
-          Open Creston Hub from its icon on your home screen.
-        </p>
+        <p className="m-0 mt-2 text-t4 leading-[1.5] text-body">Open Creston Hub from your home screen.</p>
       </Card>
     );
   }
@@ -72,10 +71,7 @@ export function InstallCard({ offer, signedIn }: { offer: InstallOffer; signedIn
   if (offer.kind === 'iphone') {
     return (
       <Card title="Add Creston Hub to your home screen">
-        <p className="m-0 mt-2 text-t4 leading-[1.5] text-body">
-          On iPhone, reminders such as a meal about to close only arrive once Creston Hub is on your home
-          screen.
-        </p>
+        <p className="m-0 mt-2 text-t4 leading-[1.5] text-body">{IPHONE_WHY}</p>
         <IphoneSteps />
         {signedIn && (
           <p className="m-0 mt-4 text-t4 leading-[1.5] text-mute">You will sign in once more in the app.</p>
@@ -87,7 +83,7 @@ export function InstallCard({ offer, signedIn }: { offer: InstallOffer; signedIn
   return (
     <Card title="Install Creston Hub">
       <p className="m-0 mt-2 text-t4 leading-[1.5] text-body">
-        Install it so it opens like an app and can send you reminders, such as a meal about to close.
+        It opens like an app and can send you reminders.
       </p>
       {offer.canPrompt ? (
         <button type="button" className={`${primary} mt-4`} onClick={() => void promptInstall()}>
@@ -95,8 +91,7 @@ export function InstallCard({ offer, signedIn }: { offer: InstallOffer; signedIn
         </button>
       ) : (
         <p className="m-0 mt-3 text-t4 leading-[1.5] text-body">
-          Open your browser menu and tap <span className="font-semibold">Install app</span> or{' '}
-          <span className="font-semibold">Add to Home screen</span>.
+          In the browser menu, tap <span className="font-semibold">Install app</span>.
         </p>
       )}
     </Card>
@@ -112,17 +107,14 @@ export function IphoneInstallFirst({ onSignInHere }: { onSignInHere: () => void 
       <h1 className="mt-2 mb-[5px] text-t1 leading-[1.13] font-semibold tracking-[-0.032em]">
         Add Creston Hub to your home screen
       </h1>
-      <p className="m-0 text-t4 leading-[1.5] text-body">
-        Do this first, then sign in from the app. On iPhone, reminders such as a meal about to close only
-        arrive once Creston Hub is on your home screen.
-      </p>
+      <p className="m-0 text-t4 leading-[1.5] text-body">{IPHONE_WHY} Add it first, then sign in there.</p>
       <IphoneSteps />
       <div className="mt-6">
         <button type="button" className={link} onClick={onSignInHere}>
           Sign in here instead
         </button>
         <p className="m-0 mt-1 text-t5 leading-[1.5] text-mute">
-          A sign in here does not carry over to the home screen app.
+          A sign in here does not carry over to the app.
         </p>
       </div>
     </main>
