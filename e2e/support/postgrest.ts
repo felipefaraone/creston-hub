@@ -53,7 +53,8 @@ export async function servePostgrest(page: Page, db: FakeDb): Promise<void> {
     const url = new URL(req.url());
     const path = url.pathname.replace('/rest/v1/', '');
     const method = req.method();
-    if (path === 'accounts') return route.fallback();
+    // Her own login row is answered by support/supabase.ts; other reads of logins are served here.
+    if (path === 'accounts' && url.searchParams.has('id')) return route.fallback();
     const body = req.postData() ? JSON.parse(req.postData()!) : undefined;
     db.calls.push({ method, path, body });
 
