@@ -1,11 +1,11 @@
 import { useState } from 'react';
-import type { SupabaseClient } from '@supabase/supabase-js';
 import type { ScreenProps } from '../registry.ts';
 import { Card, Row } from '../../components/Row.tsx';
+import { DayEditor } from './DayEditor.tsx';
+import { useRun, type Ctx } from './useRun.ts';
 import { Group } from '../../components/Group.tsx';
 import { Sheet } from '../../components/Sheet.tsx';
 import { useSheet } from '../../components/useSheet.ts';
-import { useSay } from '../../components/say.ts';
 import {
   Button,
   Buttons,
@@ -31,8 +31,6 @@ import {
 } from '../../lib/dates.ts';
 import {
   addDays,
-  canChoose,
-  canClear,
   CHOICES,
   latestVersion,
   markFor,
@@ -45,19 +43,14 @@ import {
 import {
   askForGuest,
   cancelAway,
-  clearMeal,
   DAYS_SHOWN,
-  isClosedError,
-  markMeal,
   saveUsualWeek,
   setAway,
   useMealsData,
   useNow,
   withdrawGuest,
-  zoneOf,
   type Absence,
   type Guest,
-  type MealsData,
   type Slot,
 } from './mealsData.ts';
 import {
@@ -68,7 +61,6 @@ import {
   NOT_EATING,
   openTodayHeadline,
   OPTION_LABEL,
-  untilWords,
 } from './mealCopy.ts';
 
 /* Resident Meals, ported from prototype v4.2 (`Meals`, `DayEditor`, `PatEditor`, `Away`, `Guest`).
@@ -82,93 +74,6 @@ const markLabel = (meal: Meal, v: Variant | null) =>
 
 function awayOn(absences: Absence[], day: Day): Absence | undefined {
   return absences.find((a) => a.starts_on <= day && day <= a.ends_on);
-}
-
-/** Runs a write, then reloads. Says what happened in one line. */
-function useRun(reload: () => void) {
-  const say = useSay();
-  const [busy, setBusy] = useState(false);
-  const run = async (write: () => Promise<unknown>, done?: string): Promise<boolean> => {
-    if (busy) return false;
-    setBusy(true);
-    try {
-      await write();
-      if (done) say(done);
-      return true;
-    } catch (e) {
-      say(isClosedError(e) ? 'That has just closed.' : 'Could not save. Check your internet and try again.');
-      return false;
-    } finally {
-      setBusy(false);
-      reload();
-    }
-  };
-  return { run, busy };
-}
-
-type Ctx = {
-  client: SupabaseClient;
-  personId: string;
-  accountId: string;
-  data: MealsData;
-  now: Date;
-  run: ReturnType<typeof useRun>['run'];
-  busy: boolean;
-};
-
-function DayEditor({ day, ctx }: { day: Day; ctx: Ctx }) {
-  const { data, now, run, busy, client, personId, accountId } = ctx;
-  const zone = zoneOf(data.settings);
-  return (
-    <>
-      {MEALS.map((meal) => {
-        const cur = markFor(data.overrides, data.versions, day, meal);
-        const row = data.overrides.find((o) => o.on_date === day && o.meal === meal);
-        const byOther = row?.changed_by && row.changed_by !== accountId;
-        const pick = (v: Variant | null) => {
-          if (busy || (cur.source === 'day' && cur.variant === v)) return;
-          void run(() => markMeal(client, personId, day, meal, v));
-        };
-        return (
-          <section key={meal} className="mb-[22px]" aria-label={MEAL_LABEL[meal]}>
-            <h3 className="m-0 mb-[2px] text-t2 font-semibold tracking-[-0.022em]">{MEAL_LABEL[meal]}</h3>
-            {CHOICES[meal].map((v) => {
-              const on = cur.variant === v;
-              const open = canChoose(data.settings, now, day, meal, v);
-              return (
-                <Opt
-                  key={v}
-                  on={on}
-                  closed={!open && !on}
-                  tail={open ? untilWords(data.settings, now, day, meal, v, zone) : undefined}
-                  onClick={() => pick(v)}
-                >
-                  {OPTION_LABEL[meal][v]}
-                </Opt>
-              );
-            })}
-            <Opt
-              on={cur.variant === null}
-              closed={!canChoose(data.settings, now, day, meal, null) && cur.variant !== null}
-              onClick={() => pick(null)}
-            >
-              {NOT_EATING[meal]}
-            </Opt>
-            {byOther && <Hint>Housekeeping changed this.</Hint>}
-            {cur.source === 'day' && canClear(data.settings, now, day, meal) && (
-              <button
-                type="button"
-                className="mt-1 min-h-8 border-0 bg-transparent p-0 py-1 text-left text-t4 font-semibold text-green underline underline-offset-3"
-                onClick={() => !busy && void run(() => clearMeal(client, personId, day, meal))}
-              >
-                Changed for this day. Go back to my usual week
-              </button>
-            )}
-          </section>
-        );
-      })}
-    </>
-  );
 }
 
 function UsualEditor({ weekday, ctx }: { weekday: number; ctx: Ctx }) {

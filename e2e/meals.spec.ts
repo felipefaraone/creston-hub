@@ -1,62 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
-import { RESIDENT, signedIn } from './support/supabase.ts';
-import { openedFromHomeScreen } from './support/device.ts';
-import { fakeDb, servePostgrest, type FakeDb } from './support/postgrest.ts';
+import { RESIDENT } from './support/supabase.ts';
+import { ME, freshDb, openMeals as open } from './support/meals.ts';
 
 // Resident Meals (M2 item 3): one flow per daily action against simulated Supabase (G5).
 // The clock is fixed at 8:30am on Wednesday 3 March 2027, Sydney summer time: lunch and dinner
 // are open until 9am, breakfast and packed lunch for today closed last night. Invented data only.
-
-const ME = RESIDENT.person.id;
-const NOW = new Date('2027-03-02T21:30:00Z');
-
-const settings = [
-  { key: 'college.timezone', value: 'Australia/Sydney' },
-  { key: 'meal.breakfast.closes', value: { days_before: 1, at: '20:00' } },
-  { key: 'meal.packed_lunch.closes', value: { days_before: 1, at: '20:00' } },
-  { key: 'meal.lunch.closes', value: { days_before: 0, at: '09:00' } },
-  { key: 'meal.dinner.closes', value: { days_before: 0, at: '09:00' } },
-  { key: 'guest.notice_days', value: 1 },
-];
-
-// Her usual week: everything in the dining room, late dinner on Wednesdays.
-function usualWeek() {
-  const slots = [];
-  for (let wd = 1; wd <= 7; wd++)
-    for (const meal of ['breakfast', 'lunch', 'dinner'])
-      slots.push({ weekday: wd, meal, variant: wd === 3 && meal === 'dinner' ? 'late' : 'normal' });
-  return { person_id: ME, applies_from_date: '2027-03-01', applies_from_meal: 'breakfast', slots };
-}
-
-async function open(page: Page, db: FakeDb) {
-  await openedFromHomeScreen(page);
-  await page.clock.setFixedTime(NOW);
-  await signedIn(page);
-  await servePostgrest(page, db);
-  await page.goto('/meals');
-}
-
-function freshDb(extra: Partial<Record<string, Record<string, unknown>[]>> = {}): FakeDb {
-  const db = fakeDb({
-    settings,
-    meal_overrides: [],
-    meal_patterns: [usualWeek()],
-    absences: [],
-    guest_meals: [],
-    requests: [],
-    ...extra,
-  } as Record<string, Record<string, unknown>[]>);
-  db.rpc.set_my_usual_week = ({ slots }) => {
-    db.tables.meal_patterns!.push({
-      person_id: ME,
-      applies_from_date: '2027-03-03',
-      applies_from_meal: 'lunch',
-      slots,
-    });
-    return [{ starts_date: '2027-03-03', starts_meal: 'lunch' }];
-  };
-  return db;
-}
 
 const dayRows = (page: Page) => page.locator('[data-dayrow]');
 const window = (page: Page) => page.getByRole('dialog');

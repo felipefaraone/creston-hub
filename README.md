@@ -101,7 +101,8 @@ None in this repository, ever. `.env.example` lists the variable names; values l
 | ----------------- | -------------------------------------------------------------------------- |
 | `src/styles/`     | Design tokens and base styles. This is the design system                   |
 | `src/components/` | The app's own components. Each arrives with the first screen that needs it |
-| `src/dev/`        | Disposable pages used during the build. Deleted before launch              |
+| `src/shell/`      | The frame around every screen: side bar, tabs, account menu                |
+| `src/screens/`    | One folder per account kind, one file per tab; `registry.ts` lists them    |
 | `e2e/`            | Browser tests (Playwright)                                                 |
 | `scripts/`        | Repository checks, such as the secret scan                                 |
 | `supabase/`       | Database migrations, schema tests and the Supabase CLI configuration       |

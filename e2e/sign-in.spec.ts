@@ -19,8 +19,9 @@ test('an invited resident signs in with the code from her email', async ({ page 
   await expect(page.getByText('ana@example.test')).toBeVisible();
   await page.getByLabel('Code').fill('123 456');
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page.getByRole('heading', { name: 'Hello, Ana Test' })).toBeVisible();
-  await expect(page.getByText('Resident', { exact: true })).toBeVisible();
+  // A resident lands on Today, greeted by her first name.
+  await expect(page.getByText(/, Ana$/)).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'No meals marked today.' })).toBeVisible();
 });
 
 test('someone not invited is told to ask the office', async ({ page }) => {
@@ -107,5 +108,5 @@ test('a connection problem after sign in offers to try again, never "no access"'
     }),
   );
   await page.getByRole('button', { name: 'Try again' }).click();
-  await expect(page.getByRole('heading', { name: 'Hello, Ana Test' })).toBeVisible();
+  await expect(page.getByText(/, Ana$/)).toBeVisible();
 });

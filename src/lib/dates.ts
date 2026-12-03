@@ -69,3 +69,11 @@ export function clockWords(time: string): string {
   const hour = h % 12 === 0 ? 12 : h % 12;
   return `${hour}${m ? `:${String(m).padStart(2, '0')}` : ''}${h < 12 ? 'am' : 'pm'}`;
 }
+
+/** "Good morning" by the college clock. */
+export function greeting(now: Date, zone: string): string {
+  const hour = Number(
+    new Intl.DateTimeFormat('en-AU', { timeZone: zone, hour: 'numeric', hourCycle: 'h23' }).format(now),
+  );
+  return hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
+}

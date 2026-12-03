@@ -139,16 +139,18 @@ export function Shell({ client, me, screens, onSignOut, fallback, top }: ShellPr
   return (
     <ToastProvider>
       <div className="flex min-h-dvh flex-col desktop:flex-row">
-        <nav
-          aria-label="Main"
+        <aside
+          aria-label="Side bar"
           className="sticky top-0 hidden h-dvh w-side flex-none flex-col border-r border-rule bg-paper px-3 pt-5 pb-[14px] desktop:flex"
         >
           <div className="px-2 pb-5">
             <Lockup big />
           </div>
-          <div className="flex flex-col gap-[3px]">{tabs.slice(0, 2).map(navItem)}</div>
-          {tabs.length > 2 && <div className="mx-2 my-3 h-px bg-rule" />}
-          <div className="flex flex-col gap-[3px]">{tabs.slice(2).map(navItem)}</div>
+          <nav aria-label="Main">
+            <div className="flex flex-col gap-[3px]">{tabs.slice(0, 2).map(navItem)}</div>
+            {tabs.length > 2 && <div className="mx-2 my-3 h-px bg-rule" />}
+            <div className="flex flex-col gap-[3px]">{tabs.slice(2).map(navItem)}</div>
+          </nav>
           <button
             type="button"
             aria-label="Account"
@@ -161,7 +163,7 @@ export function Shell({ client, me, screens, onSignOut, fallback, top }: ShellPr
               <em className="mt-px block font-mono text-t5 text-mute not-italic">{subline(me)}</em>
             </span>
           </button>
-        </nav>
+        </aside>
 
         <div className="flex min-w-0 flex-1 flex-col">
           <header className="sticky top-0 z-20 flex items-center gap-[10px] border-b border-rule bg-paper px-[14px] py-[9px] desktop:hidden">

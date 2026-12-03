@@ -1,15 +1,34 @@
 import { expect, test } from '@playwright/test';
+import { ME, freshDb, openMeals } from './support/meals.ts';
 
 // Ported from the prototype's automated checks (doc 12): alignment, row buttons, truncation.
+// Run on the resident Meals screen with an away period and a guest, so it holds day rows,
+// rows with a 124px button and rows with a chevron. (The tokens page they used was removed in M2.)
 
 test.beforeEach(async ({ page }) => {
-  await page.goto('/dev/tokens');
+  await openMeals(
+    page,
+    freshDb({
+      absences: [{ id: 'a', person_id: ME, starts_on: '2027-03-20', ends_on: '2027-03-22' }],
+      guest_meals: [
+        {
+          id: 'g',
+          request_id: 'r',
+          host_person_id: ME,
+          on_date: '2027-03-05',
+          meal: 'dinner',
+          guest_names: 'Bea Test',
+          status: 'requested',
+        },
+      ],
+    }),
+  );
   await page.evaluate(() => document.fonts.ready);
   await expect(page.locator('[data-row]').first()).toBeVisible();
 });
 
 test('every trailing element in a row sits within 2px of the row centre', async ({ page }) => {
-  const offsets = await page.$$eval('[data-row]', (rows) =>
+  const offsets = await page.$$eval('[data-row], [data-dayrow]', (rows) =>
     rows.flatMap((row) => {
       const r = row.getBoundingClientRect();
       const centre = r.top + r.height / 2;

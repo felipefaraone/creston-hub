@@ -14,7 +14,7 @@ async function signIn(page: Page) {
   await page.getByRole('button', { name: 'Email me a code' }).click();
   await page.getByLabel('Code').fill('123456');
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page.getByRole('heading', { name: 'Hello, Ana Test' })).toBeVisible();
+  await expect(page.getByText(/, Ana$/)).toBeVisible();
 }
 
 test.describe('what the phone reads when the app is added to the home screen', () => {
@@ -187,7 +187,7 @@ test.describe('the service worker', () => {
     await signIn(page);
     // The app reads her login row once more after a reload, through the service worker's page.
     await page.reload();
-    await expect(page.getByRole('heading', { name: 'Hello, Ana Test' })).toBeVisible();
+    await expect(page.getByText(/, Ana$/)).toBeVisible();
 
     const origin = new URL(page.url()).origin;
     const cached = await page.evaluate(async () => {

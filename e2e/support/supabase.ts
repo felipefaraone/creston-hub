@@ -43,6 +43,13 @@ export async function simulateSupabase(
   page: Page | BrowserContext,
   opts: { invited?: boolean; codeOk?: boolean; account?: object | null | 'offline' },
 ) {
+  // Every other read finds nothing, so screens open empty unless a test serves data
+  // (support/postgrest.ts). Registered first, so the routes below take precedence.
+  await page.route(`${SUPABASE}/rest/v1/**`, (route) =>
+    route.request().method() === 'GET'
+      ? route.fulfill({ status: 200, json: [] })
+      : route.fulfill({ status: 403, json: {} }),
+  );
   await page.route(`${SUPABASE}/auth/v1/otp**`, (route) =>
     opts.invited === false
       ? route.fulfill({

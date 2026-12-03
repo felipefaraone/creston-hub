@@ -13,7 +13,7 @@ test('every design token exists in the running app', async ({ page }) => {
   expect(missing).toEqual([]);
 });
 
-for (const path of ['/', '/dev/tokens']) {
+for (const path of ['/']) {
   test(`${path} loads with zero runtime errors`, async ({ page }) => {
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(e.message));
