@@ -1,0 +1,175 @@
+import type { ButtonHTMLAttributes, ReactNode } from 'react';
+import { Icon } from './Icon.tsx';
+
+/* Buttons, segments and options, ported from prototype v4.2 (.btn, .seg, .opt).
+   Every action is ink. Disabled controls look disabled (003 §6). */
+
+type ButtonKind = 'primary' | 'quiet' | 'ghost';
+
+const BUTTON: Record<ButtonKind, string> = {
+  primary: 'border-ink bg-ink text-on-ink',
+  ghost: 'border-ink bg-paper text-ink',
+  quiet: 'border-rule bg-paper text-body',
+};
+
+export function Button({
+  kind = 'primary',
+  tiny,
+  className = '',
+  ...rest
+}: ButtonHTMLAttributes<HTMLButtonElement> & { kind?: ButtonKind; tiny?: boolean }) {
+  return (
+    <button
+      type="button"
+      className={`inline-flex items-center justify-center rounded-control border px-4 text-t4 font-semibold tracking-[-0.01em] whitespace-nowrap disabled:cursor-default disabled:opacity-30 ${
+        tiny ? 'min-h-tap-sm px-[13px]' : 'min-h-tap'
+      } ${BUTTON[kind]} ${className}`}
+      {...rest}
+    />
+  );
+}
+
+/** A row of buttons, wrapping on narrow screens. */
+export function Buttons({ children, className = '' }: { children: ReactNode; className?: string }) {
+  return <div className={`flex flex-wrap items-center gap-2 ${className}`}>{children}</div>;
+}
+
+/** A segmented control: one choice of a few, all visible. */
+export function Seg<T extends string>({
+  label,
+  options,
+  value,
+  onChange,
+}: {
+  label: string;
+  options: { value: T; label: string }[];
+  value: T;
+  onChange: (v: T) => void;
+}) {
+  return (
+    <div
+      role="group"
+      aria-label={label}
+      className="flex gap-[2px] overflow-x-auto rounded-box bg-line p-[3px]"
+    >
+      {options.map((o) => {
+        const on = o.value === value;
+        return (
+          <button
+            key={o.value}
+            type="button"
+            aria-pressed={on}
+            className={`min-h-[38px] flex-1 rounded-chip border-0 px-[14px] text-t4 whitespace-nowrap ${
+              on ? 'bg-paper font-semibold text-ink shadow-segment' : 'bg-transparent font-medium text-body'
+            }`}
+            onClick={() => onChange(o.value)}
+          >
+            {o.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/** One option in a list of choices (.opt). Shows a lock and "closed" when it can no longer be picked. */
+export function Opt({
+  on,
+  closed,
+  tail,
+  onClick,
+  children,
+}: {
+  on: boolean;
+  closed?: boolean;
+  tail?: string;
+  onClick: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={on}
+      disabled={closed}
+      className={`mt-[7px] flex min-h-[48px] w-full items-center gap-[10px] rounded-control border px-[14px] text-left text-t4 font-medium disabled:cursor-default disabled:opacity-[0.42] ${
+        on ? 'border-ink bg-ink text-on-ink' : 'border-rule bg-paper text-inherit'
+      }`}
+      onClick={onClick}
+    >
+      {closed && <Icon n="lock" size={14} />}
+      {children}
+      {(closed || tail) && (
+        <span className="ml-auto font-mono text-t5 opacity-[0.72]">{closed ? 'closed' : tail}</span>
+      )}
+    </button>
+  );
+}
+
+/** A selectable chip (.chip), for days and meals in short forms. */
+export function Chip({
+  on,
+  disabled,
+  onClick,
+  children,
+}: {
+  on: boolean;
+  disabled?: boolean;
+  onClick: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={on}
+      disabled={disabled}
+      className={`flex min-h-[42px] items-center rounded-chip border px-[11px] py-2 text-t4 disabled:cursor-not-allowed disabled:opacity-35 ${
+        on ? 'border-ink bg-ink text-on-ink' : 'border-rule bg-paper'
+      }`}
+      onClick={onClick}
+    >
+      {children}
+    </button>
+  );
+}
+
+/** A screen's title block: small caps eyebrow, the headline, one line of explanation. */
+export function Title({ eyebrow, title, lede }: { eyebrow: string; title: string; lede?: ReactNode }) {
+  return (
+    <>
+      <div className="font-mono text-t6 font-medium tracking-[0.1em] text-mute uppercase">{eyebrow}</div>
+      <h1 className="mt-2 mb-[5px] text-t1 leading-[1.13] font-semibold tracking-[-0.032em]">{title}</h1>
+      {lede && <p className="m-0 text-t4 text-body">{lede}</p>}
+    </>
+  );
+}
+
+/** A hint under a field or a group of options. */
+export function Hint({ children }: { children: ReactNode }) {
+  return <p className="mt-[7px] mb-0 text-t4 leading-[1.5] text-mute">{children}</p>;
+}
+
+/** A field label. */
+export function Label({ htmlFor, children }: { htmlFor?: string; children: ReactNode }) {
+  return (
+    <label htmlFor={htmlFor} className="mt-4 block text-t4 font-semibold text-body">
+      {children}
+    </label>
+  );
+}
+
+export const fieldClass =
+  'mt-[6px] min-h-[46px] w-full rounded-control border border-rule bg-wash px-[13px] py-[11px] text-t3';
+
+/** A note in a window: waiting (amber) or refused (red). */
+export function Note({ tone, children }: { tone: 'wait' | 'no'; children: ReactNode }) {
+  return (
+    <div
+      role={tone === 'no' ? 'alert' : undefined}
+      className={`mt-3 rounded-box border px-[13px] py-[11px] text-t4 leading-[1.5] ${
+        tone === 'no' ? 'border-no-line bg-no-bg text-red' : 'border-warn-line bg-warn-bg text-warn'
+      }`}
+    >
+      {children}
+    </div>
+  );
+}

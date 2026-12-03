@@ -28,3 +28,113 @@
     }
   }
 }
+
+/* Window motion, from prototype v4.2 (.sheet, .scrim). Opens 220ms, closes 160ms.
+   A bottom sheet on a phone; a centred window from 700px. */
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes fade-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+@keyframes sheet-up {
+  from {
+    transform: translateY(28px);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+@keyframes sheet-down {
+  from {
+    transform: translateY(0);
+    opacity: 1;
+  }
+  to {
+    transform: translateY(28px);
+    opacity: 0;
+  }
+}
+@keyframes pop-in {
+  from {
+    transform: translate(-50%, -50%) scale(0.97);
+    opacity: 0;
+  }
+  to {
+    transform: translate(-50%, -50%) scale(1);
+    opacity: 1;
+  }
+}
+@keyframes pop-out {
+  from {
+    transform: translate(-50%, -50%) scale(1);
+    opacity: 1;
+  }
+  to {
+    transform: translate(-50%, -50%) scale(0.97);
+    opacity: 0;
+  }
+}
+
+@layer components {
+  /* The window itself. Positioned here rather than with utilities because the centring
+     transform is shared with the pop animation (Tailwind's translate is a separate property). */
+  .window {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 41;
+    max-height: 90vh;
+    overflow-y: auto;
+    background: var(--color-paper);
+    border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
+    padding: 8px 18px calc(28px + env(safe-area-inset-bottom));
+  }
+  @media (min-width: 700px) {
+    .window {
+      left: 50%;
+      right: auto;
+      bottom: auto;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      width: var(--spacing-window);
+      max-width: calc(100vw - 40px);
+      max-height: 86vh;
+      border-radius: var(--radius-window);
+      padding-bottom: 24px;
+    }
+  }
+  .scrim-in {
+    animation: fade-in var(--motion-fade) ease-out both;
+  }
+  .scrim-out {
+    animation: fade-out var(--motion-out) ease-in both;
+  }
+  .sheet-in {
+    animation: sheet-up var(--motion-in) var(--ease-sheet) both;
+  }
+  .sheet-out {
+    animation: sheet-down var(--motion-out) ease-in both;
+  }
+  @media (min-width: 700px) {
+    .sheet-in {
+      animation-name: pop-in;
+    }
+    .sheet-out {
+      animation-name: pop-out;
+    }
+  }
+}

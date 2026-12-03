@@ -2,6 +2,7 @@ import { useEffect, useState, type ComponentType, type ReactNode } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import crest from '../assets/crest.png';
 import { Icon } from '../components/Icon.tsx';
+import { ToastProvider } from '../components/Toast.tsx';
 import { initials, type Me } from '../auth/me.ts';
 import type { ScreenProps } from '../screens/registry.ts';
 import { KIND_LABEL, tabForPath, visibleTabs, type Tab } from './tabs.ts';
@@ -136,83 +137,85 @@ export function Shell({ client, me, screens, onSignOut, fallback, top }: ShellPr
   };
 
   return (
-    <div className="flex min-h-dvh flex-col desktop:flex-row">
-      <nav
-        aria-label="Main"
-        className="sticky top-0 hidden h-dvh w-side flex-none flex-col border-r border-rule bg-paper px-3 pt-5 pb-[14px] desktop:flex"
-      >
-        <div className="px-2 pb-5">
-          <Lockup big />
-        </div>
-        <div className="flex flex-col gap-[3px]">{tabs.slice(0, 2).map(navItem)}</div>
-        {tabs.length > 2 && <div className="mx-2 my-3 h-px bg-rule" />}
-        <div className="flex flex-col gap-[3px]">{tabs.slice(2).map(navItem)}</div>
-        <button
-          type="button"
-          aria-label="Account"
-          className="mt-auto flex min-h-[54px] w-full items-center gap-[10px] rounded-box border border-rule bg-paper px-[10px] py-2 text-left hover:bg-wash"
-          onClick={() => setMenu((m) => !m)}
+    <ToastProvider>
+      <div className="flex min-h-dvh flex-col desktop:flex-row">
+        <nav
+          aria-label="Main"
+          className="sticky top-0 hidden h-dvh w-side flex-none flex-col border-r border-rule bg-paper px-3 pt-5 pb-[14px] desktop:flex"
         >
-          <Avatar me={me} />
-          <span className="min-w-0">
-            <b className="block truncate text-t4 font-semibold">{me.fullName}</b>
-            <em className="mt-px block font-mono text-t5 text-mute not-italic">{subline(me)}</em>
-          </span>
-        </button>
-      </nav>
-
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-20 flex items-center gap-[10px] border-b border-rule bg-paper px-[14px] py-[9px] desktop:hidden">
-          <Lockup />
-          <div className="flex-1" />
+          <div className="px-2 pb-5">
+            <Lockup big />
+          </div>
+          <div className="flex flex-col gap-[3px]">{tabs.slice(0, 2).map(navItem)}</div>
+          {tabs.length > 2 && <div className="mx-2 my-3 h-px bg-rule" />}
+          <div className="flex flex-col gap-[3px]">{tabs.slice(2).map(navItem)}</div>
           <button
             type="button"
             aria-label="Account"
-            className="flex h-tap flex-none items-center rounded-full border border-rule bg-paper px-[6px] py-[5px]"
+            className="mt-auto flex min-h-[54px] w-full items-center gap-[10px] rounded-box border border-rule bg-paper px-[10px] py-2 text-left hover:bg-wash"
             onClick={() => setMenu((m) => !m)}
           >
             <Avatar me={me} />
+            <span className="min-w-0">
+              <b className="block truncate text-t4 font-semibold">{me.fullName}</b>
+              <em className="mt-px block font-mono text-t5 text-mute not-italic">{subline(me)}</em>
+            </span>
           </button>
-        </header>
-
-        {menu && <AccountMenu me={me} onSignOut={onSignOut} onClose={() => setMenu(false)} />}
-
-        <main
-          className={`flex-1 px-4 pt-[18px] desktop:px-10 desktop:pt-8 desktop:pb-[60px] ${
-            tabs.length > 0 ? 'pb-[calc(88px+env(safe-area-inset-bottom))]' : 'pb-10'
-          }`}
-        >
-          <div className={`mx-auto ${wide ? 'max-w-col-wide' : 'max-w-col'}`}>
-            {top && <div className="mb-6 empty:hidden *:mt-0">{top}</div>}
-            {Screen ? <Screen client={client} me={me} /> : fallback}
-          </div>
-        </main>
-      </div>
-
-      {tabs.length > 0 && (
-        <nav
-          aria-label="Tabs"
-          className="fixed inset-x-0 bottom-0 z-20 flex border-t border-rule bg-paper pb-[env(safe-area-inset-bottom)] desktop:hidden"
-        >
-          {tabs.map((t) => {
-            const on = current?.key === t.key;
-            return (
-              <button
-                key={t.key}
-                type="button"
-                aria-current={on ? 'page' : undefined}
-                className={`flex min-h-row flex-1 flex-col items-center gap-[3px] border-0 bg-transparent px-[2px] pt-2 pb-[9px] text-t6 font-medium ${
-                  on ? 'text-green' : 'text-mute'
-                }`}
-                onClick={() => go(t)}
-              >
-                <Icon n={t.icon} size={19} />
-                {t.label}
-              </button>
-            );
-          })}
         </nav>
-      )}
-    </div>
+
+        <div className="flex min-w-0 flex-1 flex-col">
+          <header className="sticky top-0 z-20 flex items-center gap-[10px] border-b border-rule bg-paper px-[14px] py-[9px] desktop:hidden">
+            <Lockup />
+            <div className="flex-1" />
+            <button
+              type="button"
+              aria-label="Account"
+              className="flex h-tap flex-none items-center rounded-full border border-rule bg-paper px-[6px] py-[5px]"
+              onClick={() => setMenu((m) => !m)}
+            >
+              <Avatar me={me} />
+            </button>
+          </header>
+
+          {menu && <AccountMenu me={me} onSignOut={onSignOut} onClose={() => setMenu(false)} />}
+
+          <main
+            className={`flex-1 px-4 pt-[18px] desktop:px-10 desktop:pt-8 desktop:pb-[60px] ${
+              tabs.length > 0 ? 'pb-[calc(88px+env(safe-area-inset-bottom))]' : 'pb-10'
+            }`}
+          >
+            <div className={`mx-auto ${wide ? 'max-w-col-wide' : 'max-w-col'}`}>
+              {top && <div className="mb-6 empty:hidden *:mt-0">{top}</div>}
+              {Screen ? <Screen client={client} me={me} /> : fallback}
+            </div>
+          </main>
+        </div>
+
+        {tabs.length > 0 && (
+          <nav
+            aria-label="Tabs"
+            className="fixed inset-x-0 bottom-0 z-20 flex border-t border-rule bg-paper pb-[env(safe-area-inset-bottom)] desktop:hidden"
+          >
+            {tabs.map((t) => {
+              const on = current?.key === t.key;
+              return (
+                <button
+                  key={t.key}
+                  type="button"
+                  aria-current={on ? 'page' : undefined}
+                  className={`flex min-h-row flex-1 flex-col items-center gap-[3px] border-0 bg-transparent px-[2px] pt-2 pb-[9px] text-t6 font-medium ${
+                    on ? 'text-green' : 'text-mute'
+                  }`}
+                  onClick={() => go(t)}
+                >
+                  <Icon n={t.icon} size={19} />
+                  {t.label}
+                </button>
+              );
+            })}
+          </nav>
+        )}
+      </div>
+    </ToastProvider>
   );
 }

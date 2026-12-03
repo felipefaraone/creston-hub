@@ -67,6 +67,12 @@ const PATHS = {
   minus: <path d="M5 12h14" />,
   close: <path d="M6 6l12 12M18 6L6 18" />,
   check: <path d="M4 12.5 9.5 18 20 6.5" />,
+  lock: (
+    <g>
+      <rect x="4" y="10" width="16" height="10" rx="2" />
+      <path d="M8 10V7a4 4 0 0 1 8 0v3" />
+    </g>
+  ),
 } as const;
 
 export type IconKey = keyof typeof PATHS;
