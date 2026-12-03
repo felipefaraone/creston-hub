@@ -4,7 +4,7 @@
 -- before, reminder 30 minutes before (the settings as seeded). All rows are invented.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(17);
+select plan(18);
 
 insert into auth.users (id) values
   ('70000000-0000-4000-8000-00000000000a'), ('70000000-0000-4000-8000-00000000000b'),
@@ -51,6 +51,13 @@ select is(
   (select schedule from cron.job where jobname = 'meal-reminders'),
   '*/5 * * * *',
   'The meal reminder runs every 5 minutes'
+);
+
+select ok(
+  not has_function_privilege('authenticated', 'private.queue_meal_reminders(timestamptz)', 'EXECUTE')
+  and not has_function_privilege('anon', 'private.queue_meal_reminders(timestamptz)', 'EXECUTE')
+  and not has_function_privilege('authenticated', 'private.reachable_accounts()', 'EXECUTE'),
+  'Nobody can run a job from the browser'
 );
 
 -- ---- who a job may reach ------------------------------------------------------

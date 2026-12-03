@@ -172,3 +172,10 @@ comment on function private.queue_meal_reminders(timestamptz) is
 -- Every 5 minutes. A missed run is caught by the next one: the reminder is due for the whole lead
 -- time before the meal closes, and the key stops a second copy.
 select cron.schedule('meal-reminders', '*/5 * * * *', $$select private.queue_meal_reminders()$$);
+
+-- Jobs only. Supabase's own defaults would let the browser call new functions; nothing here may be.
+revoke all on function
+  private.reachable_accounts(),
+  private.meal_reminder_title(public.meal_kind[], date, timestamptz, text),
+  private.queue_meal_reminders(timestamptz)
+  from public, anon, authenticated;
