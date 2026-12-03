@@ -2,6 +2,9 @@ import { useEffect, useState } from 'react';
 import type { Session, SupabaseClient } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase.ts';
 import { SignIn } from './SignIn.tsx';
+import { InstallCard, IphoneInstallFirst } from '../pwa/InstallCard.tsx';
+import { useInstallOffer } from '../pwa/useInstallOffer.ts';
+import type { InstallOffer } from '../pwa/device.ts';
 
 /* Decides what to show: sign in, the temporary signed in screen, or "access ended".
    The temporary screen is disposable: the real screens arrive in M2. */
@@ -29,7 +32,15 @@ function Page({ title, children }: { title: string; children: React.ReactNode })
   );
 }
 
-function SignedIn({ client, session }: { client: SupabaseClient; session: Session }) {
+function SignedIn({
+  client,
+  session,
+  offer,
+}: {
+  client: SupabaseClient;
+  session: Session;
+  offer: InstallOffer;
+}) {
   // undefined while loading; null when there is truly no login row; 'error' when it could not be checked.
   const [account, setAccount] = useState<Account | null | 'error' | undefined>(undefined);
   const [attempt, setAttempt] = useState(0);
@@ -106,13 +117,27 @@ function SignedIn({ client, session }: { client: SupabaseClient; session: Sessio
         . The app's screens arrive here next.
       </p>
       {signOut}
+      <InstallCard offer={offer} signedIn />
     </Page>
   );
+}
+
+// Remembers, for this browser tab only, that she chose to sign in in iPhone Safari anyway (I1).
+const SIGN_IN_HERE = 'creston-hub:sign-in-here';
+
+function readSignInHere(): boolean {
+  try {
+    return sessionStorage.getItem(SIGN_IN_HERE) === '1';
+  } catch {
+    return false;
+  }
 }
 
 export function AuthGate() {
   const client = supabase;
   const [session, setSession] = useState<Session | null | undefined>(undefined);
+  const offer = useInstallOffer();
+  const [signInHere, setSignInHere] = useState(readSignInHere);
 
   useEffect(() => {
     if (!client) return;
@@ -132,6 +157,26 @@ export function AuthGate() {
     );
   }
   if (session === undefined) return null;
-  if (!session) return <SignIn client={client} />;
-  return <SignedIn client={client} session={session} />;
+  if (!session) {
+    if (offer.kind === 'iphone' && !signInHere) {
+      return (
+        <IphoneInstallFirst
+          onSignInHere={() => {
+            try {
+              sessionStorage.setItem(SIGN_IN_HERE, '1');
+            } catch {
+              /* Private mode: the choice lasts until the page closes. */
+            }
+            setSignInHere(true);
+          }}
+        />
+      );
+    }
+    return (
+      <SignIn client={client}>
+        {offer.kind !== 'iphone' && <InstallCard offer={offer} signedIn={false} />}
+      </SignIn>
+    );
+  }
+  return <SignedIn client={client} session={session} offer={offer} />;
 }

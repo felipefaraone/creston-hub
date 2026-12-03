@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { cleanCode, friendlyError, isCompleteCode, looksLikeEmail, normaliseEmail } from './signIn.ts';
 
@@ -17,7 +17,7 @@ const primary =
 const quiet =
   'inline-flex min-h-tap-sm items-center justify-center rounded-control border border-rule bg-paper px-[13px] text-t4 font-semibold text-body disabled:cursor-default disabled:opacity-30';
 
-export function SignIn({ client }: { client: SupabaseClient }) {
+export function SignIn({ client, children }: { client: SupabaseClient; children?: ReactNode }) {
   const [step, setStep] = useState<'email' | 'code'>('email');
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
@@ -160,6 +160,7 @@ export function SignIn({ client }: { client: SupabaseClient }) {
           </div>
         </form>
       )}
+      {children}
     </main>
   );
 }

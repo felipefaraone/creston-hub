@@ -38,6 +38,16 @@ Cloudflare builds and deploys from GitHub on its own. Nothing is deployed by han
 
 Cloudflare settings (build command `npm run build`, deploy command `npx wrangler deploy`) live in the Cloudflare dashboard. The hosting configuration is `wrangler.jsonc`.
 
+## Home screen install
+
+Creston Hub is installed from the browser, not from an app store. On iPhone, push notifications only reach an app added to the home screen, so the install card is part of the product.
+
+- `src/pwa/manifest.ts` is the web app manifest (name, colours, icons). The icons in `public/icons` are the prototype crest at its own size on a white square; replace them when Creston sends the crest in high quality (source kept in `docs/reference/crest-prototype-157x160.png`).
+- `src/sw/sw.ts` is the service worker. It keeps the app shell on the phone so the app opens offline, and never caches anything from Supabase. Push is added to it in M5.
+- `src/pwa/` holds the install card: steps on iPhone (shown before sign in in Safari), one Install button on Android, nothing on laptops or once opened from the home screen.
+
+Browser tests block service workers except in `e2e/install.spec.ts`, which tests them in Chromium.
+
 ## Database
 
 Supabase (Postgres) in Sydney. The schema lives in `supabase/migrations/`, one numbered SQL file per change. Applied migrations are never edited; a change is always a new file. The schema tests (pgTAP) live in `supabase/tests/database/`, one file per area, each test named as the behaviour it protects.

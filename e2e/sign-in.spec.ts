@@ -1,64 +1,14 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
+import { SUPABASE, simulateSupabase } from './support/supabase.ts';
+import { openedFromHomeScreen } from './support/device.ts';
 
-// Sign in with a 6 digit code (decision L1). Supabase is simulated here: the build used by these
-// tests points at a test address that never exists, and every call to it is answered below.
-// The database side (who is invited, who gets a login) is tested in supabase/tests.
+// Sign in with a 6 digit code (decision L1). Supabase is simulated (support/supabase.ts).
 
-const SUPABASE = 'https://test-project.supabase.test';
-const USER_ID = '20000000-0000-4000-8000-000000000001';
-
-// A session shaped like Supabase's. Built at run time so no token-like text sits in the repository.
-function fakeSession() {
-  const enc = (o: object) => Buffer.from(JSON.stringify(o)).toString('base64url');
-  const exp = Math.floor(Date.now() / 1000) + 3600;
-  const token = [
-    enc({ alg: 'HS256', typ: 'JWT' }),
-    enc({ sub: USER_ID, exp, role: 'authenticated' }),
-    'test',
-  ].join('.');
-  return {
-    access_token: token,
-    token_type: 'bearer',
-    expires_in: 3600,
-    expires_at: exp,
-    refresh_token: 'test-refresh',
-    user: { id: USER_ID, aud: 'authenticated', role: 'authenticated', email: 'ana@example.test' },
-  };
-}
-
-async function simulateSupabase(
-  page: Page,
-  opts: { invited?: boolean; codeOk?: boolean; account?: object | null | 'offline' },
-) {
-  await page.route(`${SUPABASE}/auth/v1/otp**`, (route) =>
-    opts.invited === false
-      ? route.fulfill({
-          status: 403,
-          json: { code: 403, msg: 'This email has not been invited to Creston Hub. Please ask the office.' },
-        })
-      : route.fulfill({ status: 200, json: {} }),
-  );
-  await page.route(`${SUPABASE}/auth/v1/verify**`, (route) =>
-    opts.codeOk === false
-      ? route.fulfill({
-          status: 403,
-          json: { code: 403, error_code: 'otp_expired', msg: 'Token has expired or is invalid' },
-        })
-      : route.fulfill({ status: 200, json: fakeSession() }),
-  );
-  await page.route(`${SUPABASE}/rest/v1/accounts**`, (route) =>
-    opts.account === 'offline'
-      ? route.abort('internetdisconnected')
-      : opts.account === null
-        ? // What the database returns when the rules hide her login row: an empty list.
-          route.fulfill({ status: 200, json: [] })
-        : route.fulfill({
-            status: 200,
-            json: [opts.account ?? { kind: 'resident', person: { full_name: 'Ana Test', nickname: null } }],
-          }),
-  );
-  await page.route(`${SUPABASE}/auth/v1/logout**`, (route) => route.fulfill({ status: 204 }));
-}
+// On the iPhone project the install steps come before sign in in Safari (decision I1). These
+// tests are about signing in, so the app is treated as opened from the home screen.
+test.beforeEach(async ({ page }) => {
+  await openedFromHomeScreen(page);
+});
 
 test('an invited resident signs in with the code from her email', async ({ page }) => {
   await simulateSupabase(page, {});

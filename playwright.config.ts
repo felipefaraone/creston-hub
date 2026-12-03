@@ -1,5 +1,10 @@
 import { defineConfig, devices } from '@playwright/test';
 
+// Lets the simulated Supabase also answer requests made by the service worker (Chromium), so the
+// test "nothing from Supabase is ever kept in a cache" fails for the right reason if the service
+// worker ever starts handling Supabase calls. Set here so every test worker inherits it.
+process.env.PW_EXPERIMENTAL_SERVICE_WORKER_NETWORK_EVENTS ??= '1';
+
 // BASE_URL points the tests at staging; without it they run against a local production build.
 const baseURL = process.env.BASE_URL ?? 'http://localhost:4173';
 
@@ -14,7 +19,9 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
-  use: { baseURL, trace: 'retain-on-failure' },
+  // Service workers are blocked so every test sees the network as written. The tests about the
+  // service worker itself (e2e/install.spec.ts) switch it back on.
+  use: { baseURL, trace: 'retain-on-failure', serviceWorkers: 'block' },
   projects: [
     {
       name: 'desktop',
