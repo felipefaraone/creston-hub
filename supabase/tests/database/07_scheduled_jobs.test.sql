@@ -227,8 +227,9 @@ select is(
   'Meals on different days that close at the same moment share one reminder'
 );
 
--- Lunch now closes a week ahead, at 8:45am.
+-- Lunch now closes a week ahead, at 8:45am, and packed lunch a week ahead at 8am.
 update public.settings set value = '{"days_before": 7, "at": "08:45"}' where key = 'meal.lunch.closes';
+update public.settings set value = '{"days_before": 7, "at": "08:00"}' where key = 'meal.packed_lunch.closes';
 insert into runs values ('run 4', private.queue_meal_reminders('2027-06-16 08:20+10'));
 
 select is(
@@ -261,6 +262,7 @@ select is(
 -- Without the lunch deadline, packed lunch still closes the night before, but lunch is not
 -- reminded then: a reminder at the wrong moment is worse than none.
 update public.settings set value = '{"days_before": 0, "at": "09:00"}' where key = 'meal.dinner.closes';
+update public.settings set value = '{"days_before": 1, "at": "20:00"}' where key = 'meal.packed_lunch.closes';
 delete from public.settings where key = 'meal.lunch.closes';
 insert into runs values ('run 6', private.queue_meal_reminders('2027-06-21 19:35+10'));
 
