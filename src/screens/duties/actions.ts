@@ -77,7 +77,7 @@ export async function ask(
     photoPath = `${accountId}/${crypto.randomUUID()}.jpg`;
     const up = await client.storage
       .from(PHOTO_BUCKET)
-      .upload(photoPath, photo, { contentType: 'image/jpeg' });
+      .upload(photoPath, photo, { contentType: 'image/jpeg', cacheControl: '0' });
     if (up.error) throw up.error;
   }
   must(

@@ -43,8 +43,8 @@ select ok(
   and (select array_agg(p.proname::text order by p.proname) from pg_proc p
        where p.pronamespace = 'private'::regnamespace
          and has_function_privilege('authenticated', p.oid, 'EXECUTE'))
-      = array['can_converse', 'duty_key', 'is_kind', 'my_kind', 'my_person', 'person_active'],
-  'A signed out visitor reaches no function; rules use only the six private helpers'
+      = array['can_converse', 'duty_key', 'is_kind', 'my_kind', 'my_person', 'person_active', 'photos_today'],
+  'A signed out visitor reaches no function; rules use only the seven private helpers'
 );
 
 select is_empty(

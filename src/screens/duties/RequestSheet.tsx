@@ -63,13 +63,13 @@ export function RequestSheet({
     };
   }, [client, r.id, round]);
 
-  // A short lived private link: the photo is never public (migration 18).
+  // A private link that works for two minutes: the photo is never public (migration 18).
   useEffect(() => {
     if (!r.photo_path) return;
     let live = true;
     client.storage
       .from(PHOTO_BUCKET)
-      .createSignedUrl(r.photo_path, 600)
+      .createSignedUrl(r.photo_path, 120)
       .then(({ data }) => live && setPhotoUrl(data?.signedUrl ?? null));
     return () => {
       live = false;

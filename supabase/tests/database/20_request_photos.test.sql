@@ -2,7 +2,7 @@
 -- All rows are invented.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(12);
+select plan(19);
 
 insert into auth.users (id) values
   ('73000000-0000-4000-8000-00000000000a'), ('73000000-0000-4000-8000-00000000000b'),
@@ -110,6 +110,35 @@ select pg_temp.attempt('73000000-0000-4000-8000-00000000000a',
   format($$delete from storage.objects where name = %L$$, :'photo'));
 select is((select count(*) from storage.objects where name = :'photo'), 1::bigint,
   'Nobody can delete a photo from the app, not even who sent it');
+
+select is(pg_temp.attempt('73000000-0000-4000-8000-00000000000c',
+  $$insert into storage.objects (bucket_id, name) values ('request-photos', '73000000-0000-4000-8000-00000000000c/44444444-4444-4444-8444-444444444444.jpg')$$),
+  'denied', 'The cook, who reports nothing through Help, cannot upload');
+select is(pg_temp.attempt('73000000-0000-4000-8000-00000000000a',
+  $$insert into storage.objects (bucket_id, name) values ('request-photos', '73000000-0000-4000-8000-00000000000a/a/b/anything.exe')$$),
+  'denied', 'An upload must be one JPEG named by a fresh id in her own folder');
+select is_empty(
+  $$ select 1 from pg_policies where schemaname = 'storage' and tablename = 'objects'
+     and cmd in ('UPDATE', 'DELETE', 'ALL') and qual like '%request-photos%' $$,
+  'No rule lets anyone change, overwrite or delete a photo'
+);
+select is(pg_temp.attempt('73000000-0000-4000-8000-00000000000e',
+  $$delete from public.requests where id = '64000000-0000-4000-8000-000000000001' returning id$$),
+  'allowed', 'The office''s delete runs...');
+select is((select count(*) from public.requests where id = '64000000-0000-4000-8000-000000000001'), 1::bigint,
+  '...but a request with a photo is never hard deleted, so its photo is not left behind');
+
+-- Ten photos a day at most.
+insert into storage.objects (bucket_id, name)
+select 'request-photos', '73000000-0000-4000-8000-00000000000b/' || gen_random_uuid() || '.jpg' from generate_series(1, 9);
+select is(pg_temp.attempt('73000000-0000-4000-8000-00000000000b',
+  format($$insert into storage.objects (bucket_id, name) values ('request-photos', %L)$$,
+         '73000000-0000-4000-8000-00000000000b/' || gen_random_uuid() || '.jpg')),
+  'denied', 'A member can send at most ten photos a day');
+
+update public.people set active = false, deactivated_at = now() where id = '63000000-0000-4000-8000-00000000000a';
+select is(pg_temp.seen('73000000-0000-4000-8000-00000000000a'), 0::bigint,
+  'Once the asker herself has left, she no longer sees her photo');
 
 select * from finish();
 rollback;
