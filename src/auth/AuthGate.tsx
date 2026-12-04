@@ -1,4 +1,5 @@
 import { Notifications } from '../screens/Notifications.tsx';
+import { Profile } from '../screens/Profile.tsx';
 import { useEffect, useState } from 'react';
 import type { Session, SupabaseClient } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase.ts';
@@ -120,6 +121,7 @@ function SignedIn({
       fallback={<Holding me={me} />}
       top={<InstallCard offer={offer} signedIn />}
       notifications={Notifications}
+      profile={Profile}
     />
   );
 }

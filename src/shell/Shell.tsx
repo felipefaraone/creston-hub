@@ -61,7 +61,17 @@ function Lockup({ big }: { big?: boolean }) {
   );
 }
 
-function AccountMenu({ me, onSignOut, onClose }: { me: Me; onSignOut: () => void; onClose: () => void }) {
+function AccountMenu({
+  me,
+  onSignOut,
+  onClose,
+  onProfile,
+}: {
+  me: Me;
+  onSignOut: () => void;
+  onClose: () => void;
+  onProfile?: () => void;
+}) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
     window.addEventListener('keydown', onKey);
@@ -83,6 +93,19 @@ function AccountMenu({ me, onSignOut, onClose }: { me: Me; onSignOut: () => void
           </span>
         </div>
         <div className="mx-2 my-1 h-px bg-rule" />
+        {onProfile && (
+          <button
+            type="button"
+            role="menuitem"
+            className="flex min-h-[46px] w-full items-center rounded-chip border-0 bg-transparent px-[10px] text-left text-t4 font-semibold hover:bg-wash"
+            onClick={() => {
+              onClose();
+              onProfile();
+            }}
+          >
+            Profile and notifications
+          </button>
+        )}
         <button
           type="button"
           role="menuitem"
@@ -107,13 +130,17 @@ type ShellProps = {
   top?: ReactNode;
   /** The notifications screen, at /notifications, reached from the bell. */
   notifications?: ComponentType<ScreenProps>;
+  /** Her profile, at /profile, reached from the account menu. */
+  profile?: ComponentType<ScreenProps>;
 };
 
-export function Shell({ client, me, screens, onSignOut, fallback, top, notifications }: ShellProps) {
+export function Shell({ client, me, screens, onSignOut, fallback, top, notifications, profile }: ShellProps) {
   const tabs = visibleTabs(me.kind, new Set(Object.keys(screens)));
   const path = usePath();
-  const onNotes = !!notifications && path.replace(/^\/+/, '').split('/')[0] === 'notifications';
-  const current: Tab | null = onNotes ? null : (tabForPath(tabs, path) ?? tabs[0] ?? null);
+  const first = path.replace(/^\/+/, '').split('/')[0];
+  const onNotes = !!notifications && first === 'notifications';
+  const onProfile = !!profile && first === 'profile';
+  const current: Tab | null = onNotes || onProfile ? null : (tabForPath(tabs, path) ?? tabs[0] ?? null);
   const [menu, setMenu] = useState(false);
   const unread = useUnread(client, path);
 
@@ -122,7 +149,13 @@ export function Shell({ client, me, screens, onSignOut, fallback, top, notificat
     if (current && tabForPath(tabs, path) === null) navigate(`/${current.key}`, { replace: true });
   }, [current, tabs, path]);
 
-  const Screen = onNotes ? notifications : current ? screens[`${me.kind}:${current.key}`] : undefined;
+  const Screen = onNotes
+    ? notifications
+    : onProfile
+      ? profile
+      : current
+        ? screens[`${me.kind}:${current.key}`]
+        : undefined;
   const bell = notifications && (
     <button
       type="button"
@@ -208,7 +241,14 @@ export function Shell({ client, me, screens, onSignOut, fallback, top, notificat
             </button>
           </header>
 
-          {menu && <AccountMenu me={me} onSignOut={onSignOut} onClose={() => setMenu(false)} />}
+          {menu && (
+            <AccountMenu
+              me={me}
+              onSignOut={onSignOut}
+              onClose={() => setMenu(false)}
+              onProfile={profile ? () => navigate('/profile') : undefined}
+            />
+          )}
 
           <main
             className={`flex-1 px-4 pt-[18px] desktop:px-10 desktop:pt-8 desktop:pb-[60px] ${

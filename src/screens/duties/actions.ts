@@ -70,6 +70,7 @@ export async function ask(
   subject: string,
   body: string,
   photo?: Blob | null,
+  routeTo?: 'admin' | 'housekeeping',
 ) {
   let photoPath: string | null = null;
   if (photo) {
@@ -85,7 +86,7 @@ export async function ask(
       kind,
       status: 'open',
       created_by: accountId,
-      route_to: ROUTE[kind],
+      route_to: routeTo ?? ROUTE[kind],
       subject: subject.trim(),
       body: body.trim() || null,
       photo_path: photoPath,

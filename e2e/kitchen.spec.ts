@@ -116,10 +116,14 @@ test('the cook sees the week ahead and the guests, counted', async ({ page }) =>
   await expect(guests.getByText('Counted')).toBeVisible();
 });
 
-test('the kitchen tabs show only built screens: cook Today and This week, housekeeping Meals', async ({
-  page,
-}) => {
-  await openAs(page, COOK, kitchenDb(), '/today');
+test('the cook has Today, This week and the Calendar, and nothing to add there', async ({ page }) => {
+  const db = kitchenDb();
+  db.tables.feasts = [];
+  db.tables.duty_types = [];
+  db.tables.assignments = [];
+  await openAs(page, COOK, db, '/calendar');
   const nav = page.getByRole('navigation', { name: /Main|Tabs/ }).locator('visible=true');
-  await expect(nav.getByRole('button')).toHaveText([/Today/, /This week/]);
+  await expect(nav.getByRole('button')).toHaveText([/Today/, /This week/, /Calendar/]);
+  await expect(page.getByRole('heading', { name: "The kitchen's month." })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Add a feast day' })).toHaveCount(0);
 });
