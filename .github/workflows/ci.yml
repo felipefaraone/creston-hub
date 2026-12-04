@@ -77,6 +77,21 @@ jobs:
       - name: Schema tests
         run: supabase test db
 
+      # The "Fill staging" script must keep working as the schema changes. Run it twice on the
+      # throwaway database (the second run checks it resets cleanly), with a test office account.
+      - name: Fill staging script still runs
+        run: |
+          sudo apt-get install -y -qq postgresql-client >/dev/null
+          url="$(supabase status -o env | sed -n 's/^DB_URL="\(.*\)"$/\1/p')"
+          psql "$url" -q -v ON_ERROR_STOP=1 <<'SQL'
+          insert into auth.users (id, email) values ('99000000-0000-4000-8000-000000000001', 'office@example.test');
+          insert into public.people (id, full_name, active) values ('99000000-0000-4000-8000-000000000002', 'Test Office Owner', true);
+          insert into public.accounts (id, kind, person_id) values ('99000000-0000-4000-8000-000000000001', 'admin', '99000000-0000-4000-8000-000000000002');
+          SQL
+          psql "$url" -q -v tester=tester@example.test -f supabase/seed/staging.sql
+          psql "$url" -q -v tester=tester@example.test -f supabase/seed/staging.sql
+          test "$(psql "$url" -At -c "select count(*) from public.invitations where email like 'tester+%'")" = 6
+
   # Applies new migrations to the staging project, only after the checks and the schema tests
   # pass, and only for pushes to the milestone branch or main. Never for pull requests.
   staging-database:

@@ -1,0 +1,44 @@
+# Fill staging (5 Dec 2026): invented residents, rosters, meals, events and guides on the staging
+# database, so a tester sees a lived in house. Run by hand from the Actions tab. STAGING ONLY: it
+# reads only the staging settings, and the script itself refuses a database that looks like
+# production. Running it again brings the dates up to today and resets the invented rows; logins
+# are kept.
+#
+# Tester email (optional): type a plain address like name@example.com and it invites
+# name+resident@, name+resident2@, name+housekeeping@, name+cook@, name+dean@ (office) and
+# name+committee@, each tied to an invented person. The address is not stored in the repository.
+name: Fill staging
+
+on:
+  workflow_dispatch:
+    inputs:
+      tester:
+        description: Tester email for test logins (optional), like name@example.com
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  fill:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Fill the staging database
+        env:
+          DB_HOST: ${{ vars.STAGING_DB_HOST }}
+          DB_PORT: ${{ vars.STAGING_DB_PORT }}
+          DB_USER: ${{ vars.STAGING_DB_USER }}
+          DB_NAME: ${{ vars.STAGING_DB_NAME }}
+          PGPASSWORD: ${{ secrets.STAGING_DB_PASSWORD }}
+          TESTER: ${{ inputs.tester }}
+        run: |
+          sudo apt-get install -y -qq postgresql-client >/dev/null
+          psql "host=$DB_HOST port=$DB_PORT user=$DB_USER dbname=$DB_NAME sslmode=require" -q \
+            -v tester="$TESTER" -f supabase/seed/staging.sql
+          if [ -n "$TESTER" ]; then
+            echo "Test logins invited: sign in with the +resident, +resident2, +housekeeping, +cook, +dean and +committee versions of $TESTER."
+          fi
