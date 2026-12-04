@@ -81,6 +81,13 @@ export function dayIn(moment: Date, timeZone: string): Day {
   return `${get('year')}-${get('month')}-${get('day')}`;
 }
 
+/** The college day a moment falls on (never the UTC day, review 5 Dec). */
+export const dayOf = (iso: string, timeZone: string): Day => dayIn(new Date(iso), timeZone);
+
+/** The last college day something is up, given the moment it comes down. */
+export const lastDayBefore = (iso: string, timeZone: string): Day =>
+  dayIn(new Date(Date.parse(iso) - 1), timeZone);
+
 /** How far a time zone is ahead of UTC at a moment, in minutes. */
 function offsetMinutes(moment: Date, timeZone: string): number {
   const parts = new Intl.DateTimeFormat('en-US', {

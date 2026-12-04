@@ -3,6 +3,7 @@ import type { ScreenProps } from '../registry.ts';
 import { Seg, Title } from '../../components/Controls.tsx';
 import { WeekRoster } from './Roster.tsx';
 import { Chores } from './Chores.tsx';
+import { LaundryAdmin } from './LaundryAdmin.tsx';
 import { StaffEvents, StaffNotices } from './office/Screens.tsx';
 
 /* Office Schedule (prototype `Rosters`, admin): reception and the night phone. Events and laundry
@@ -44,7 +45,7 @@ export function Schedule(props: ScreenProps) {
    Laundry arrives with M4. */
 export function HouseCare(props: ScreenProps) {
   const { client } = props;
-  const [view, setView] = useState<'kitchen' | 'chores' | 'notices'>('kitchen');
+  const [view, setView] = useState<'kitchen' | 'chores' | 'laundry' | 'notices'>('kitchen');
   return (
     <>
       <Title
@@ -54,14 +55,18 @@ export function HouseCare(props: ScreenProps) {
             ? 'Kitchen shifts.'
             : view === 'chores'
               ? 'One chore each, for the term.'
-              : 'What the house is told.'
+              : view === 'laundry'
+                ? 'Who has a machine.'
+                : 'What the house is told.'
         }
         lede={
           view === 'kitchen'
             ? 'Residents who help with dinner. Write it a month or two ahead, then publish.'
             : view === 'chores'
               ? 'Each resident keeps one area. Change it here and she sees it on Today.'
-              : 'Hot water off, a change to dinner, anything the house should know.'
+              : view === 'laundry'
+                ? 'Free a slot when a machine is out of order or a booking is in the way.'
+                : 'Hot water off, a change to dinner, anything the house should know.'
         }
       />
       <div className="mt-gin">
@@ -70,14 +75,16 @@ export function HouseCare(props: ScreenProps) {
           value={view}
           onChange={setView}
           options={[
-            { value: 'kitchen', label: 'Kitchen roster' },
+            { value: 'kitchen', label: 'Kitchen' },
             { value: 'chores', label: 'Chores' },
+            { value: 'laundry', label: 'Laundry' },
             { value: 'notices', label: 'Notices' },
           ]}
         />
       </div>
       {view === 'kitchen' && <WeekRoster client={client} keys={['kitchen_shift']} />}
       {view === 'chores' && <Chores client={client} />}
+      {view === 'laundry' && <LaundryAdmin client={client} />}
       {view === 'notices' && <StaffNotices {...props} />}
     </>
   );

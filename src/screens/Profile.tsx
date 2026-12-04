@@ -1,3 +1,4 @@
+import { Loading } from '../components/Loading.tsx';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { ScreenProps } from './registry.ts';
@@ -89,19 +90,26 @@ async function loadMine(client: SupabaseClient, personId: string | null, account
 
 export function Profile({ client, me }: ScreenProps) {
   const [mine, setMine] = useState<Mine | null>(null);
+  const [failed, setFailed] = useState(false);
   const reload = useCallback(async () => {
     try {
       setMine(await loadMine(client, me.personId, me.accountId));
+      setFailed(false);
       return true;
     } catch {
+      setFailed(true);
       return false;
     }
   }, [client, me.personId, me.accountId]);
   useEffect(() => {
     let live = true;
     loadMine(client, me.personId, me.accountId).then(
-      (m) => live && setMine(m),
-      () => undefined,
+      (m) => {
+        if (!live) return;
+        setMine(m);
+        setFailed(false);
+      },
+      () => live && setFailed(true),
     );
     return () => {
       live = false;
@@ -109,7 +117,7 @@ export function Profile({ client, me }: ScreenProps) {
   }, [client, me.personId, me.accountId]);
   const { run, busy } = useRun(reload, staffRefusal);
 
-  if (!mine) return <Title eyebrow="Profile" title={me.fullName} />;
+  if (!mine) return <Loading eyebrow="Profile" title={me.fullName} failed={failed} reload={reload} />;
   return (
     <>
       <Title

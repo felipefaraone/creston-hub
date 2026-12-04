@@ -19,6 +19,7 @@ import {
   type Duty,
   type House,
   type Request,
+  untimed,
 } from '../duties/data.ts';
 import { askForCover, offerCover, withdrawRequest } from '../duties/actions.ts';
 
@@ -116,9 +117,9 @@ export function DutyRows({
         <Row
           key={d.id}
           stripe={stripeFor(me)}
-          at={d.starts_at ? d.starts_at.slice(0, 5) : 'Night'}
+          at={d.starts_at ? d.starts_at.slice(0, 5) : untimed(h, d).at}
           title={typeOf(h, d)?.name ?? 'Duty'}
-          subtitle={cover ? coverLine(h, cover) : (timeWords(d) ?? 'Tonight')}
+          subtitle={cover ? coverLine(h, cover) : (timeWords(d) ?? untimed(h, d).words)}
           chevron
           onClick={() => onOpen(d)}
         />
@@ -159,13 +160,36 @@ export function DutySheet({
   const confirmer = staffName(type?.confirmed_by ?? 'admin');
   const cover = coverFor(h, duty, me.accountId);
   const past = duty.on_date < h.today;
+  // A cake she took herself she gives up herself, before the day (H15); any other duty goes
+  // through cover.
+  const ownCake = type?.key === 'cake' && duty.self_arranged && duty.on_date > h.today;
 
   return (
     <>
       <p className="m-0 font-mono text-t5 text-mute">
-        {[longDate(duty.on_date), timeWords(duty)].filter(Boolean).join(' · ')}
+        {[longDate(duty.on_date), timeWords(duty) ?? (type?.key === 'cake' ? untimed(h, duty).words : null)]
+          .filter(Boolean)
+          .join(' · ')}
       </p>
-      {cover ? (
+      {ownCake && !cover ? (
+        <>
+          <Hint>You took this one yourself, so you can give it up here until the day before.</Hint>
+          <Buttons className="mt-3">
+            <Button
+              kind="quiet"
+              disabled={busy}
+              onClick={() =>
+                void run(async () => {
+                  const q = await client.rpc('give_up_cake', { assignment: duty.id });
+                  if (q.error) throw q.error;
+                }, 'Given up. Someone else can take it.').then((ok) => ok && onDone())
+              }
+            >
+              Give it up
+            </Button>
+          </Buttons>
+        </>
+      ) : cover ? (
         <>
           <div className="mt-[14px] rounded-box border border-rule bg-wash px-[13px] py-[11px] text-t4 leading-[1.5]">
             <span className="block font-mono text-t6 tracking-[0.1em] text-mute uppercase">Cover</span>
@@ -273,7 +297,13 @@ export function LaterThisWeek({ h, me, onOpen }: { h: House; me: Me; onOpen: (d:
               key={d.id}
               stripe={stripeFor(me)}
               title={typeOf(h, d)?.name ?? 'Duty'}
-              subtitle={cover ? coverLine(h, cover) : dayLabel(d.on_date, h.today)}
+              subtitle={
+                cover
+                  ? coverLine(h, cover)
+                  : typeOf(h, d)?.key === 'cake'
+                    ? `${dayLabel(d.on_date, h.today)}, ${untimed(h, d).words.replace(/^For /, 'for ')}`
+                    : dayLabel(d.on_date, h.today)
+              }
               meta={d.starts_at ? d.starts_at.slice(0, 5) : undefined}
               chevron
               onClick={() => onOpen(d)}

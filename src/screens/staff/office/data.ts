@@ -1,3 +1,4 @@
+import { useFreshDay } from '../../../lib/useFreshDay.ts';
 import { useCallback, useEffect, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { dayIn, type Day } from '../../../lib/meals.ts';
@@ -47,10 +48,17 @@ export type StaffData = {
   photos: { id: string; person_id: string; storage_path: string; submitted_at: string }[];
 };
 
-const rows = <T>(q: { data: unknown; error: unknown }): T[] =>
-  q.error ? [] : ((q.data as T[] | null) ?? []);
+/** A table this kind is not granted comes back empty; any other failure (a lost connection) is
+    an error, so the screen offers Try again instead of saying "nobody here" (review, 5 Dec). */
+const rows = <T>(q: { data: unknown; error: unknown }): T[] => {
+  if (q.error) {
+    if ((q.error as { code?: string }).code === '42501') return [];
+    throw q.error;
+  }
+  return (q.data as T[] | null) ?? [];
+};
 
-/** Reads everything the screens use. A table the kind cannot read comes back empty, never an error. */
+/** Reads everything the screens use. A table the kind cannot read comes back empty. */
 export async function loadStaff(client: SupabaseClient): Promise<StaffData> {
   const s = await client.from('settings').select('key, value, description');
   if (s.error) throw s.error;
@@ -154,6 +162,7 @@ export function useStaff(client: SupabaseClient) {
       live = false;
     };
   }, [client]);
+  useFreshDay(data?.today, data?.zone, reload);
   return { data, failed, reload };
 }
 

@@ -7,7 +7,7 @@ import { longDate, niceDay } from '../../lib/dates.ts';
 import { addDays } from '../../lib/meals.ts';
 import { useNow, zoneOf } from '../resident/mealsData.ts';
 import { deadlineSentences } from '../resident/mealCopy.ts';
-import { CountBoxes, NamesTable, WeekCounts } from './Counts.tsx';
+import { CountBoxes, NamesTable, PrintDay, WeekCounts } from './Counts.tsx';
 import { useKitchenData } from './kitchenData.ts';
 import { cookTodayLede } from './kitchenCopy.ts';
 
@@ -48,7 +48,7 @@ export function CookToday({ client }: ScreenProps) {
             : deadlineSentences(data.settings)
         }
       />
-      <div className="mt-gin">
+      <div className="mt-gin print:hidden">
         <Seg
           label="Which day"
           value={which}
@@ -59,6 +59,7 @@ export function CookToday({ client }: ScreenProps) {
           ]}
         />
       </div>
+      <PrintDay />
       <CountBoxes data={data} day={day} />
       <NamesTable data={data} day={day} />
       <Hint>

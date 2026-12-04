@@ -64,7 +64,7 @@ export function Help({ client, me }: ScreenProps) {
   const actions: [string, string, () => void][] = [
     [
       "I can't do my duty",
-      'The house is asked for cover and the office confirms it.',
+      'The house is asked for cover; the office, or housekeeping for the kitchen, confirms it.',
       () => form.show('duty'),
     ],
     [
@@ -333,7 +333,7 @@ function AskForm({
             ? 'What for'
             : form === 'meal'
               ? 'What would you like to say?'
-              : "What's on your mind?"}
+              : 'What is it about?'}
       </Label>
       <textarea
         id="ask-text"
@@ -352,6 +352,12 @@ function AskForm({
                 : ''
         }
       />
+      {form === 'other' && (
+        <Hint>
+          It goes to the office. Anything about how you are: talk to the dean in person. Sexual misconduct or
+          gendered violence: the UNSW portal in House, Who to ask. Neither goes through this app.
+        </Hint>
+      )}
       {form === 'broken' && (
         <>
           <Label>A photo helps, if you have one</Label>

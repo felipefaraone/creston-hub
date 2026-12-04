@@ -301,3 +301,29 @@ test('an all day event from Google Calendar shows as all day, not at midnight', 
   await expect(coming).toContainText('Retreat');
   await expect(coming).toContainText('All day · from Google Calendar');
 });
+
+// 003 §5 [C]: housekeeping can free a laundry slot. It asks first and says she is not told.
+test('housekeeping frees a laundry slot from House care', async ({ page }) => {
+  const db = staffDb();
+  db.tables.laundry_bookings = [
+    {
+      id: 'l-bea',
+      person_id: 'p-bea',
+      machine: 'washer',
+      on_date: '2027-03-03',
+      starts_at: '10:00:00',
+      ends_at: '11:00:00',
+    },
+  ];
+  await openAs(page, db, KEEPER, '/house-care');
+  await page.getByRole('group', { name: 'House care' }).getByRole('button', { name: 'Laundry' }).click();
+  const today = page.getByRole('region', { name: 'Today' });
+  await expect(today).toContainText('Washer, Bea Test');
+  await today.getByRole('button', { name: 'Free the washer slot of Bea Test' }).click();
+  const confirm = page.getByRole('dialog');
+  await expect(confirm).toContainText('The app does not tell her, so let her know.');
+  await confirm.getByRole('button', { name: 'Free it' }).click();
+  await expect(page.getByText('Freed. Anyone can book it now.')).toBeVisible();
+  expect(db.calls.some((c) => c.method === 'DELETE' && c.path === 'laundry_bookings')).toBe(true);
+  await expect(page.getByText('Nobody has booked a machine.')).toBeVisible();
+});

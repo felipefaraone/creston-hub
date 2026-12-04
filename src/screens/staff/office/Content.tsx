@@ -11,6 +11,7 @@ import { isTime } from '../../../lib/time.ts';
 import { clockWords, longDate, niceDay } from '../../../lib/dates.ts';
 import { addDays, dayIn, wallTime, type Day } from '../../../lib/meals.ts';
 import { must, type StaffData } from './data.ts';
+import { useNow } from '../../resident/mealsData.ts';
 import { GoogleCalendar } from './GoogleCalendar.tsx';
 import type { Guide, HouseEvent } from '../../house/houseData.ts';
 
@@ -198,6 +199,7 @@ export function EventsAdmin({
   busy: boolean;
 }) {
   const edit = useSheet<HouseEvent | 'new'>();
+  const now = useNow().getTime();
   const hm = (iso: string) =>
     new Intl.DateTimeFormat('en-AU', {
       timeZone: s.zone,
@@ -208,6 +210,8 @@ export function EventsAdmin({
   const canEdit = (e: HouseEvent) =>
     e.source === 'app' && (me.kind === 'admin' || e.created_by === me.accountId);
   const coming = (e: HouseEvent) => s.rsvps.filter((r) => r.event_id === e.id && r.response === 'yes').length;
+  // Loaded from a week back for the diary; only what has not finished is "coming up".
+  const upcoming = s.events.filter((e) => Date.parse(e.ends_at ?? e.starts_at) >= now - 3 * 3600_000);
   return (
     <>
       <Buttons className="mt-gin">
@@ -215,11 +219,11 @@ export function EventsAdmin({
       </Buttons>
       <GoogleCalendar client={client} zone={s.zone} run={run} busy={busy} />
       <Group title="Coming up">
-        {s.events.length === 0 ? (
+        {upcoming.length === 0 ? (
           <p className="m-0 text-t4 text-mute">Nothing on yet.</p>
         ) : (
           <Card>
-            {s.events.map((e) => (
+            {upcoming.map((e) => (
               <Row
                 key={e.id}
                 at={niceDay(dayIn(new Date(e.starts_at), s.zone))
@@ -430,7 +434,7 @@ const RULES: Rule[] = [
     key: 'duty.reminder_time',
     label: 'Duty reminder, the evening before at',
     kind: 'time',
-    hint: 'A time like 18:00',
+    hint: 'A time between 12:00 and 23:55',
   },
   { key: 'laundry.opens', label: 'Laundry opens', kind: 'time', hint: 'A time like 07:00' },
   { key: 'laundry.closes', label: 'Laundry closes', kind: 'time', hint: 'A time like 22:30' },

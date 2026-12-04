@@ -1,3 +1,4 @@
+import { LoadFailed } from '../../components/Loading.tsx';
 import { useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { Button, Buttons, fieldClass, Hint, Label } from '../../components/Controls.tsx';
@@ -28,10 +29,10 @@ const current = (h: House, personId: string) =>
   h.chores.find((c) => c.person_id === personId && c.starts_on <= h.today && h.today <= c.ends_on);
 
 export function Chores({ client }: { client: SupabaseClient }) {
-  const { data: h, reload } = useHouse(client, { days: 1 });
+  const { data: h, failed, reload } = useHouse(client, { days: 1 });
   const { run, busy } = useRun(reload, houseRefusal);
   const sheet = useSheet<Person>();
-  if (!h) return null;
+  if (!h) return failed ? <LoadFailed reload={reload} /> : null;
   const residents = h.accounts
     .filter((a) => a.kind === 'resident' && a.person_id)
     .map((a) => personOf(h, a.person_id))

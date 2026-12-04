@@ -18,21 +18,37 @@ test('Who to ask: the UNSW portal is a link out, and staff are messaged in the a
   const portal = page.getByRole('link', { name: 'UNSW portal' });
   await expect(portal).toHaveAttribute('href', 'https://unsw.caseiq.app/portal');
   await expect(portal).toHaveAttribute('target', '_blank');
-  await page.getByRole('button', { name: 'Contact' }).click();
+  await page.getByRole('button', { name: /The car, a formal matter/ }).click();
   const sheet = page.getByRole('dialog');
-  await sheet.getByLabel('Your message to Dee').fill('Could we talk this week?');
+  await sheet.getByLabel('Your message, for Dee').fill('Could I take the car on Friday?');
   await sheet.getByRole('button', { name: 'Send' }).click();
-  await expect(page.getByText('Sent to Dee.')).toBeVisible();
+  await expect(page.getByText('Sent to the office, for Dee.')).toBeVisible();
   expect(db.calls.find((c) => c.method === 'POST' && c.path === 'requests')?.body).toMatchObject({
     kind: 'other',
     route_to: 'admin',
     subject: 'For Dee Dean',
-    body: 'Could we talk this week?',
+    body: 'Could I take the car on Friday?',
   });
   // Nothing about misconduct is ever sent or stored by the app.
   expect(
     db.calls.filter((c) => c.method !== 'GET').every((c) => !JSON.stringify(c.body).includes('misconduct')),
   ).toBe(true);
+});
+
+// Hard boundary 1: how she is never goes through the app, so that row offers nothing to send.
+test('Who to ask: how she is goes to the dean in person, never through the app', async ({ page }) => {
+  const db = houseDb();
+  await openAt(page, db, '/house');
+  await page.getByRole('group', { name: 'House' }).getByRole('button', { name: 'Who to ask' }).click();
+  const row = page
+    .getByText('Anything about how you are')
+    .locator('xpath=ancestor::*[contains(@class,"border-b") or self::li][1]');
+  await expect(
+    page.getByText('Talk to the dean, Dee Dean, in person. Nothing about it goes through this app.'),
+  ).toBeVisible();
+  await expect(row.getByRole('button')).toHaveCount(0);
+  await expect(row.getByRole('link')).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Call 000' })).toHaveAttribute('href', 'tel:000');
 });
 
 test('Guides: settling in is ticked off, and an overdue guide says it may be out of date', async ({

@@ -138,3 +138,14 @@
     }
   }
 }
+
+/* Paper copies (kitchen day sheet): white page, no fixed bars or toasts. */
+@media print {
+  body {
+    background: white;
+  }
+  [role='status'],
+  [aria-live] {
+    display: none !important;
+  }
+}

@@ -11,7 +11,7 @@ import { clockWords, dayRange, longDate, shortWeekday } from '../../lib/dates.ts
 import { addDays, CHOICES, MEALS, type Day, type Meal, type Variant } from '../../lib/meals.ts';
 import { refusalWords, useNow, zoneOf } from '../resident/mealsData.ts';
 import { deadlineSentences, MEAL_LABEL, NOT_EATING, OPTION_LABEL } from '../resident/mealCopy.ts';
-import { CountBoxes, NamesTable, WeekCounts } from './Counts.tsx';
+import { CountBoxes, NamesTable, PrintDay, WeekCounts } from './Counts.tsx';
 import {
   KITCHEN_DAYS,
   neverSetUp,
@@ -144,7 +144,7 @@ export function HousekeepingMeals({ client }: ScreenProps) {
               : 'Tap a name to change what she is down for. She is told.'
         }
       />
-      <div className="mt-gin">
+      <div className="mt-gin print:hidden">
         <Seg
           label="Which day"
           value={seg}
@@ -189,6 +189,7 @@ export function HousekeepingMeals({ client }: ScreenProps) {
         </>
       ) : (
         <>
+          <PrintDay />
           <CountBoxes data={data} day={shown} />
           <NamesTable data={data} day={shown} onPick={(r) => sheet.show(r)} />
           <Hint>Tap a name to change what she is down for. She is told each time.</Hint>

@@ -1,3 +1,4 @@
+import { lastDayBefore } from '../../lib/meals.ts';
 import type { Me } from '../../auth/me.ts';
 import { Banner, BannerText } from '../../components/Banner.tsx';
 import { Card, Row } from '../../components/Row.tsx';
@@ -77,7 +78,7 @@ export function Notices({ h, onOpen }: { h: HouseData; onOpen: (n: Notice) => vo
             stripe={n.important && !h.reads.includes(n.id) ? 'var(--color-green)' : undefined}
             title={n.title}
             subtitle={by(n)}
-            meta={`until ${niceDay(n.expires_at.slice(0, 10)).split(' ').slice(1).join(' ')}`}
+            meta={`until ${niceDay(lastDayBefore(n.expires_at, h.zone)).split(' ').slice(1).join(' ')}`}
             onClick={() => onOpen(n)}
           />
         ))}

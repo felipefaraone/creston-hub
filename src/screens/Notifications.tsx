@@ -1,3 +1,4 @@
+import { Loading } from '../components/Loading.tsx';
 import { useEffect, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { ScreenProps } from './registry.ts';
@@ -35,20 +36,33 @@ async function loadNotes(client: SupabaseClient): Promise<Note[]> {
 
 export function Notifications({ client }: ScreenProps) {
   const [notes, setNotes] = useState<Note[] | null>(null);
+  const [failed, setFailed] = useState(false);
   const [round, setRound] = useState(0);
 
   useEffect(() => {
     let live = true;
     loadNotes(client).then(
-      (n) => live && setNotes(n),
-      () => live && setNotes([]),
+      (n) => {
+        if (!live) return;
+        setNotes(n);
+        setFailed(false);
+      },
+      () => live && setFailed(true),
     );
     return () => {
       live = false;
     };
   }, [client, round]);
 
-  if (!notes) return <Title eyebrow="Notifications" title="Notifications" />;
+  if (!notes)
+    return (
+      <Loading
+        eyebrow="Notifications"
+        title="Notifications"
+        failed={failed}
+        reload={() => setRound((r) => r + 1)}
+      />
+    );
   const unread = notes.filter((n) => !n.read_at);
   const read = notes.filter((n) => n.read_at);
 

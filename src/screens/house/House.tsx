@@ -1,3 +1,4 @@
+import { dayOf } from '../../lib/meals.ts';
 import { useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { ScreenProps } from '../registry.ts';
@@ -125,7 +126,7 @@ export function House({ client, me }: ScreenProps) {
         )}
       </Sheet>
       <Sheet open={guide.open} title={guide.subject?.title ?? ''} onClose={guide.close}>
-        {guide.subject && <GuideBody g={guide.subject} today={h.today} />}
+        {guide.subject && <GuideBody g={guide.subject} today={h.today} zone={h.zone} />}
       </Sheet>
     </>
   );
@@ -158,7 +159,7 @@ function People({ h, me, onContact }: { h: HouseData; me: Me; onContact: (p: Per
             stripe={corridor ? CORRIDOR[corridor.colour] : undefined}
             lead={myTutor ? <Face name={myTutor.full_name} path={myTutor.photo_path} /> : undefined}
             title={myTutor ? myTutor.full_name : 'No resident tutor assigned'}
-            subtitle="Your resident tutor and fire warden. Academic or personal, ask her first."
+            subtitle="Your resident tutor and fire warden. Find her on your corridor."
             chevron={!!myTutor}
             onClick={myTutor ? () => onContact(myTutor) : undefined}
           />
@@ -251,19 +252,23 @@ function WhoToAsk({ h, me, onContact }: { h: HouseData; me: Me; onContact: (p: P
               ) : undefined
             }
           />
+          {/* Hard boundary 1: how she is never goes through the app. No message, no form, no
+              record: the dean's name and where to find her, nothing to tap. */}
           <Row
             title="Anything about how you are"
             subtitle={
               dean
-                ? `The dean, ${dean.full_name}. She is the college's first responder.`
-                : 'The dean, the college’s first responder.'
+                ? `Talk to the dean, ${dean.full_name}, in person. Nothing about it goes through this app.`
+                : 'Talk to the dean in person. Nothing about it goes through this app.'
             }
+          />
+          <Row
+            title="An emergency"
+            subtitle="Police, fire or ambulance. Call 000 straight away."
             action={
-              dean ? (
-                <button type="button" className={state} onClick={() => onContact(dean)}>
-                  Contact
-                </button>
-              ) : undefined
+              <a className={state} href="tel:000">
+                Call 000
+              </a>
             }
           />
           <Row
@@ -314,45 +319,56 @@ function Contact({
   const [text, setText] = useState('');
   const first = called(person);
   const kind = staffKind(h, person.id);
-  const toKeeper = kind === 'housekeeping';
+  // Messages in the app go to an inbox, never to a person: the office's (both admins read it) or
+  // housekeeping's. Tutors and the cook have none, so the sheet says where to find them instead.
+  const inbox = kind === 'housekeeping' ? 'housekeeping' : kind === 'admin' ? 'the office' : null;
   return (
     <>
       <p className="m-0 font-mono text-t5 text-mute">{roleLine(h, person) || 'Resident tutor'}</p>
-      <Label htmlFor="to-staff">Your message to {first}</Label>
-      <textarea
-        id="to-staff"
-        className={fieldClass}
-        rows={4}
-        maxLength={2000}
-        value={text}
-        onChange={(e) => setText(e.target.value)}
-      />
-      <Hint>
-        It goes to {toKeeper ? 'housekeeping' : 'the office'} with your name on it, and the reply comes back
-        to you in Help. For a repair, a meal or a duty, use Help instead.
-      </Hint>
-      <Buttons className="mt-4">
-        <Button
-          disabled={!text.trim() || busy}
-          onClick={() =>
-            void run(
-              () =>
-                ask(
-                  client,
-                  me.accountId,
-                  'other',
-                  `For ${person.full_name}`.slice(0, 120),
-                  text,
-                  null,
-                  toKeeper ? 'housekeeping' : 'admin',
-                ),
-              `Sent to ${first}.`,
-            ).then((ok) => ok && onDone())
-          }
-        >
-          Send
-        </Button>
-      </Buttons>
+      {!inbox ? (
+        <p className="mt-3 mb-0 text-t4 leading-[1.5] text-body">
+          {first} has no messages in the app. Find {kind === 'cook' ? 'her in the kitchen' : 'her in person'},
+          or use Help for anything the office or housekeeping should know.
+        </p>
+      ) : (
+        <>
+          <Label htmlFor="to-staff">Your message, for {first}</Label>
+          <textarea
+            id="to-staff"
+            className={fieldClass}
+            rows={4}
+            maxLength={2000}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+          />
+          <Hint>
+            It goes to {inbox}, marked for {first}, with your name on it. The reply comes back to you in Help.
+            Anything about how you are: talk to the dean in person, not here.
+          </Hint>
+          <Buttons className="mt-4">
+            <Button
+              disabled={!text.trim() || busy}
+              onClick={() =>
+                void run(
+                  () =>
+                    ask(
+                      client,
+                      me.accountId,
+                      'other',
+                      `For ${person.full_name}`.slice(0, 120),
+                      text,
+                      null,
+                      kind === 'housekeeping' ? 'housekeeping' : 'admin',
+                    ),
+                  `Sent to ${inbox}, for ${first}.`,
+                ).then((ok) => ok && onDone())
+              }
+            >
+              Send
+            </Button>
+          </Buttons>
+        </>
+      )}
     </>
   );
 }
@@ -379,7 +395,7 @@ function Guides({
   const fresh = (g: Guide) =>
     g.review_due_on < h.today
       ? 'Due for review, may be out of date'
-      : `Updated ${niceDay(g.updated_at.slice(0, 10))}`;
+      : `Updated ${niceDay(dayOf(g.updated_at, h.zone))}`;
   const toggle = (g: Guide) =>
     void run(async () => {
       const q = done.has(g.id)
