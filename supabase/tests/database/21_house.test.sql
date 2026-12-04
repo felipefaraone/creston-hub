@@ -36,7 +36,7 @@ begin
     execute stmt;
   end if;
   execute 'reset role';
-  return coalesce(nullif(out, ''), 'ok');
+  return coalesce(nullif(out, ''), 'done');
 exception when others then
   execute 'reset role';
   return 'error: ' || sqlerrm;
@@ -104,7 +104,7 @@ select is(
 );
 select is(
   pg_temp.as_account('74000000-0000-4000-8000-00000000000a', format('select public.give_up_cake(%L)', pg_temp.cake_of('64000000-0000-4000-8000-00000000000b'))),
-  'ok', 'She can give up a cake she took'
+  'done', 'She can give up a cake she took'
 );
 select ok(
   pg_temp.cake_of('64000000-0000-4000-8000-00000000000b') is null
