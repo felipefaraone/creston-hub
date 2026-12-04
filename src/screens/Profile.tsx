@@ -7,6 +7,7 @@ import { Group } from '../components/Group.tsx';
 import { useRun } from './resident/useRun.ts';
 import { DIETS, must, staffRefusal } from './staff/office/data.ts';
 import { auMobile } from '../lib/phone.ts';
+import { pushState, turnPushOff, turnPushOn, type PushState } from '../pwa/push.ts';
 
 /* Profile (prototype `Profile`; 003 §5): her full name and email are the college record and the
    login, so they are read only; she sets what people call her, her mobile and her birthday (day
@@ -124,6 +125,7 @@ export function Profile({ client, me }: ScreenProps) {
           </Card>
         </Group>
       )}
+      <ThisPhone client={client} accountId={me.accountId} />
       <Group title="Notifications you can switch off">
         <Card>
           {OPTIONAL.map(([kind, title, sub]) => {
@@ -263,6 +265,68 @@ function Details({
           Save
         </Button>
       </Buttons>
+    </Group>
+  );
+}
+
+const PHONE_WORDS: Record<PushState, string> = {
+  unsupported: 'This browser cannot show notifications. Everything still waits under the bell.',
+  'install-first':
+    'On iPhone, add Creston Hub to your home screen first, then turn notifications on from there.',
+  'not-set-up': 'Notifications to phones are not switched on yet. Everything waits under the bell.',
+  blocked: "Notifications are blocked in this phone's settings. Allow them for Creston Hub there.",
+  on: 'This phone gets your notifications.',
+  off: 'This phone does not get your notifications yet.',
+};
+
+function ThisPhone({ client, accountId }: { client: SupabaseClient; accountId: string }) {
+  const [state, setState] = useState<PushState | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let live = true;
+    pushState(client).then(
+      (s) => live && setState(s),
+      () => live && setState('unsupported'),
+    );
+    return () => {
+      live = false;
+    };
+  }, [client]);
+  if (!state) return null;
+  const flip = (fn: () => Promise<PushState>) => {
+    setBusy(true);
+    setFailed(false);
+    fn().then(
+      (s) => {
+        setState(s);
+        setBusy(false);
+      },
+      () => {
+        setFailed(true);
+        setBusy(false);
+      },
+    );
+  };
+  return (
+    <Group title="This phone">
+      <Card>
+        <Row
+          title={state === 'on' ? 'Notifications on' : 'Notifications'}
+          subtitle={failed ? 'That did not work. Check your connection and try again.' : PHONE_WORDS[state]}
+          action={
+            state === 'on' ? (
+              <Button kind="quiet" tiny disabled={busy} onClick={() => flip(() => turnPushOff(client))}>
+                Turn off
+              </Button>
+            ) : state === 'off' ? (
+              <Button tiny disabled={busy} onClick={() => flip(() => turnPushOn(client, accountId))}>
+                Turn on
+              </Button>
+            ) : undefined
+          }
+        />
+      </Card>
     </Group>
   );
 }

@@ -18,14 +18,18 @@ export function isCompleteCode(input: string): boolean {
 }
 
 /**
- * Turns what Supabase says into words a resident can act on.
- * The invitation check (private.before_user_created) refuses with "not been invited".
+ * The invitation check (private.before_user_created) refuses with "not been invited". The screen
+ * answers that exactly as it answers an invited email (H18, doc 15 part 3): saying "not invited"
+ * would tell anyone typing addresses which ones belong to the college.
  */
+export function isNotInvited(message: string | undefined): boolean {
+  const m = (message ?? '').toLowerCase();
+  return m.includes('not been invited') || m.includes('signups not allowed') || m.includes('not allowed');
+}
+
+/** Turns what Supabase says into words a resident can act on. */
 export function friendlyError(message: string | undefined, step: 'email' | 'code'): string {
   const m = (message ?? '').toLowerCase();
-  if (m.includes('not been invited') || m.includes('signups not allowed') || m.includes('not allowed')) {
-    return 'This email has not been invited to Creston Hub. Please ask the office.';
-  }
   if (m.includes('rate limit') || m.includes('too many') || m.includes('security purposes')) {
     return 'Too many tries. Wait a minute, then try again.';
   }

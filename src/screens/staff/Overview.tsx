@@ -1,5 +1,6 @@
+import { useState } from 'react';
 import type { ScreenProps } from '../registry.ts';
-import { Title } from '../../components/Controls.tsx';
+import { Button, Buttons, Seg, Title } from '../../components/Controls.tsx';
 import { Card, Row } from '../../components/Row.tsx';
 import { Group } from '../../components/Group.tsx';
 import { navigate } from '../../shell/route.ts';
@@ -11,6 +12,8 @@ import { useKitchenData } from './kitchenData.ts';
 import { CountBoxes } from './Counts.tsx';
 import { useHouse, typeOf, fullName, personOf } from '../duties/data.ts';
 import { useStaff } from './office/data.ts';
+import { digestText, whatsAppLink } from '../duties/digest.ts';
+import type { House } from '../duties/data.ts';
 
 /* Office Overview (prototype `Overview`): what needs the office today, each line opening the screen
    where it is done, and the day's meal numbers. Nothing here is new data; it gathers what the other
@@ -120,6 +123,60 @@ export function Overview({ client, me }: ScreenProps) {
           <CountBoxes data={kitchen.data} day={kitchen.data.today} />
         </Group>
       )}
+      <HouseWhatsApp h={h} />
     </>
+  );
+}
+
+/* The digest for the house WhatsApp group (change record 005 §1). The office sees exactly what
+   will be sent before sharing it; WhatsApp then asks which chat. */
+function HouseWhatsApp({ h }: { h: House }) {
+  const [which, setWhich] = useState<'today' | 'tomorrow'>('today');
+  const [copied, setCopied] = useState(false);
+  const day = which === 'today' ? h.today : addDays(h.today, 1);
+  const text = digestText(h, day, window.location.origin);
+  return (
+    <Group title="For the house WhatsApp">
+      <Seg
+        label="Which day"
+        value={which}
+        onChange={(v) => {
+          setWhich(v);
+          setCopied(false);
+        }}
+        options={[
+          { value: 'today', label: 'Today' },
+          { value: 'tomorrow', label: 'Tomorrow' },
+        ]}
+      />
+      <div className="mt-2">
+        <Card>
+          <pre
+            aria-label="Message to share"
+            className="m-0 px-4 py-3 font-sans text-t4 whitespace-pre-wrap text-body"
+          >
+            {text ?? 'No duties published for that day yet.'}
+          </pre>
+        </Card>
+      </div>
+      {text && (
+        <Buttons className="mt-2">
+          <Button onClick={() => window.open(whatsAppLink(text), '_blank', 'noopener')}>
+            Share to WhatsApp
+          </Button>
+          <Button
+            kind="quiet"
+            onClick={() =>
+              navigator.clipboard.writeText(text).then(
+                () => setCopied(true),
+                () => setCopied(false),
+              )
+            }
+          >
+            {copied ? 'Copied' : 'Copy'}
+          </Button>
+        </Buttons>
+      )}
+    </Group>
   );
 }

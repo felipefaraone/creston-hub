@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { cleanCode, friendlyError, isCompleteCode, looksLikeEmail, normaliseEmail } from './signIn.ts';
+import {
+  cleanCode,
+  friendlyError,
+  isCompleteCode,
+  isNotInvited,
+  looksLikeEmail,
+  normaliseEmail,
+} from './signIn.ts';
 
 describe('sign in rules', () => {
   it('ignores capitals and spaces around an email', () => {
@@ -20,10 +27,10 @@ describe('sign in rules', () => {
     expect(isCompleteCode('12345')).toBe(false);
   });
 
-  it('tells someone not invited to ask the office', () => {
-    expect(
-      friendlyError('This email has not been invited to Creston Hub. Please ask the office.', 'email'),
-    ).toBe('This email has not been invited to Creston Hub. Please ask the office.');
+  it('recognises the invitation check, so the screen can answer it like any other email', () => {
+    expect(isNotInvited('This email has not been invited to Creston Hub. Please ask the office.')).toBe(true);
+    expect(isNotInvited('Signups not allowed for this instance')).toBe(true);
+    expect(isNotInvited('email rate limit exceeded')).toBe(false);
   });
 
   it('explains a wrong or expired code in plain words', () => {

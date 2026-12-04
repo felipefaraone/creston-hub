@@ -184,3 +184,30 @@ test('housekeeping ticks a move in check, saved as she goes', async ({ page }) =
     items: ['Keys'],
   });
 });
+
+test('the office shares the day to the house WhatsApp: names and duties, no rooms', async ({ page }) => {
+  const db = staffDb();
+  db.rpc.kitchen_residents = () => [];
+  db.rpc.kitchen_marks = () => [];
+  await openAs(page, db, OFFICE, '/overview');
+  await page.evaluate(() => {
+    (window as unknown as { opened: string[] }).opened = [];
+    window.open = (url?: string | URL) => {
+      (window as unknown as { opened: string[] }).opened.push(String(url));
+      return null;
+    };
+  });
+  const wa = page.getByRole('region', { name: 'For the house WhatsApp' });
+  const message = wa.getByLabel('Message to share');
+  await expect(message).toContainText('Creston duties, Wednesday 3 March');
+  await expect(message).toContainText('Reception');
+  await expect(message).toContainText('10am to 11am');
+  await expect(message).not.toContainText('Room');
+  await expect(message).not.toContainText('common room');
+  await wa.getByRole('button', { name: 'Share to WhatsApp' }).click();
+  const opened = await page.evaluate(() => (window as unknown as { opened: string[] }).opened);
+  expect(opened).toHaveLength(1);
+  expect(opened[0]).toMatch(/^https:\/\/wa\.me\/\?text=Creston%20duties/);
+  await wa.getByRole('group', { name: 'Which day' }).getByRole('button', { name: 'Tomorrow' }).click();
+  await expect(message).toContainText('Thursday 4 March');
+});
