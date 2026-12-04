@@ -5,8 +5,9 @@
 #   1. Shows what production will receive, then applies the new migrations to the production
 #      database. Migrations are the same files staging already took, in the same order.
 #   2. Deploys the Edge Functions to the production project.
-#   3. Moves the `production` branch to this commit. Cloudflare builds the production site from
-#      that branch, with production's own Supabase address (doc 14).
+#   3. Builds the site with production's own Supabase address and publishes it to the Cloudflare
+#      Pages project `creston-hub-production` (custom domain hub.crestoncollege.edu.au). Pages, not a
+#      Worker: a Worker's custom domain needs the DNS on Cloudflare, and Creston's is not (doc 24).
 #   4. Checks the scheduled jobs are there and running.
 # Nothing here prints a secret. Production values live only in GitHub and Supabase (doc 14).
 name: Release to production
@@ -19,7 +20,8 @@ on:
         required: true
 
 permissions:
-  contents: write
+  contents: read
+  checks: read
 
 concurrency:
   group: release
@@ -38,6 +40,10 @@ jobs:
       DB_NAME: ${{ vars.PRODUCTION_DB_NAME }}
       PGPASSWORD: ${{ secrets.PRODUCTION_DB_PASSWORD }}
       SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      VITE_SUPABASE_URL: ${{ vars.PRODUCTION_SUPABASE_URL }}
+      VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.PRODUCTION_SUPABASE_PUBLISHABLE_KEY }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
     steps:
       - name: Check this is meant
         env:
@@ -47,7 +53,8 @@ jobs:
             echo "::error::Type release to go ahead."
             exit 1
           fi
-          for v in DB_HOST DB_PORT DB_USER DB_NAME PGPASSWORD SUPABASE_ACCESS_TOKEN; do
+          for v in DB_HOST DB_PORT DB_USER DB_NAME PGPASSWORD SUPABASE_ACCESS_TOKEN VITE_SUPABASE_URL \
+                   VITE_SUPABASE_PUBLISHABLE_KEY CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID; do
             if [ -z "${!v}" ]; then
               echo "::error::$v is not set for production yet (doc 24)."
               exit 1
@@ -57,6 +64,14 @@ jobs:
             echo "::error::PRODUCTION_DB_USER must be the pooler form postgres.<project id>."
             exit 1
           fi
+          if [ "$VITE_SUPABASE_URL" != "https://${DB_USER#postgres.}.supabase.co" ]; then
+            echo "::error::PRODUCTION_SUPABASE_URL is not the address of the production database's project."
+            exit 1
+          fi
+          case "$VITE_SUPABASE_PUBLISHABLE_KEY" in
+            sb_publishable_*) ;;
+            *) echo "::error::PRODUCTION_SUPABASE_PUBLISHABLE_KEY must be the publishable key, never the secret one."; exit 1 ;;
+          esac
 
       - uses: actions/checkout@v7
         with:
@@ -98,8 +113,27 @@ jobs:
           supabase functions deploy clean-photos --project-ref "$ref" --no-verify-jwt
           supabase functions deploy pull-calendar --project-ref "$ref" --no-verify-jwt
 
-      - name: Move the production branch (Cloudflare builds the site from it)
-        run: git push origin "${{ github.sha }}:refs/heads/production"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Build the production site
+        run: |
+          npm ci
+          npm run build
+          grep -q "Content-Security-Policy" dist/_headers
+
+      - name: Publish the production site
+        run: |
+          # Outside the repository, so the staging Worker's settings are not picked up.
+          cp -r dist /tmp/site
+          cd /tmp
+          if ! npx --prefix "$GITHUB_WORKSPACE" wrangler pages project list | grep -q "creston-hub-production"; then
+            npx --prefix "$GITHUB_WORKSPACE" wrangler pages project create creston-hub-production --production-branch production
+          fi
+          npx --prefix "$GITHUB_WORKSPACE" wrangler pages deploy /tmp/site \
+            --project-name creston-hub-production --branch production --commit-hash "${{ github.sha }}"
 
       - name: Check the scheduled jobs
         run: |
@@ -112,4 +146,4 @@ jobs:
             echo "::error::A scheduled job is switched off."
             exit 1
           fi
-          echo "Released ${{ github.sha }}. Cloudflare is building the production site now."
+          echo "Released ${{ github.sha }} to https://hub.crestoncollege.edu.au"

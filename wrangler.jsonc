@@ -1,8 +1,7 @@
 {
-  // Cloudflare Worker serving the built app as static assets. No server code.
-  // Staging is the Worker `creston-hub`, built from `main`. Production is the Worker
-  // `creston-hub-production`, built from the `production` branch with its own Supabase address,
-  // deployed with `npx wrangler deploy --env production` (doc 24).
+  // Cloudflare Worker serving the built app as static assets. No server code. This is staging.
+  // Production is a Cloudflare Pages project, deployed by the Release workflow, because a Worker
+  // can only have a custom domain whose DNS is on Cloudflare, and Creston's is not (doc 24).
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "creston-hub",
   "compatibility_date": "2026-12-01",
@@ -10,14 +9,5 @@
     "directory": "./dist",
     // Any path the app does not have as a file (for example /today) loads the app itself.
     "not_found_handling": "single-page-application",
-  },
-  "env": {
-    "production": {
-      "name": "creston-hub-production",
-      "assets": {
-        "directory": "./dist",
-        "not_found_handling": "single-page-application",
-      },
-    },
   },
 }
