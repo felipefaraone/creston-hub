@@ -33,41 +33,60 @@ function keyBytes(base64url: string): Uint8Array<ArrayBuffer> {
 }
 
 async function current(): Promise<PushSubscription | null> {
+  if (!pushSupported()) return null;
   const reg = await navigator.serviceWorker.getRegistration();
   return (await reg?.pushManager.getSubscription()) ?? null;
+}
+
+/** Made with the key in force now? After the keys are replaced, an old subscription is refused. */
+function sameKey(sub: PushSubscription, key: string): boolean {
+  const had = sub.options.applicationServerKey;
+  if (!had) return false;
+  const a = new Uint8Array(had);
+  const b = keyBytes(key);
+  return a.length === b.length && a.every((x, i) => x === b[i]);
 }
 
 export async function pushState(client: SupabaseClient): Promise<PushState> {
   if (phoneKind(navigator.userAgent) === 'iphone' && !isStandalone(window)) return 'install-first';
   if (!pushSupported()) return 'unsupported';
-  if (!(await publicKey(client))) return 'not-set-up';
+  const key = await publicKey(client);
+  if (!key) return 'not-set-up';
   if (Notification.permission === 'denied') return 'blocked';
-  return (await current()) ? 'on' : 'off';
+  const sub = await current();
+  if (!sub || !sameKey(sub, key)) return 'off';
+  // On only if this phone is registered to her: after someone else signed in here, it is not.
+  const mine = await client
+    .from('push_subscriptions')
+    .select('id')
+    .eq('endpoint', sub.endpoint)
+    .maybeSingle();
+  return mine.data ? 'on' : 'off';
 }
 
-export async function turnPushOn(client: SupabaseClient, accountId: string): Promise<PushState> {
+export async function turnPushOn(client: SupabaseClient): Promise<PushState> {
   const key = await publicKey(client);
   if (!key) return 'not-set-up';
   const permission = await Notification.requestPermission();
   if (permission !== 'granted') return permission === 'denied' ? 'blocked' : 'off';
   const reg = await navigator.serviceWorker.ready;
-  const sub =
-    (await reg.pushManager.getSubscription()) ??
-    (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(key) }));
+  let sub = await reg.pushManager.getSubscription();
+  if (sub && !sameKey(sub, key)) {
+    await sub.unsubscribe();
+    sub = null;
+  }
+  sub ??= await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(key) });
   const json = sub.toJSON();
-  const q = await client.from('push_subscriptions').upsert(
-    {
-      account_id: accountId,
-      endpoint: sub.endpoint,
-      p256dh: json.keys?.p256dh ?? '',
-      auth_key: json.keys?.auth ?? '',
-    },
-    { onConflict: 'endpoint' },
-  );
+  const q = await client.rpc('register_my_device', {
+    endpoint: sub.endpoint,
+    p256dh: json.keys?.p256dh ?? '',
+    auth_key: json.keys?.auth ?? '',
+  });
   if (q.error) throw q.error;
   return 'on';
 }
 
+/** Off on this phone: her row goes, and the browser forgets the subscription. Also on sign out. */
 export async function turnPushOff(client: SupabaseClient): Promise<PushState> {
   const sub = await current();
   if (sub) {

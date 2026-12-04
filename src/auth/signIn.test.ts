@@ -29,7 +29,7 @@ describe('sign in rules', () => {
 
   it('recognises the invitation check, so the screen can answer it like any other email', () => {
     expect(isNotInvited('This email has not been invited to Creston Hub. Please ask the office.')).toBe(true);
-    expect(isNotInvited('Signups not allowed for this instance')).toBe(true);
+    expect(isNotInvited('Signups not allowed for this instance')).toBe(false);
     expect(isNotInvited('email rate limit exceeded')).toBe(false);
   });
 

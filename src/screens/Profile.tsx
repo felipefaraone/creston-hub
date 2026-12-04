@@ -125,7 +125,7 @@ export function Profile({ client, me }: ScreenProps) {
           </Card>
         </Group>
       )}
-      <ThisPhone client={client} accountId={me.accountId} />
+      <ThisPhone client={client} />
       <Group title="Notifications you can switch off">
         <Card>
           {OPTIONAL.map(([kind, title, sub]) => {
@@ -279,7 +279,7 @@ const PHONE_WORDS: Record<PushState, string> = {
   off: 'This phone does not get your notifications yet.',
 };
 
-function ThisPhone({ client, accountId }: { client: SupabaseClient; accountId: string }) {
+function ThisPhone({ client }: { client: SupabaseClient }) {
   const [state, setState] = useState<PushState | null>(null);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -320,7 +320,7 @@ function ThisPhone({ client, accountId }: { client: SupabaseClient; accountId: s
                 Turn off
               </Button>
             ) : state === 'off' ? (
-              <Button tiny disabled={busy} onClick={() => flip(() => turnPushOn(client, accountId))}>
+              <Button tiny disabled={busy} onClick={() => flip(() => turnPushOn(client))}>
                 Turn on
               </Button>
             ) : undefined

@@ -48,10 +48,21 @@ self.addEventListener('push', (event) => {
       tag: data.tag,
       icon: '/icons/icon-192.png',
       badge: '/icons/icon-192.png',
-      data: { link: typeof data.link === 'string' && data.link.startsWith('/') ? data.link : '/' },
+      data: { link: sameOrigin(data.link) },
     }),
   );
 });
+
+// Only a path inside this app; "//elsewhere.example" or a full address to another site becomes "/".
+function sameOrigin(link: unknown): string {
+  if (typeof link !== 'string') return '/';
+  try {
+    const url = new URL(link, self.location.origin);
+    return url.origin === self.location.origin ? url.pathname + url.search : '/';
+  } catch {
+    return '/';
+  }
+}
 
 // Tapping it opens the app at the screen it points to, reusing an open window when there is one.
 self.addEventListener('notificationclick', (event) => {
@@ -59,12 +70,17 @@ self.addEventListener('notificationclick', (event) => {
   const link = (event.notification.data as { link?: string } | undefined)?.link ?? '/';
   event.waitUntil(
     (async () => {
-      const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+      // Only a window this worker controls can be sent elsewhere; otherwise open a new one.
+      const wins = await self.clients.matchAll({ type: 'window' });
       const win = wins[0];
       if (win) {
-        await win.focus();
-        await win.navigate(link);
-        return;
+        try {
+          await win.focus();
+          await win.navigate(link);
+          return;
+        } catch {
+          // fall through
+        }
       }
       await self.clients.openWindow(link);
     })(),

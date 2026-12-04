@@ -23,8 +23,8 @@ export function isCompleteCode(input: string): boolean {
  * would tell anyone typing addresses which ones belong to the college.
  */
 export function isNotInvited(message: string | undefined): boolean {
-  const m = (message ?? '').toLowerCase();
-  return m.includes('not been invited') || m.includes('signups not allowed') || m.includes('not allowed');
+  // Only our own hook's words: anything else is a real failure and is shown as one.
+  return (message ?? '').toLowerCase().includes('not been invited');
 }
 
 /** Turns what Supabase says into words a resident can act on. */

@@ -9,7 +9,7 @@
 import postgres from 'npm:postgres@3.4.5';
 import webpush from 'npm:web-push@3.6.7';
 
-const secret = Deno.env.get('PUSH_CRON_SECRET') ?? '';
+const secret = Deno.env.get('JOBS_SECRET') ?? '';
 const publicKey = Deno.env.get('VAPID_PUBLIC_KEY') ?? '';
 const privateKey = Deno.env.get('VAPID_PRIVATE_KEY') ?? '';
 const subject = Deno.env.get('VAPID_SUBJECT') ?? 'mailto:no-reply@hub.crestoncollege.edu.au';
@@ -34,7 +34,7 @@ function same(a: string, b: string): boolean {
 }
 
 Deno.serve(async (req) => {
-  if (req.method !== 'POST' || !same(req.headers.get('x-push-secret') ?? '', secret)) {
+  if (req.method !== 'POST' || !same(req.headers.get('x-job-secret') ?? '', secret)) {
     return new Response('Not allowed', { status: 403 });
   }
   if (!publicKey || !privateKey || !dbUrl) return new Response('Push is not set up', { status: 503 });
@@ -45,6 +45,7 @@ Deno.serve(async (req) => {
     const rows = await sql<Row[]>`select * from private.claim_push_batch()`;
     const delivered: string[] = [];
     const gone: string[] = [];
+    const failed: Record<string, number> = {};
     await Promise.all(
       rows.map(async (r) => {
         const payload = JSON.stringify({
@@ -62,12 +63,21 @@ Deno.serve(async (req) => {
           delivered.push(r.subscription_id);
         } catch (e) {
           const status = (e as { statusCode?: number }).statusCode;
-          if (status === 404 || status === 410) gone.push(r.subscription_id);
+          // Gone for good: the phone unsubscribed or the app was removed (404, 410), or it was
+          // made with keys since replaced (401, 403); she turns it on again from Profile. Anything
+          // else stays in the bell: push is best effort and not retried, a late notice being worse
+          // than none (H19).
+          if (status === 404 || status === 410 || status === 401 || status === 403)
+            gone.push(r.subscription_id);
+          else failed[String(status ?? 'none')] = (failed[String(status ?? 'none')] ?? 0) + 1;
         }
       }),
     );
     await sql`select private.push_report(${delivered}::uuid[], ${gone}::uuid[])`;
-    return Response.json({ sent: delivered.length, removed: gone.length });
+    // Counts by status only, never who or what.
+    if (Object.keys(failed).length)
+      console.warn('send-push: not delivered by status', JSON.stringify(failed));
+    return Response.json({ sent: delivered.length, removed: gone.length, failed });
   } finally {
     await sql.end();
   }
