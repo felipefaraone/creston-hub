@@ -72,7 +72,7 @@ test('a resident sees only the tabs that exist, and an address opens its tab', a
   await page.goto('/meals');
   await expect(page.getByRole('heading', { name: 'Today is closed.' })).toBeVisible();
   const nav = page.getByRole('navigation', { name: /Main|Tabs/ }).locator('visible=true');
-  await expect(nav.getByRole('button')).toHaveText([/Today/, /Meals/, /Help/]);
+  await expect(nav.getByRole('button')).toHaveText([/Today/, /Diary/, /Meals/, /House/, /Help/]);
   await expect(nav.getByRole('button', { name: 'Meals' })).toHaveAttribute('aria-current', 'page');
   await nav.getByRole('button', { name: 'Today' }).click();
   await expect(page).toHaveURL(/\/today$/);

@@ -20,6 +20,9 @@ import { navigate } from '../../shell/route.ts';
 import { DayEditor } from './DayEditor.tsx';
 import { useRun, type Ctx } from './useRun.ts';
 import { useMealsData, useNow, zoneOf } from './mealsData.ts';
+import { markNoticeRead, useHouseData, type Notice } from '../house/houseData.ts';
+import { BirthdayBanner, LaundryRows, Notices } from './TodayHouse.tsx';
+import { niceDay as noticeDay } from '../../lib/dates.ts';
 import { MEAL_LABEL, mealWord, OPTION_LABEL } from './mealCopy.ts';
 import { houseRefusal, timeWords, typeOf, useHouse, type Duty } from '../duties/data.ts';
 import {
@@ -72,6 +75,9 @@ export function Today({ client, me }: ScreenProps) {
   const houseRun = useRun(house.reload, houseRefusal);
   const dutySheet = useSheet<Duty>();
   const h = house.data;
+  const homeData = useHouseData(client, me.personId);
+  const hd = homeData.data;
+  const notice = useSheet<Notice>();
 
   if (!data) {
     return (
@@ -122,6 +128,7 @@ export function Today({ client, me }: ScreenProps) {
       <Title eyebrow={`${longDate(today)} · ${greeting(now, zone)}, ${calledName(me)}`} title={head} />
 
       {h && <CoverBanners h={h} me={me} client={client} run={houseRun.run} busy={houseRun.busy} />}
+      {hd && <BirthdayBanner h={hd} me={me} />}
 
       {away && (
         <div className="mt-[10px] flex items-start gap-3 rounded-banner border border-l-[3px] border-rule border-l-green bg-paper px-[15px] py-[13px]">
@@ -140,7 +147,10 @@ export function Today({ client, me }: ScreenProps) {
       <Group title="Your day">
         <Card>
           {h && <DutyRows h={h} me={me} day={today} onOpen={(d) => dutySheet.show(d)} />}
-          {eating.length === 0 && mine.length === 0 ? (
+          {hd && <LaundryRows h={hd} me={me} />}
+          {eating.length === 0 &&
+          mine.length === 0 &&
+          !hd?.bookings.some((b) => b.person_id === personId && b.on_date === today) ? (
             <div className="flex min-h-[56px] items-center px-[15px] py-[13px] text-t4 text-mute">
               Nothing on, and you are not down for any meals.
             </div>
@@ -185,6 +195,16 @@ export function Today({ client, me }: ScreenProps) {
         </Card>
       </Group>
 
+      {hd && (
+        <Notices
+          h={hd}
+          onOpen={(n) => {
+            notice.show(n);
+            void markNoticeRead(client, me.accountId, n).then(() => homeData.reload());
+          }}
+        />
+      )}
+
       {h && (
         <>
           <Waiting h={h} me={me} />
@@ -209,6 +229,19 @@ export function Today({ client, me }: ScreenProps) {
             busy={houseRun.busy}
             onDone={dutySheet.close}
           />
+        )}
+      </Sheet>
+
+      <Sheet open={notice.open} title={notice.subject?.title ?? ''} onClose={notice.close}>
+        {notice.subject && (
+          <>
+            <p className="m-0 text-t4 leading-[1.55] whitespace-pre-wrap text-body">
+              {notice.subject.body || 'No detail was added.'}
+            </p>
+            <p className="mt-3 mb-0 font-mono text-t5 text-mute">
+              Until {noticeDay(notice.subject.expires_at.slice(0, 10))}
+            </p>
+          </>
         )}
       </Sheet>
 
