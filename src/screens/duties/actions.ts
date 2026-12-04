@@ -61,22 +61,34 @@ export const ROUTE: Record<Exclude<RequestKind, 'cover' | 'guest'>, 'admin' | 'h
   other: 'admin',
 };
 
+export const PHOTO_BUCKET = 'request-photos';
+
 export async function ask(
   client: SupabaseClient,
   accountId: string,
   kind: keyof typeof ROUTE,
   subject: string,
   body: string,
-  routeTo?: 'admin' | 'housekeeping',
+  photo?: Blob | null,
 ) {
+  let photoPath: string | null = null;
+  if (photo) {
+    // Her own folder, a fresh name: the database checks both (migration 18).
+    photoPath = `${accountId}/${crypto.randomUUID()}.jpg`;
+    const up = await client.storage
+      .from(PHOTO_BUCKET)
+      .upload(photoPath, photo, { contentType: 'image/jpeg' });
+    if (up.error) throw up.error;
+  }
   must(
     await client.from('requests').insert({
       kind,
       status: 'open',
       created_by: accountId,
-      route_to: routeTo ?? ROUTE[kind],
+      route_to: ROUTE[kind],
       subject: subject.trim(),
       body: body.trim() || null,
+      photo_path: photoPath,
     }),
   );
 }

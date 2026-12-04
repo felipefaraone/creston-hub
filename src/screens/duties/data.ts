@@ -42,6 +42,7 @@ export type Request = {
   assignment_id: string | null;
   covered_by_person_id: string | null;
   owner: string | null;
+  photo_path?: string | null;
   created_at: string;
   closed_at: string | null;
 };
@@ -54,7 +55,7 @@ export type Message = {
 };
 
 export const REQUEST_COLUMNS =
-  'id, kind, status, subject, body, route_to, created_by, about_person_id, assignment_id, covered_by_person_id, owner, created_at, closed_at';
+  'id, kind, status, subject, body, route_to, created_by, about_person_id, assignment_id, covered_by_person_id, owner, photo_path, created_at, closed_at';
 export const DUTY_COLUMNS = 'id, duty_type_id, person_id, on_date, starts_at, ends_at, published_at';
 
 export type Chore = { id: string; person_id: string; title: string; starts_on: Day; ends_on: Day };

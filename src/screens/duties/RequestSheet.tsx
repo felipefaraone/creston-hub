@@ -12,7 +12,7 @@ import {
   type Message,
   type Request,
 } from './data.ts';
-import { claim, close, confirmCover, sendMessage, withdrawRequest } from './actions.ts';
+import { claim, close, confirmCover, PHOTO_BUCKET, sendMessage, withdrawRequest } from './actions.ts';
 import { KIND_LABEL, whenWords } from './requestWords.ts';
 import { StatusChip } from './StatusChip.tsx';
 
@@ -43,6 +43,7 @@ export function RequestSheet({
   const [thread, setThread] = useState<Message[] | null>(null);
   const [text, setText] = useState('');
   const [round, setRound] = useState(0);
+  const [photoUrl, setPhotoUrl] = useState<string | null>(null);
   const closed = r.status === 'done' || r.status === 'declined' || r.status === 'withdrawn';
   const askerName = r.about_person_id
     ? fullName(personOf(h, r.about_person_id))
@@ -61,6 +62,19 @@ export function RequestSheet({
       live = false;
     };
   }, [client, r.id, round]);
+
+  // A short lived private link: the photo is never public (migration 18).
+  useEffect(() => {
+    if (!r.photo_path) return;
+    let live = true;
+    client.storage
+      .from(PHOTO_BUCKET)
+      .createSignedUrl(r.photo_path, 600)
+      .then(({ data }) => live && setPhotoUrl(data?.signedUrl ?? null));
+    return () => {
+      live = false;
+    };
+  }, [client, r.photo_path]);
 
   const write = (fn: () => Promise<unknown>, done: string, then?: () => void) =>
     void run(fn, done).then((ok) => {
@@ -84,6 +98,13 @@ export function RequestSheet({
       </p>
 
       {r.body && <Bubble who={r.about_person_id ? accountName(h, r.created_by) : askerName} text={r.body} />}
+      {r.photo_path && photoUrl && (
+        <img
+          src={photoUrl}
+          alt="Photo sent with the report"
+          className="mt-3 block max-h-[220px] rounded-box border border-rule"
+        />
+      )}
       {(thread ?? []).map((m) => (
         <Bubble
           key={m.id}

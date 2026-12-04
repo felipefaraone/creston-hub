@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { ScreenProps } from '../registry.ts';
 import type { Me } from '../../auth/me.ts';
@@ -10,6 +10,7 @@ import { useSheet } from '../../components/useSheet.ts';
 import { niceDay } from '../../lib/dates.ts';
 import { addDays, type Day } from '../../lib/meals.ts';
 import { navigate } from '../../shell/route.ts';
+import { shrinkPhoto } from '../../lib/photo.ts';
 import { useRun } from './useRun.ts';
 import { DutySheet } from './duties.tsx';
 import { houseRefusal, typeOf, useHouse, type Duty, type House, type Request } from '../duties/data.ts';
@@ -250,6 +251,22 @@ function AskForm({
   const [from, setFrom] = useState('10:00');
   const [back, setBack] = useState('12:00');
   const [meal, setMeal] = useState('Dinner');
+  const [shot, setShot] = useState<{ blob: Blob; url: string } | null>(null);
+  const [photoProblem, setPhotoProblem] = useState(false);
+  const photo = shot?.blob ?? null;
+  const preview = shot?.url ?? null;
+  // The preview link is freed when the photo changes or the window closes.
+  useEffect(() => () => void (shot && URL.revokeObjectURL(shot.url)), [shot]);
+  const pick = async (file: File | undefined) => {
+    if (!file) return;
+    setPhotoProblem(false);
+    try {
+      const blob = await shrinkPhoto(file);
+      setShot({ blob, url: URL.createObjectURL(blob) });
+    } catch {
+      setPhotoProblem(true);
+    }
+  };
   const week = Array.from({ length: 7 }, (_, i) => addDays(h.today, form === 'meal' ? -i : i));
 
   const send = () => {
@@ -274,7 +291,10 @@ function AskForm({
                 'Sent to housekeeping. It is in Help if you want to follow it.',
               ] as const)
             : (['other', body.slice(0, 60), 'Sent. It is in Help if you want to follow it.'] as const);
-    void run(() => ask(client, me.accountId, kind, subject, body), done).then((ok) => ok && onDone());
+    void run(
+      () => ask(client, me.accountId, kind, subject, body, form === 'broken' ? photo : null),
+      done,
+    ).then((ok) => ok && onDone());
   };
 
   return (
@@ -332,6 +352,36 @@ function AskForm({
                 : ''
         }
       />
+      {form === 'broken' && (
+        <>
+          <Label>A photo helps, if you have one</Label>
+          <div className="mt-[6px] flex flex-wrap items-center gap-[6px]">
+            <label className="flex min-h-[42px] cursor-pointer items-center rounded-chip border border-rule bg-paper px-[11px] py-2 text-t4">
+              {photo ? 'Change photo' : 'Add a photo'}
+              <input
+                type="file"
+                accept="image/*"
+                className="sr-only"
+                aria-label={photo ? 'Change photo' : 'Add a photo'}
+                onChange={(e) => void pick(e.target.files?.[0])}
+              />
+            </label>
+            {photo && (
+              <Chip on={false} onClick={() => setShot(null)}>
+                Remove
+              </Chip>
+            )}
+          </div>
+          {photo && preview && (
+            <img
+              src={preview}
+              alt="Your photo"
+              className="mt-2 block max-h-[140px] rounded-box border border-rule"
+            />
+          )}
+          {photoProblem && <Hint>That photo could not be read. Try another, or send without one.</Hint>}
+        </>
+      )}
       <Hint>
         {form === 'broken' || form === 'meal'
           ? 'Goes to housekeeping with your name on it, so she can reply to you here.'

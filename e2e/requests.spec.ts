@@ -163,3 +163,66 @@ test('the bell counts what is new; opening one marks it read and goes where it p
   await expect(page).toHaveURL(/\/today$/);
   expect(db.calls.find((c) => c.method === 'PATCH' && c.path === 'notifications')).toBeTruthy();
 });
+
+// A 2 by 2 red PNG, invented.
+const PNG = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAE0lEQVR4nGP4z8DwnwGM/zMwAAAf7gP9NRsAMwAAAABJRU5ErkJggg==',
+  'base64',
+);
+
+test('Help: a broken report can carry a photo, sent as a plain JPEG from her own folder', async ({
+  page,
+}) => {
+  const db = dutyDb({ requests: [] });
+  const uploads: { url: string; body: Buffer }[] = [];
+  await page.route('https://test-project.supabase.test/storage/v1/object/request-photos/**', (route) => {
+    uploads.push({ url: route.request().url(), body: route.request().postDataBuffer() ?? Buffer.alloc(0) });
+    return route.fulfill({ status: 200, json: { Key: 'request-photos/x' } });
+  });
+  await openAt(page, db, '/help');
+  await page.getByRole('button', { name: /Something is broken/ }).click();
+  const sheet = page.getByRole('dialog');
+  await sheet.getByRole('group', { name: 'Where' }).getByRole('button', { name: 'Laundry' }).click();
+  await sheet.getByLabel('What is wrong').fill('The dryer stopped');
+  await sheet
+    .getByLabel('Add a photo')
+    .setInputFiles({ name: 'dryer.png', mimeType: 'image/png', buffer: PNG });
+  await expect(sheet.getByRole('img', { name: 'Your photo' })).toBeVisible();
+  await sheet.getByRole('button', { name: 'Send' }).click();
+  await expect(page.getByText('Sent to housekeeping.', { exact: false })).toBeVisible();
+
+  expect(uploads).toHaveLength(1);
+  expect(uploads[0]!.url).toMatch(new RegExp(`/request-photos/${RESIDENT.id}/[0-9a-f-]{36}\\.jpg$`));
+  // The file sent is a JPEG (it starts FF D8 FF), redrawn from her PNG.
+  expect(uploads[0]!.body.includes(Buffer.from([0xff, 0xd8, 0xff]))).toBe(true);
+  expect(uploads[0]!.body.includes(Buffer.from('image/jpeg'))).toBe(true);
+  const sent = db.calls.find((c) => c.method === 'POST' && c.path === 'requests')?.body as Record<
+    string,
+    unknown
+  >;
+  expect(sent).toMatchObject({
+    kind: 'broken',
+    route_to: 'housekeeping',
+    subject: 'Laundry: The dryer stopped',
+  });
+  expect(uploads[0]!.url.endsWith(sent.photo_path as string)).toBe(true);
+});
+
+test('housekeeping sees the photo through a short lived private link', async ({ page }) => {
+  const path = `${RESIDENT.id}/11111111-1111-4111-8111-111111111111.jpg`;
+  const broken = request({
+    id: 'r-p',
+    kind: 'broken',
+    route_to: 'housekeeping',
+    subject: 'Laundry: dryer',
+    photo_path: path,
+  });
+  await page.route('https://test-project.supabase.test/storage/v1/object/sign/request-photos/**', (route) =>
+    route.fulfill({ status: 200, json: { signedURL: '/object/sign/request-photos/x?token=t' } }),
+  );
+  await openAs(page, dutyDb({ requests: [broken] }), KEEPER, '/requests');
+  await page.getByRole('button', { name: /Laundry: dryer/ }).click();
+  await expect(
+    page.getByRole('dialog').getByRole('img', { name: 'Photo sent with the report' }),
+  ).toHaveAttribute('src', /object\/sign\/request-photos\/x\?token=t/);
+});
