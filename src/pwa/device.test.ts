@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { installOffer, isStandalone, phoneKind } from './device.ts';
+import { installOffer, iphoneSharePlace, isStandalone, phoneKind } from './device.ts';
 import { manifest, THEME_GREEN } from './manifest.ts';
 import { readFileSync } from 'node:fs';
 
@@ -91,5 +91,12 @@ describe('the manifest', () => {
       const [w, h] = [png.readUInt32BE(16), png.readUInt32BE(20)];
       expect(`${w}x${h}`).toBe(icon.sizes);
     }
+  });
+});
+
+describe('where the Share button is on an iPhone', () => {
+  it('Safari: at the bottom or in the three dots menu; Chrome: at the top right', () => {
+    expect(iphoneSharePlace(UA.iphone)).toBe('at the bottom of Safari or in the three dots menu');
+    expect(iphoneSharePlace(UA.iphoneChrome)).toBe('at the top right of Chrome, next to the address');
   });
 });
