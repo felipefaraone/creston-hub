@@ -3,10 +3,12 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import crest from '../assets/crest.png';
 import { Icon } from '../components/Icon.tsx';
 import { ToastProvider } from '../components/Toast.tsx';
+import { ErrorBoundary } from '../components/ErrorBoundary.tsx';
 import { initials, type Me } from '../auth/me.ts';
 import type { ScreenProps } from '../screens/registry.ts';
 import { KIND_LABEL, tabForPath, visibleTabs, type Tab } from './tabs.ts';
 import { navigate, usePath } from './route.ts';
+import { useUnread } from '../screens/useUnread.ts';
 
 /* The frame around every screen, ported from prototype v4.2 (`App`, CSS .shell .side .top .tabs).
    Phone and tablet: a top bar with the crest and her avatar, tabs along the bottom.
@@ -103,20 +105,45 @@ type ShellProps = {
   fallback: ReactNode;
   /** Shown above the screen, such as the install card. */
   top?: ReactNode;
+  /** The notifications screen, at /notifications, reached from the bell. */
+  notifications?: ComponentType<ScreenProps>;
 };
 
-export function Shell({ client, me, screens, onSignOut, fallback, top }: ShellProps) {
+export function Shell({ client, me, screens, onSignOut, fallback, top, notifications }: ShellProps) {
   const tabs = visibleTabs(me.kind, new Set(Object.keys(screens)));
   const path = usePath();
-  const current: Tab | null = tabForPath(tabs, path) ?? tabs[0] ?? null;
+  const onNotes = !!notifications && path.replace(/^\/+/, '').split('/')[0] === 'notifications';
+  const current: Tab | null = onNotes ? null : (tabForPath(tabs, path) ?? tabs[0] ?? null);
   const [menu, setMenu] = useState(false);
+  const unread = useUnread(client, path);
 
   // An address that is not one of her tabs opens her first tab, without a history entry.
   useEffect(() => {
     if (current && tabForPath(tabs, path) === null) navigate(`/${current.key}`, { replace: true });
   }, [current, tabs, path]);
 
-  const Screen = current ? screens[`${me.kind}:${current.key}`] : undefined;
+  const Screen = onNotes ? notifications : current ? screens[`${me.kind}:${current.key}`] : undefined;
+  const bell = notifications && (
+    <button
+      type="button"
+      aria-label={unread ? `Notifications, ${unread} new` : 'Notifications'}
+      aria-current={onNotes ? 'page' : undefined}
+      className={`relative grid size-tap flex-none place-items-center rounded-full border border-rule ${
+        onNotes ? 'bg-green-soft text-green' : 'bg-paper text-body'
+      }`}
+      onClick={() => navigate('/notifications')}
+    >
+      <Icon n="bell" size={18} />
+      {unread > 0 && (
+        <span
+          aria-hidden
+          className="absolute -top-[3px] -right-[3px] grid min-w-[18px] place-items-center rounded-full bg-green px-[5px] font-mono text-t6 leading-[18px] text-on-ink"
+        >
+          {unread > 9 ? '9+' : unread}
+        </span>
+      )}
+    </button>
+  );
   const wide = me.kind !== 'resident';
   const go = (t: Tab) => navigate(`/${t.key}`);
   const navItem = (t: Tab) => {
@@ -143,8 +170,9 @@ export function Shell({ client, me, screens, onSignOut, fallback, top }: ShellPr
           aria-label="Side bar"
           className="sticky top-0 hidden h-dvh w-side flex-none flex-col border-r border-rule bg-paper px-3 pt-5 pb-[14px] desktop:flex"
         >
-          <div className="px-2 pb-5">
+          <div className="flex items-center justify-between gap-2 px-2 pb-5">
             <Lockup big />
+            {bell}
           </div>
           <nav aria-label="Main">
             <div className="flex flex-col gap-[3px]">{tabs.slice(0, 2).map(navItem)}</div>
@@ -169,6 +197,7 @@ export function Shell({ client, me, screens, onSignOut, fallback, top }: ShellPr
           <header className="sticky top-0 z-20 flex items-center gap-[10px] border-b border-rule bg-paper px-[14px] py-[9px] desktop:hidden">
             <Lockup />
             <div className="flex-1" />
+            {bell}
             <button
               type="button"
               aria-label="Account"
@@ -188,7 +217,9 @@ export function Shell({ client, me, screens, onSignOut, fallback, top }: ShellPr
           >
             <div className={`mx-auto ${wide ? 'max-w-col-wide' : 'max-w-col'}`}>
               {top && <div className="mb-6 empty:hidden *:mt-0">{top}</div>}
-              {Screen ? <Screen client={client} me={me} /> : fallback}
+              <ErrorBoundary resetKey={path}>
+                {Screen ? <Screen client={client} me={me} /> : fallback}
+              </ErrorBoundary>
             </div>
           </main>
         </div>
