@@ -1,6 +1,13 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { cleanCode, friendlyError, isCompleteCode, looksLikeEmail, normaliseEmail } from './signIn.ts';
+import {
+  cleanCode,
+  friendlyError,
+  isCompleteCode,
+  isNotInvited,
+  looksLikeEmail,
+  normaliseEmail,
+} from './signIn.ts';
 
 /* Sign in with a 6 digit code sent by email (decision L1, 2 December 2026).
    A code, not a link: on an iPhone the app installed on the home screen keeps its own storage,
@@ -44,7 +51,7 @@ export function SignIn({ client, children }: { client: SupabaseClient; children?
       options: { shouldCreateUser: true, emailRedirectTo: window.location.origin },
     });
     setBusy(false);
-    if (err) {
+    if (err && !isNotInvited(err.message)) {
       setError(friendlyError(err.message, 'email'));
       return;
     }
@@ -113,8 +120,8 @@ export function SignIn({ client, children }: { client: SupabaseClient; children?
             Check your email
           </h1>
           <p className="m-0 text-t4 text-body">
-            We sent a 6 digit code to <span className="font-semibold">{normaliseEmail(email)}</span>. It works
-            for 15 minutes.
+            If <span className="font-semibold">{normaliseEmail(email)}</span> is invited to Creston Hub, a 6
+            digit code is on its way. It works for 15 minutes.
           </p>
           <label htmlFor="code" className="mt-4 block text-t4 font-semibold text-body">
             Code
@@ -136,7 +143,7 @@ export function SignIn({ client, children }: { client: SupabaseClient; children?
             </span>
           ) : (
             <p id="code-hint" className="mt-[7px] mb-0 text-t4 leading-[1.5] text-mute">
-              Not there? Check your junk folder.
+              Nothing after a few minutes? Check your junk folder and the email above, or ask the office.
             </p>
           )}
           <button type="submit" className={`${primary} mt-5`} disabled={busy || !isCompleteCode(code)}>

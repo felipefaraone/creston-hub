@@ -24,15 +24,16 @@ test('an invited resident signs in with the code from her email', async ({ page 
   await expect(page.getByRole('heading', { name: 'No meals marked today.' })).toBeVisible();
 });
 
-test('someone not invited is told to ask the office', async ({ page }) => {
+// H18: the screen must not tell an outsider which emails belong to the college.
+test('someone not invited sees exactly what an invited resident sees', async ({ page }) => {
   await simulateSupabase(page, { invited: false });
   await page.goto('/');
   await page.getByLabel('Your email').fill('stranger@example.test');
   await page.getByRole('button', { name: 'Email me a code' }).click();
-  await expect(page.getByRole('alert')).toHaveText(
-    'This email has not been invited to Creston Hub. Please ask the office.',
-  );
-  await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible();
+  await expect(page.getByText('is invited to Creston Hub, a 6 digit code is on its way')).toBeVisible();
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await expect(page.getByText(/not been invited/)).toHaveCount(0);
 });
 
 test('a wrong or expired code is explained in plain words', async ({ page }) => {

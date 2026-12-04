@@ -6,6 +6,7 @@ import { supabase } from '../lib/supabase.ts';
 import { SignIn } from './SignIn.tsx';
 import { InstallCard, IphoneInstallFirst } from '../pwa/InstallCard.tsx';
 import { useInstallOffer } from '../pwa/useInstallOffer.ts';
+import { turnPushOff } from '../pwa/push.ts';
 import type { InstallOffer } from '../pwa/device.ts';
 import { loadMe, type Me } from './me.ts';
 import { Shell } from '../shell/Shell.tsx';
@@ -66,7 +67,11 @@ function SignedIn({
     };
   }, [client, session.user.id, attempt]);
 
-  const signOut = () => client.auth.signOut();
+  // Push stops on this phone first, so the next person to sign in here never gets her notices.
+  const signOut = () =>
+    turnPushOff(client)
+      .catch(() => undefined)
+      .then(() => client.auth.signOut());
 
   if (me === undefined) {
     return (

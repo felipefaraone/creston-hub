@@ -1,7 +1,8 @@
 import { expect, test } from '@playwright/test';
-import { openAt, ME } from './support/meals.ts';
+import { openAt, ME, NOW } from './support/meals.ts';
+import { servePostgrest } from './support/postgrest.ts';
 import { houseDb } from './support/house.ts';
-import { RESIDENT } from './support/supabase.ts';
+import { RESIDENT, signedIn } from './support/supabase.ts';
 
 // Profile and notification switches (M4). Fixed clock as elsewhere.
 
@@ -56,4 +57,40 @@ test('she switches optional notifications; the always on ones have no switch', a
     enabled: false,
   });
   await expect(page.getByRole('region', { name: 'Always on' }).getByRole('button')).toHaveCount(0);
+});
+
+// Push on this phone (M5). The real subscription needs a push service, so these check what she is
+// told in each state; the delivery path is covered by the database tests and the setup run.
+test('before push is set up she is told everything waits under the bell', async ({ page }, info) => {
+  test.skip(info.project.name === 'phone-webkit', 'iPhone in a browser tab sees the install step instead');
+  await openAt(page, profileDb(), '/profile');
+  await expect(page.getByRole('region', { name: 'This phone' })).toContainText(
+    'Notifications to phones are not switched on yet.',
+  );
+  await expect(page.getByRole('button', { name: 'Turn on' })).toHaveCount(0);
+});
+
+test('once push is set up she can turn it on for this phone', async ({ page }, info) => {
+  test.skip(info.project.name === 'phone-webkit', 'iPhone in a browser tab sees the install step instead');
+  const db = profileDb();
+  db.tables.settings = [...db.tables.settings!, { key: 'push.vapid_public_key', value: 'B'.padEnd(87, 'A') }];
+  // Headless browsers report notifications as denied whatever is granted; a phone has not asked her yet.
+  await page.addInitScript(() => Object.defineProperty(Notification, 'permission', { get: () => 'default' }));
+  await openAt(page, db, '/profile');
+  await expect(page.getByRole('region', { name: 'This phone' })).toContainText(
+    'This phone does not get your notifications yet.',
+  );
+  await expect(page.getByRole('button', { name: 'Turn on' })).toBeVisible();
+});
+
+test('on iPhone in a browser tab she is sent to add the app first', async ({ page }, info) => {
+  test.skip(info.project.name !== 'phone-webkit', 'iPhone only');
+  // Opened in Safari, not from the home screen.
+  await page.clock.setFixedTime(NOW);
+  await signedIn(page);
+  await servePostgrest(page, profileDb());
+  await page.goto('/profile');
+  await expect(page.getByRole('region', { name: 'This phone' })).toContainText(
+    'add Creston Hub to your home screen',
+  );
 });

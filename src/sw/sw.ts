@@ -13,7 +13,8 @@ import { NavigationRoute, registerRoute } from 'workbox-routing';
    Every request that is not part of the shell goes straight to the network, untouched.
    Resident data therefore never sits in a cache on the phone (doc 05 §3).
 
-   Push notifications are added to this file in M5. */
+   3. Shows push notifications (M5) and opens the right screen when one is tapped. The text
+      arrives ready for a locked screen: fixed words, never a room or a message (doc 16). */
 
 declare let self: ServiceWorkerGlobalScope;
 
@@ -31,4 +32,57 @@ self.addEventListener('install', () => {
 });
 self.addEventListener('activate', (event) => {
   event.waitUntil(self.clients.claim());
+});
+
+// A notification from the server (supabase/functions/send-push).
+self.addEventListener('push', (event) => {
+  let data: { title?: string; body?: string; link?: string; tag?: string };
+  try {
+    data = event.data?.json() ?? {};
+  } catch {
+    data = {};
+  }
+  event.waitUntil(
+    self.registration.showNotification(data.title ?? 'Creston Hub', {
+      body: data.body ?? '',
+      tag: data.tag,
+      icon: '/icons/icon-192.png',
+      badge: '/icons/icon-192.png',
+      data: { link: sameOrigin(data.link) },
+    }),
+  );
+});
+
+// Only a path inside this app; "//elsewhere.example" or a full address to another site becomes "/".
+function sameOrigin(link: unknown): string {
+  if (typeof link !== 'string') return '/';
+  try {
+    const url = new URL(link, self.location.origin);
+    return url.origin === self.location.origin ? url.pathname + url.search : '/';
+  } catch {
+    return '/';
+  }
+}
+
+// Tapping it opens the app at the screen it points to, reusing an open window when there is one.
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const link = (event.notification.data as { link?: string } | undefined)?.link ?? '/';
+  event.waitUntil(
+    (async () => {
+      // Only a window this worker controls can be sent elsewhere; otherwise open a new one.
+      const wins = await self.clients.matchAll({ type: 'window' });
+      const win = wins[0];
+      if (win) {
+        try {
+          await win.focus();
+          await win.navigate(link);
+          return;
+        } catch {
+          // fall through
+        }
+      }
+      await self.clients.openWindow(link);
+    })(),
+  );
 });
