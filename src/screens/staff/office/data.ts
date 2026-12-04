@@ -41,6 +41,7 @@ export type StaffData = {
   notices: Notice[];
   events: HouseEvent[];
   rsvps: Rsvp[];
+  ticks: { guide_id: string; person_id: string }[];
   settings: Setting[];
 };
 
@@ -68,6 +69,7 @@ export async function loadStaff(client: SupabaseClient): Promise<StaffData> {
     notices,
     events,
     rsvps,
+    ticks,
   ] = await Promise.all([
     client
       .from('people')
@@ -94,6 +96,7 @@ export async function loadStaff(client: SupabaseClient): Promise<StaffData> {
       .gte('starts_at', new Date(Date.now() - 7 * 86400000).toISOString())
       .order('starts_at'),
     client.from('rsvps').select('event_id, person_id, response'),
+    client.from('guide_ticks').select('guide_id, person_id'),
   ]);
   return {
     today,
@@ -111,6 +114,7 @@ export async function loadStaff(client: SupabaseClient): Promise<StaffData> {
     notices: rows(notices),
     events: rows(events),
     rsvps: rows(rsvps),
+    ticks: rows(ticks),
   };
 }
 
