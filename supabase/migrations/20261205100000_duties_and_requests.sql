@@ -351,6 +351,27 @@ begin
 end;
 $$;
 
+-- The resident who offered is told when her offer ends without a confirmation: the asker
+-- withdrew, staff declined, or the duty changed (second review C). Kind cover_confirmed, the
+-- always on notice for the outcome of a cover.
+create function private.tell_offerer_of_end() returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if old.kind = 'cover' and old.status = 'offered' and old.covered_by_person_id is not null
+     and new.status in ('withdrawn', 'declined') then
+    perform private.notify_person(old.covered_by_person_id, 'cover_confirmed', 'Cover no longer needed',
+      private.request_label(old) || '. It stays as it was.', '/today');
+  end if;
+  return null;
+end;
+$$;
+
+create trigger requests_tell_offerer after update of status on public.requests
+  for each row execute function private.tell_offerer_of_end();
+
 -- When the resident who offered leaves, the request goes back to the house (review 8).
 create function private.reopen_offers_of_leaver() returns trigger
 language plpgsql
@@ -381,7 +402,7 @@ begin
   -- Asking again for the same duty does not tell the house again (review 6).
   insert into public.notifications (account_id, kind, title, body, link_path, dedup_key)
   select r.account_id, 'cover_requested', 'Someone needs cover', private.duty_words(new.assignment_id) || '.', '/today',
-    'cover_requested:' || new.assignment_id
+    'cover_requested:' || new.assignment_id || ':' || new.created_by
   from private.reachable_accounts() r
   where r.kind = 'resident'
     and r.account_id <> new.created_by
@@ -473,6 +494,10 @@ begin
     end if;
     return null;
   end if;
+
+  -- Any change of day, time or duty closes its cover: an offer was for the duty as it was
+  -- (second review A).
+  perform private.close_covers_of(new.id);
 
   if new.on_date < today then
     -- Moved into the past: for her, it is gone (review 10).
@@ -604,7 +629,10 @@ create trigger requests_tell_of_reply after insert or update on public.requests
 -- ---------------------------------------------------------------------------
 
 insert into public.settings (key, value, description) values
-  ('duty.reminder_time', '"18:00"', 'When residents are reminded of tomorrow''s duties. Assumption until Creston confirms.');
+  ('duty.reminder_time', '"18:00"', 'When residents are reminded of tomorrow''s duties. Assumption until Creston confirms.'),
+  -- Empty until the office sets it for production (M5): a Call button on staging must never ring
+  -- the real night attendant. Today shows Call only when a number is set.
+  ('night_phone.number', '""', 'The night phone residents ring after the doors close. Empty hides the Call button.');
 
 create function private.queue_duty_reminders(at_time timestamptz default now())
 returns integer
@@ -697,6 +725,10 @@ begin
     if not is_int or (v #>> '{}')::int not between 1 and 31 then
       raise exception 'Laundry limits must be a whole number, 1 to 31' using errcode = 'check_violation';
     end if;
+  elsif new.key = 'night_phone.number' then
+    if jsonb_typeof(v) <> 'string' or (v #>> '{}') !~ '^(|\+?[0-9 ]{8,16})$' then
+      raise exception 'The night phone must be a phone number, or empty' using errcode = 'check_violation';
+    end if;
   elsif new.key = 'college.timezone' then
     if jsonb_typeof(v) <> 'string' or not exists (select 1 from pg_catalog.pg_timezone_names where name = (v #>> '{}')) then
       raise exception 'Unknown time zone' using errcode = 'check_violation';
@@ -776,6 +808,7 @@ revoke all on function
   private.person_of(uuid),
   private.confirms_duty(uuid),
   private.reopen_offers_of_leaver(),
+  private.tell_offerer_of_end(),
   private.request_label(public.requests),
   private.request_resident_account(public.requests),
   private.staff_words(),

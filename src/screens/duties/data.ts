@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { addDays, dayIn, type Day } from '../../lib/meals.ts';
+import { addDays, dayIn, mondayOf, type Day } from '../../lib/meals.ts';
 import { clockWords, longDate, niceDay } from '../../lib/dates.ts';
 import { plainName } from '../../auth/me.ts';
 
@@ -45,7 +45,13 @@ export type Request = {
   created_at: string;
   closed_at: string | null;
 };
-export type Message = { id: string; request_id: string; author: string | null; body: string; created_at: string };
+export type Message = {
+  id: string;
+  request_id: string;
+  author: string | null;
+  body: string;
+  created_at: string;
+};
 
 export const REQUEST_COLUMNS =
   'id, kind, status, subject, body, route_to, created_by, about_person_id, assignment_id, covered_by_person_id, owner, created_at, closed_at';
@@ -55,6 +61,8 @@ export type Chore = { id: string; person_id: string; title: string; starts_on: D
 
 export type House = {
   today: Day;
+  /** The first day loaded. */
+  from: Day;
   zone: string;
   /** The night phone's number from settings, empty until the office sets it (M5). */
   nightPhone: string;
@@ -66,13 +74,15 @@ export type House = {
   requests: Request[];
 };
 
-const ok = <T,>(q: { data: unknown; error: unknown }): T => {
+const ok = <T>(q: { data: unknown; error: unknown }): T => {
   if (q.error) throw q.error;
   return q.data as T;
 };
 
-/** Duties from `from` for `days` days, every request she can see, and the names behind them. */
-export async function loadHouse(client: SupabaseClient, opts: { from?: Day; days: number }): Promise<House> {
+type Window = { days: number; /** Weeks from this week's Monday; without it, from today. */ week?: number };
+
+/** Duties for `days` days, every request she can see, and the names behind them. */
+export async function loadHouse(client: SupabaseClient, opts: Window): Promise<House> {
   const settingsQ = await client
     .from('settings')
     .select('key, value')
@@ -80,10 +90,11 @@ export async function loadHouse(client: SupabaseClient, opts: { from?: Day; days
   const settings = Object.fromEntries(
     ok<{ key: string; value: unknown }[]>(settingsQ).map((r) => [r.key, r.value]),
   );
-  const zone = typeof settings['college.timezone'] === 'string' ? settings['college.timezone'] : 'Australia/Sydney';
+  const zone =
+    typeof settings['college.timezone'] === 'string' ? settings['college.timezone'] : 'Australia/Sydney';
   const nightPhone = typeof settings['night_phone.number'] === 'string' ? settings['night_phone.number'] : '';
   const today = dayIn(new Date(), zone);
-  const from = opts.from ?? today;
+  const from = opts.week === undefined ? today : addDays(mondayOf(today), 7 * opts.week);
   const last = addDays(from, opts.days - 1);
   const [types, people, accounts, duties, requests, chores] = await Promise.all([
     client.from('duty_types').select('id, key, name, confirmed_by, sort').order('sort'),
@@ -104,6 +115,7 @@ export async function loadHouse(client: SupabaseClient, opts: { from?: Day; days
   ]);
   return {
     today,
+    from,
     zone,
     nightPhone,
     chores: ok<Chore[]>(chores),
@@ -116,25 +128,25 @@ export async function loadHouse(client: SupabaseClient, opts: { from?: Day; days
 }
 
 /** Loads on mount; `reload` resolves true once the screen shows what the database holds. */
-export function useHouse(client: SupabaseClient, opts: { from?: Day; days: number }) {
+export function useHouse(client: SupabaseClient, opts: Window) {
   const [data, setData] = useState<House | null>(null);
   const [failed, setFailed] = useState(false);
-  const { from, days } = opts;
+  const { week, days } = opts;
 
   const reload = useCallback(async (): Promise<boolean> => {
     try {
-      setData(await loadHouse(client, { from, days }));
+      setData(await loadHouse(client, { week, days }));
       setFailed(false);
       return true;
     } catch {
       setFailed(true);
       return false;
     }
-  }, [client, from, days]);
+  }, [client, week, days]);
 
   useEffect(() => {
     let live = true;
-    loadHouse(client, { from, days }).then(
+    loadHouse(client, { week, days }).then(
       (d) => {
         if (!live) return;
         setData(d);
@@ -145,7 +157,7 @@ export function useHouse(client: SupabaseClient, opts: { from?: Day; days: numbe
     return () => {
       live = false;
     };
-  }, [client, from, days]);
+  }, [client, week, days]);
 
   return { data, failed, reload };
 }

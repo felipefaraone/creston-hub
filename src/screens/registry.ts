@@ -5,6 +5,9 @@ import { Meals } from './resident/Meals.tsx';
 import { Today } from './resident/Today.tsx';
 import { HousekeepingMeals } from './staff/HousekeepingMeals.tsx';
 import { CookToday, CookWeek } from './staff/Cook.tsx';
+import { HouseCare, Schedule } from './staff/Schedule.tsx';
+import { Requests } from './staff/Requests.tsx';
+import { Help } from './resident/Help.tsx';
 
 /* Which screens exist, keyed "kind:tab". A tab appears only once its screen is listed here (G3). */
 
@@ -16,4 +19,9 @@ export const SCREENS: Record<string, ComponentType<ScreenProps>> = {
   'housekeeping:meals': HousekeepingMeals,
   'cook:today': CookToday,
   'cook:week': CookWeek,
+  'resident:help': Help,
+  'admin:requests': Requests,
+  'admin:schedule': Schedule,
+  'housekeeping:requests': Requests,
+  'housekeeping:house-care': HouseCare,
 };

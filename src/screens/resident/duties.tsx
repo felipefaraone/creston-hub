@@ -60,17 +60,18 @@ export function CoverBanners({
             {asking === r.id ? (
               <>
                 <BannerText>
-                  You would be down for it. {staffName(type?.confirmed_by ?? 'admin')} confirms before the roster
-                  changes.
+                  You would be down for it. {staffName(type?.confirmed_by ?? 'admin')} confirms before the
+                  roster changes.
                 </BannerText>
                 <Buttons className="mt-[11px]">
                   <Button
                     tiny
                     disabled={busy}
                     onClick={() =>
-                      void run(() => offerCover(client, r), `Offered. ${staffName(type?.confirmed_by ?? 'admin')} confirms it.`).then(
-                        () => setAsking(null),
-                      )
+                      void run(
+                        () => offerCover(client, r),
+                        `Offered. ${staffName(type?.confirmed_by ?? 'admin')} confirms it.`,
+                      ).then(() => setAsking(null))
                     }
                   >
                     Yes, offer to take it
@@ -95,7 +96,17 @@ export function CoverBanners({
 }
 
 /** Rows for her duties on one day, for "Your day". */
-export function DutyRows({ h, me, day, onOpen }: { h: House; me: Me; day: string; onOpen: (d: Duty) => void }) {
+export function DutyRows({
+  h,
+  me,
+  day,
+  onOpen,
+}: {
+  h: House;
+  me: Me;
+  day: string;
+  onOpen: (d: Duty) => void;
+}) {
   const rows = h.duties
     .filter((d) => d.person_id === me.personId && d.on_date === day)
     .sort((a, b) => (a.starts_at ?? '99').localeCompare(b.starts_at ?? '99'))
@@ -130,6 +141,7 @@ export function DutySheet({
   run,
   busy,
   onDone,
+  startAsking = false,
 }: {
   h: House;
   me: Me;
@@ -138,8 +150,10 @@ export function DutySheet({
   run: Run;
   busy: boolean;
   onDone: () => void;
+  /** Opened from Help's "I can't do my duty": straight to asking. */
+  startAsking?: boolean;
 }) {
-  const [asking, setAsking] = useState(false);
+  const [asking, setAsking] = useState(startAsking);
   const [why, setWhy] = useState('');
   const type = typeOf(h, duty);
   const confirmer = staffName(type?.confirmed_by ?? 'admin');
@@ -164,7 +178,9 @@ export function DutySheet({
               <Button
                 kind="quiet"
                 disabled={busy}
-                onClick={() => void run(() => withdrawRequest(client, cover), 'Withdrawn. It is still yours.').then(onDone)}
+                onClick={() =>
+                  void run(() => withdrawRequest(client, cover), 'Withdrawn. It is still yours.').then(onDone)
+                }
               >
                 Never mind, I can do it
               </Button>
@@ -190,16 +206,17 @@ export function DutySheet({
           />
           <Hint>
             Everyone in the house is told and anyone can offer. Only {confirmer.toLowerCase()} sees why.{' '}
-            {confirmer} confirms the first offer and the roster changes by itself. Until then the duty is still
-            yours.
+            {confirmer} confirms the first offer and the roster changes by itself. Until then the duty is
+            still yours.
           </Hint>
           <Buttons className="mt-[14px]">
             <Button
               disabled={busy}
               onClick={() =>
-                void run(() => askForCover(client, me.accountId, duty, why), 'Asked. The house has been told.').then(
-                  (ok) => ok && onDone(),
-                )
+                void run(
+                  () => askForCover(client, me.accountId, duty, why),
+                  'Asked. The house has been told.',
+                ).then((ok) => ok && onDone())
               }
             >
               Ask for cover
@@ -218,7 +235,11 @@ export function NightPhone({ h }: { h: House }) {
     <Group title="Tonight">
       <Card>
         <Row
-          title={night ? `${fullName(personOf(h, night.person_id))} is on the night phone` : 'Nobody is on the night phone yet'}
+          title={
+            night
+              ? `${fullName(personOf(h, night.person_id))} is on the night phone`
+              : 'Nobody is on the night phone yet'
+          }
           subtitle="After the doors close, ring the night phone, never reception."
           action={
             h.nightPhone ? (
@@ -277,7 +298,11 @@ export function Waiting({ h, me }: { h: House; me: Me }) {
           <Row
             key={r.id}
             title={r.subject}
-            subtitle={r.status === 'claimed' ? `${staffName(r.route_to)} has picked it up` : 'Nobody has picked it up yet'}
+            subtitle={
+              r.status === 'claimed'
+                ? `${staffName(r.route_to)} has picked it up`
+                : 'Nobody has picked it up yet'
+            }
             chevron
             onClick={() => navigate('/help')}
           />
@@ -289,7 +314,9 @@ export function Waiting({ h, me }: { h: House; me: Me }) {
 
 /** Her standing chore for the term (003 §3). */
 export function YourChore({ h, me }: { h: House; me: Me }) {
-  const chore = h.chores.find((c) => c.person_id === me.personId && c.starts_on <= h.today && h.today <= c.ends_on);
+  const chore = h.chores.find(
+    (c) => c.person_id === me.personId && c.starts_on <= h.today && h.today <= c.ends_on,
+  );
   if (!chore) return null;
   return (
     <Group title="Your chore">

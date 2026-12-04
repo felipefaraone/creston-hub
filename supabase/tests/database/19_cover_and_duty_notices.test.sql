@@ -2,7 +2,7 @@
 -- Duties in March 2099 so they are always in the future. All rows are invented.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(49);
+select plan(55);
 
 insert into auth.users (id) values
   ('72000000-0000-4000-8000-00000000000a'), ('72000000-0000-4000-8000-00000000000b'),
@@ -299,6 +299,10 @@ select throws_ok(
   $$ update public.settings set value = '"6pm"' where key = 'duty.reminder_time' $$,
   '23514', 'This setting needs a time like 18:00', 'The reminder time must be a time like 18:00'
 );
+select throws_ok(
+  $$ update public.settings set value = '"call Ana"' where key = 'night_phone.number' $$,
+  '23514', 'The night phone must be a phone number, or empty', 'The night phone setting takes only a phone number'
+);
 delete from public.settings where key = 'duty.reminder_time';
 select is(private.queue_duty_reminders(('2099-03-02 18:05'::timestamp at time zone 'Australia/Sydney')), 0,
   'Without a reminder time in settings, nobody is reminded');
@@ -424,14 +428,77 @@ select is(
 );
 
 -- Drafts tell nobody.
+create temp table before_draft as select count(*) as n from public.notifications
+  where account_id = '72000000-0000-4000-8000-00000000000c';
 select pg_temp.as_account('72000000-0000-4000-8000-00000000000e', $$
-  insert into public.assignments (duty_type_id, person_id, on_date)
-  select id, '62000000-0000-4000-8000-00000000000c', '2099-04-10' from public.duty_types where key = 'reception' $$);
+  insert into public.assignments (id, duty_type_id, person_id, on_date)
+  select '53000000-0000-4000-8000-000000000006', id, '62000000-0000-4000-8000-00000000000c', '2099-04-10'
+  from public.duty_types where key = 'reception' $$);
 select is(
-  (select count(*) from public.notifications where account_id = '72000000-0000-4000-8000-00000000000c'
-     and kind = 'roster_changed' and body like '%10 April%'),
-  0::bigint,
+  (select count(*) from public.notifications where account_id = '72000000-0000-4000-8000-00000000000c'),
+  (select n from before_draft),
   'A draft duty tells nobody'
+);
+
+-- The office moves a published duty straight to the resident who offered: both are told.
+update public.assignments set published_at = now() where id = '53000000-0000-4000-8000-000000000006';
+select pg_temp.as_account('72000000-0000-4000-8000-00000000000c', $$
+  insert into public.requests (kind, created_by, route_to, assignment_id, subject)
+  values ('cover', '72000000-0000-4000-8000-00000000000c', 'admin', '53000000-0000-4000-8000-000000000006', '') $$);
+select pg_temp.as_account('72000000-0000-4000-8000-00000000000a', format(
+  'select public.offer_cover(%L)', pg_temp.live_cover('53000000-0000-4000-8000-000000000006')));
+select pg_temp.as_account('72000000-0000-4000-8000-00000000000e', $$
+  update public.assignments set person_id = '62000000-0000-4000-8000-00000000000a'
+  where id = '53000000-0000-4000-8000-000000000006' $$);
+select is(
+  (select count(*) from public.notifications where kind = 'roster_changed'
+     and (account_id, title) in (('72000000-0000-4000-8000-00000000000a'::uuid, 'You have a new duty'),
+                                 ('72000000-0000-4000-8000-00000000000c'::uuid, 'A duty is no longer yours'))
+     and body like '%10 April%'),
+  2::bigint,
+  'When the office moves a duty by hand, even to the resident who offered, both are told'
+);
+
+-- An offer is for the duty as it was: changing its time closes the cover, and she is told.
+select pg_temp.ask_cover('53000000-0000-4000-8000-000000000006');
+select pg_temp.as_account('72000000-0000-4000-8000-00000000000c', format(
+  'select public.offer_cover(%L)', pg_temp.live_cover('53000000-0000-4000-8000-000000000006')));
+create temp table moved as select pg_temp.live_cover('53000000-0000-4000-8000-000000000006') as id;
+select pg_temp.as_account('72000000-0000-4000-8000-00000000000e', $$
+  update public.assignments set starts_at = '17:00', ends_at = '18:00'
+  where id = '53000000-0000-4000-8000-000000000006' $$);
+select is(
+  (select status::text from public.requests where id = (select id from moved)), 'withdrawn',
+  'Changing a duty''s day or time closes its cover request'
+);
+select results_eq(
+  $$ select title from public.notifications where account_id = '72000000-0000-4000-8000-00000000000c'
+     and kind = 'cover_confirmed' and title = 'Cover no longer needed' $$,
+  $$ values ('Cover no longer needed') $$,
+  'The resident who offered is told when her offer ends without a confirmation'
+);
+
+-- Moving a duty into the past counts as removing it.
+select pg_temp.as_account('72000000-0000-4000-8000-00000000000e', $$
+  update public.assignments set on_date = '2000-02-01' where id = '53000000-0000-4000-8000-000000000006' $$);
+select is(
+  (select count(*) from public.notifications where account_id = '72000000-0000-4000-8000-00000000000a'
+     and kind = 'roster_changed' and title || ' / ' || body = 'A duty was removed / Reception, Friday 10 April.'),
+  1::bigint,
+  'Moving a duty into the past tells her it was removed'
+);
+
+-- Staff never get reply notices: the office files a request and housekeeping closes it.
+select pg_temp.as_account('72000000-0000-4000-8000-00000000000e', $$
+  insert into public.requests (id, kind, created_by, route_to, subject)
+  values ('62100000-0000-4000-8000-000000000009', 'message', '72000000-0000-4000-8000-00000000000e',
+          'housekeeping', 'Test') $$);
+select pg_temp.as_account('72000000-0000-4000-8000-00000000000f', $$
+  update public.requests set status = 'done', closed_at = now() where id = '62100000-0000-4000-8000-000000000009' $$);
+select is_empty(
+  $$ select 1 from public.notifications where kind = 'request_reply'
+     and account_id in ('72000000-0000-4000-8000-00000000000e', '72000000-0000-4000-8000-00000000000f') $$,
+  'Staff never get reply notices, even on a request one of them filed'
 );
 
 -- The resident who offered leaves: the request goes back to the house.

@@ -30,10 +30,42 @@ export const ACCOUNTS = [
 
 const published = '2027-02-20T00:00:00Z';
 export const DUTIES = [
-  { id: 'd-ana-rec', duty_type_id: 't-rec', person_id: ME, on_date: '2027-03-03', starts_at: '10:00:00', ends_at: '11:00:00', published_at: published },
-  { id: 'd-ana-kitchen', duty_type_id: 't-kitchen', person_id: ME, on_date: '2027-03-05', starts_at: '16:00:00', ends_at: '18:00:00', published_at: published },
-  { id: 'd-bea-night', duty_type_id: 't-night', person_id: 'p-bea', on_date: '2027-03-03', starts_at: null, ends_at: null, published_at: published },
-  { id: 'd-cleo-rec', duty_type_id: 't-rec', person_id: 'p-cleo', on_date: '2027-03-04', starts_at: '14:00:00', ends_at: '15:00:00', published_at: published },
+  {
+    id: 'd-ana-rec',
+    duty_type_id: 't-rec',
+    person_id: ME,
+    on_date: '2027-03-03',
+    starts_at: '10:00:00',
+    ends_at: '11:00:00',
+    published_at: published,
+  },
+  {
+    id: 'd-ana-kitchen',
+    duty_type_id: 't-kitchen',
+    person_id: ME,
+    on_date: '2027-03-05',
+    starts_at: '16:00:00',
+    ends_at: '18:00:00',
+    published_at: published,
+  },
+  {
+    id: 'd-bea-night',
+    duty_type_id: 't-night',
+    person_id: 'p-bea',
+    on_date: '2027-03-03',
+    starts_at: null,
+    ends_at: null,
+    published_at: published,
+  },
+  {
+    id: 'd-cleo-rec',
+    duty_type_id: 't-rec',
+    person_id: 'p-cleo',
+    on_date: '2027-03-04',
+    starts_at: '14:00:00',
+    ends_at: '15:00:00',
+    published_at: published,
+  },
 ];
 
 export const request = (over: Record<string, unknown>) => ({
@@ -62,17 +94,29 @@ export const CLEO_COVER = request({
 });
 
 export function dutyDb(extra: Partial<Record<string, Record<string, unknown>[]>> = {}): FakeDb {
-  const db = freshDb({
-    duty_types: TYPES,
-    people: PEOPLE,
-    accounts: ACCOUNTS,
-    assignments: DUTIES,
-    requests: [CLEO_COVER],
-    request_messages: [],
-    chores: [{ id: 'c-ana', person_id: ME, title: 'Tidy the common room', starts_on: '2027-02-15', ends_on: '2027-06-30' }],
-    notifications: [],
-    ...extra,
-  });
+  // A deep copy, so one test's writes never reach the next.
+  const db = freshDb(
+    structuredClone({
+      duty_types: TYPES,
+      people: PEOPLE,
+      accounts: ACCOUNTS,
+      assignments: DUTIES,
+      requests: [CLEO_COVER],
+      request_messages: [],
+      chores: [
+        {
+          id: 'c-ana',
+          person_id: ME,
+          title: 'Tidy the common room',
+          starts_on: '2027-02-15',
+          ends_on: '2027-06-30',
+        },
+      ],
+      notifications: [],
+      ...extra,
+    }),
+  );
+  db.tables.settings = structuredClone(db.tables.settings!);
   // As offer_cover does: the request is offered, and no longer open to the rest of the house.
   db.rpc.offer_cover = ({ request: id }) => {
     const r = db.tables.requests!.find((x) => x.id === id)!;
@@ -88,3 +132,14 @@ export function dutyDb(extra: Partial<Record<string, Record<string, unknown>[]>>
   };
   return db;
 }
+
+export const OFFICE = {
+  id: 'a-office',
+  kind: 'admin',
+  person: { id: 'p-office', full_name: 'Olive Office', nickname: null, corridor: null },
+};
+export const KEEPER = {
+  id: 'a-hk',
+  kind: 'housekeeping',
+  person: { id: 'p-hk', full_name: 'Hana Keeper', nickname: null, corridor: null },
+};

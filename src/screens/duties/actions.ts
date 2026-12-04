@@ -12,7 +12,14 @@ const must = (q: { error: unknown }) => {
 export async function askForCover(client: SupabaseClient, accountId: string, duty: Duty, why: string) {
   const q = await client
     .from('requests')
-    .insert({ kind: 'cover', status: 'open', created_by: accountId, route_to: 'admin', assignment_id: duty.id, subject: '' })
+    .insert({
+      kind: 'cover',
+      status: 'open',
+      created_by: accountId,
+      route_to: 'admin',
+      assignment_id: duty.id,
+      subject: '',
+    })
     .select('id')
     .single();
   must(q);
@@ -32,8 +39,17 @@ export async function confirmCover(client: SupabaseClient, request: Pick<Request
   must(await client.rpc('confirm_cover', { request: request.id }));
 }
 
-export async function sendMessage(client: SupabaseClient, accountId: string, requestId: string, body: string) {
-  must(await client.from('request_messages').insert({ request_id: requestId, author: accountId, body: body.trim() }));
+export async function sendMessage(
+  client: SupabaseClient,
+  accountId: string,
+  requestId: string,
+  body: string,
+) {
+  must(
+    await client
+      .from('request_messages')
+      .insert({ request_id: requestId, author: accountId, body: body.trim() }),
+  );
 }
 
 /** A new request from Help. Routing follows the kind (management notes p.3 [C]). */
@@ -70,7 +86,11 @@ export async function claim(client: SupabaseClient, accountId: string, request: 
   must(await client.from('requests').update({ status: 'claimed', owner: accountId }).eq('id', request.id));
 }
 
-export async function close(client: SupabaseClient, request: Pick<Request, 'id'>, status: 'done' | 'declined') {
+export async function close(
+  client: SupabaseClient,
+  request: Pick<Request, 'id'>,
+  status: 'done' | 'declined',
+) {
   must(
     await client
       .from('requests')
@@ -79,6 +99,10 @@ export async function close(client: SupabaseClient, request: Pick<Request, 'id'>
   );
 }
 
-export async function moveInbox(client: SupabaseClient, request: Pick<Request, 'id'>, to: 'admin' | 'housekeeping') {
+export async function moveInbox(
+  client: SupabaseClient,
+  request: Pick<Request, 'id'>,
+  to: 'admin' | 'housekeeping',
+) {
   must(await client.from('requests').update({ route_to: to }).eq('id', request.id));
 }
