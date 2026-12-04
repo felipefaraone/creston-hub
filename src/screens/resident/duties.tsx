@@ -297,7 +297,13 @@ export function LaterThisWeek({ h, me, onOpen }: { h: House; me: Me; onOpen: (d:
               key={d.id}
               stripe={stripeFor(me)}
               title={typeOf(h, d)?.name ?? 'Duty'}
-              subtitle={cover ? coverLine(h, cover) : dayLabel(d.on_date, h.today)}
+              subtitle={
+                cover
+                  ? coverLine(h, cover)
+                  : typeOf(h, d)?.key === 'cake'
+                    ? `${dayLabel(d.on_date, h.today)}, ${untimed(h, d).words.replace(/^For /, 'for ')}`
+                    : dayLabel(d.on_date, h.today)
+              }
               meta={d.starts_at ? d.starts_at.slice(0, 5) : undefined}
               chevron
               onClick={() => onOpen(d)}

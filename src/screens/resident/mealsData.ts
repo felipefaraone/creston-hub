@@ -155,6 +155,7 @@ export function useMealsData(client: SupabaseClient, personId: string) {
 export function refusalWords(error: unknown): string {
   const e = (error ?? {}) as { message?: string; code?: string };
   const m = e.message ?? '';
+  if (m.startsWith('That is a lot of')) return m;
   if (/has closed|No open meal/i.test(m)) return 'That has just closed.';
   if (/Guests need/i.test(m)) return 'Too late for that day. Guests need more notice.';
   if (/Guest notice is not set/i.test(m))

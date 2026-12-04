@@ -254,6 +254,8 @@ export function houseRefusal(error: unknown): string {
   ];
   const hit = known.find((k) => m.includes(k));
   if (hit) return `${hit}.`;
+  // The daily limit on requests (doc 05 §5) speaks for itself.
+  if (m.startsWith('That is a lot of')) return m;
   if (e.code === '23505') return 'She already has that duty at that time.';
   if (e.code === '23P01') return 'She already has a chore for some of those dates.';
   if (/Failed to fetch|NetworkError|Load failed|network/i.test(m) || !e.code) {

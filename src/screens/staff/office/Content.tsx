@@ -434,7 +434,7 @@ const RULES: Rule[] = [
     key: 'duty.reminder_time',
     label: 'Duty reminder, the evening before at',
     kind: 'time',
-    hint: 'A time like 18:00',
+    hint: 'A time between 12:00 and 23:55',
   },
   { key: 'laundry.opens', label: 'Laundry opens', kind: 'time', hint: 'A time like 07:00' },
   { key: 'laundry.closes', label: 'Laundry closes', kind: 'time', hint: 'A time like 22:30' },

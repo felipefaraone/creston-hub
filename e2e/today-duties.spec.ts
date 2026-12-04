@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { openAt } from './support/meals.ts';
+import { ME, openAt } from './support/meals.ts';
 import { CLEO_COVER, dutyDb, request } from './support/duties.ts';
 import { RESIDENT } from './support/supabase.ts';
 
@@ -122,4 +122,44 @@ test('with no number set there is no Call button', async ({ page }) => {
   await expect(page.getByRole('region', { name: 'Tonight' }).getByRole('link', { name: 'Call' })).toHaveCount(
     0,
   );
+});
+
+// Review, 5 Dec: a cake has no clock time. It says whose it is, and one she took herself she
+// gives up herself instead of asking the house for cover.
+test('a cake she took herself says whose it is, and she gives it up without asking for cover', async ({
+  page,
+}) => {
+  const db = dutyDb();
+  db.tables.duty_types = [
+    ...db.tables.duty_types!,
+    { id: 't-cake', key: 'cake', name: 'Birthday cake', confirmed_by: 'admin', sort: 4 },
+  ];
+  db.tables.assignments = [
+    ...db.tables.assignments!,
+    {
+      id: 'd-cake',
+      duty_type_id: 't-cake',
+      person_id: ME,
+      about_person_id: 'p-bea',
+      self_arranged: true,
+      on_date: '2027-03-05',
+      starts_at: null,
+      ends_at: null,
+      published_at: '2027-03-01T00:00:00Z',
+    },
+  ];
+  db.rpc.give_up_cake = () => {
+    db.tables.assignments = db.tables.assignments!.filter((a) => a.id !== 'd-cake');
+    return null;
+  };
+  await openAt(page, db, '/today');
+  const later = page.getByRole('region', { name: 'Later this week' });
+  await expect(later).toContainText('Birthday cake');
+  await expect(later).toContainText('for Bea');
+  await later.getByRole('button', { name: /Birthday cake/ }).click();
+  const sheet = page.getByRole('dialog');
+  await expect(sheet.getByRole('button', { name: "I can't do this" })).toHaveCount(0);
+  await sheet.getByRole('button', { name: 'Give it up' }).click();
+  await expect(page.getByText('Given up. Someone else can take it.')).toBeVisible();
+  expect(db.calls.find((c) => c.path === 'rpc/give_up_cake')?.body).toEqual({ assignment: 'd-cake' });
 });
