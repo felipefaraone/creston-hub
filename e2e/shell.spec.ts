@@ -30,12 +30,11 @@ test('on a phone, a top bar holds the crest and her account button, and the side
   await expect(page.getByRole('complementary', { name: 'Side bar' })).toBeHidden();
 });
 
-test('no tab is shown while none of her screens exist yet (G3)', async ({ page }) => {
+test('a tab whose screen does not exist yet is not shown (G3)', async ({ page }) => {
   await signedIn(page, { id: RESIDENT.id, kind: 'committee', person: null });
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'Hello, House Committee' })).toBeVisible();
-  await expect(page.getByRole('main').getByText('House Committee', { exact: true })).toBeVisible();
-  await expect(page.getByRole('navigation', { name: 'Tabs' })).toHaveCount(0);
+  const nav = page.getByRole('navigation', { name: /Main|Tabs/ }).locator('visible=true');
+  await expect(nav.getByRole('button')).toHaveText([/Events/, /Board/]);
 });
 
 test('Sign out in the account menu returns to the sign in screen', async ({ page }) => {
