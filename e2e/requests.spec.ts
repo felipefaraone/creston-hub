@@ -193,9 +193,12 @@ test('Help: a broken report can carry a photo, sent as a plain JPEG from her own
 
   expect(uploads).toHaveLength(1);
   expect(uploads[0]!.url).toMatch(new RegExp(`/request-photos/${RESIDENT.id}/[0-9a-f-]{36}\\.jpg$`));
-  // The file sent is a JPEG (it starts FF D8 FF), redrawn from her PNG.
-  expect(uploads[0]!.body.includes(Buffer.from([0xff, 0xd8, 0xff]))).toBe(true);
-  expect(uploads[0]!.body.includes(Buffer.from('image/jpeg'))).toBe(true);
+  // The file sent is a JPEG (it starts FF D8 FF), redrawn from her PNG. WebKit does not let the
+  // test read an uploaded file's bytes, so this part is checked in Chromium.
+  if (test.info().project.name !== 'phone-webkit') {
+    expect(uploads[0]!.body.includes(Buffer.from([0xff, 0xd8, 0xff]))).toBe(true);
+    expect(uploads[0]!.body.includes(Buffer.from('image/jpeg'))).toBe(true);
+  }
   const sent = db.calls.find((c) => c.method === 'POST' && c.path === 'requests')?.body as Record<
     string,
     unknown
