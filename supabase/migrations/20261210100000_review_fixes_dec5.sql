@@ -1,5 +1,5 @@
 -- Fixes from the independent review of 5 December 2026 (doc 12, M5 review). Each has a test in
--- supabase/tests/database/25_review_dec5.test.sql that failed before this migration.
+-- supabase/tests/database/25_review_dec5.test.sql that failed before this migration (migration 23).
 
 -- R1 (high). "I am back" failed in the evening: cancel_away detaches the marks of meals already
 -- closed from the away period (directly, or through the foreign key when the period is deleted),

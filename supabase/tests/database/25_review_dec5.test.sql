@@ -1,4 +1,4 @@
--- Fixes from the independent review of 5 December 2026 (migration 22). All rows are invented.
+-- Fixes from the independent review of 5 December 2026 (migration 23). All rows are invented.
 -- Deadlines here fall at midnight, so no test depends on the time of day it runs.
 begin;
 create extension if not exists pgtap with schema extensions;
