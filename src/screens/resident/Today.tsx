@@ -11,6 +11,7 @@ import {
   canChoose,
   CHOICES,
   closesAt,
+  lastDayBefore,
   markFor,
   MEALS,
   type Meal,
@@ -24,7 +25,7 @@ import { markNoticeRead, useHouseData, type Notice } from '../house/houseData.ts
 import { BirthdayBanner, LaundryRows, Notices } from './TodayHouse.tsx';
 import { niceDay as noticeDay } from '../../lib/dates.ts';
 import { MEAL_LABEL, mealWord, OPTION_LABEL } from './mealCopy.ts';
-import { houseRefusal, timeWords, typeOf, useHouse, type Duty } from '../duties/data.ts';
+import { houseRefusal, timeWords, typeOf, untimed, useHouse, type Duty } from '../duties/data.ts';
 import {
   CoverBanners,
   DutySheet,
@@ -107,7 +108,9 @@ export function Today({ client, me }: ScreenProps) {
   const dutyHead = (d: Duty) => {
     const name = h ? (typeOf(h, d)?.name ?? 'Duty') : 'Duty';
     const t = timeWords(d);
-    return t ? `${name} at ${t.split(' to ')[0]}` : `${name} tonight`;
+    if (t) return `${name} at ${t.split(' to ')[0]}`;
+    if (h && typeOf(h, d)?.key === 'cake') return `${name} ${untimed(h, d).words.replace(/^For /, 'for ')}`;
+    return `${name} tonight`;
   };
   const head =
     mine.length > 0
@@ -239,7 +242,7 @@ export function Today({ client, me }: ScreenProps) {
               {notice.subject.body || 'No detail was added.'}
             </p>
             <p className="mt-3 mb-0 font-mono text-t5 text-mute">
-              Until {noticeDay(notice.subject.expires_at.slice(0, 10))}
+              Until {noticeDay(lastDayBefore(notice.subject.expires_at, zone))}
             </p>
           </>
         )}

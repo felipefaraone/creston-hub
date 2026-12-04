@@ -10,7 +10,7 @@ import { calledName } from '../../auth/me.ts';
 import { useNow } from '../resident/mealsData.ts';
 import { useKitchenData } from './kitchenData.ts';
 import { CountBoxes } from './Counts.tsx';
-import { useHouse, typeOf, fullName, personOf } from '../duties/data.ts';
+import { useHouse, typeOf, fullName, personOf, staffStarted } from '../duties/data.ts';
 import { useStaff } from './office/data.ts';
 import { digestText, whatsAppLink } from '../duties/digest.ts';
 import type { House } from '../duties/data.ts';
@@ -30,16 +30,20 @@ export function Overview({ client, me }: ScreenProps) {
     return <Title eyebrow="Overview" title={`${greeting(now, 'Australia/Sydney')}, ${calledName(me)}.`} />;
 
   const open = h.requests.filter((r) => ['open', 'offered', 'claimed'].includes(r.status));
-  const nobody = open.filter((r) => !r.owner && r.kind !== 'cover');
+  const nobody = open.filter((r) => !r.owner && r.kind !== 'cover' && !staffStarted(r));
   const offered = open.filter((r) => r.kind === 'cover' && r.status === 'offered' && r.route_to === 'admin');
   const asking = open.filter((r) => r.kind === 'cover' && r.status === 'open' && r.route_to === 'admin');
   const mine = (key: string) => h.duties.filter((d) => typeOf(h, d)?.key === key);
-  const drafts = [...mine('reception'), ...mine('night_phone')].filter((d) => !d.published_at);
+  const drafts = [...mine('reception'), ...mine('night_phone')].filter(
+    (d) => !d.published_at && d.on_date >= h.today,
+  );
   const nextMonday = addDays(mondayOf(h.today), 7);
   const nightTonight = mine('night_phone').find((d) => d.on_date === h.today && d.published_at);
   const invited = s.invitations.filter((i) => !i.accepted_at);
   const overdue = s.guides.filter((g) => g.review_due_on < h.today);
-  const committee = s.accounts.some((a) => a.kind === 'committee');
+  const committee =
+    s.accounts.some((a) => a.kind === 'committee') ||
+    s.invitations.some((i) => i.kind === 'committee' && !i.accepted_at);
 
   const lines: [string, string, string][] = [];
   if (!nightTonight)

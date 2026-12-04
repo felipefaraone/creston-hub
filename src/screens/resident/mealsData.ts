@@ -1,3 +1,4 @@
+import { useFreshDay } from '../../lib/useFreshDay.ts';
 import { useCallback, useEffect, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import {
@@ -145,6 +146,7 @@ export function useMealsData(client: SupabaseClient, personId: string) {
     };
   }, [client, personId]);
 
+  useFreshDay(data?.today, data ? zoneOf(data.settings) : undefined, reload);
   return { data, failed, reload };
 }
 

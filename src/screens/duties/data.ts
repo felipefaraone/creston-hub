@@ -1,3 +1,4 @@
+import { useFreshDay } from '../../lib/useFreshDay.ts';
 import { useCallback, useEffect, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { addDays, dayIn, mondayOf, type Day } from '../../lib/meals.ts';
@@ -24,6 +25,9 @@ export type Duty = {
   starts_at: string | null;
   ends_at: string | null;
   published_at: string | null;
+  /** Birthday cake only: whose birthday, and whether she took it herself (migration 19). */
+  about_person_id?: string | null;
+  self_arranged?: boolean;
 };
 export type Person = { id: string; full_name: string; nickname: string | null; active: boolean };
 export type Account = { id: string; kind: string; person_id: string | null };
@@ -46,6 +50,11 @@ export type Request = {
   created_at: string;
   closed_at: string | null;
 };
+/** A message the office or housekeeping started (only staff can address a request to someone,
+    doc 15 part 2). It is its sender's from the start: never "nobody has this" (review, 5 Dec). */
+export const staffStarted = (r: Pick<Request, 'kind' | 'about_person_id'>) =>
+  r.kind === 'message' && r.about_person_id !== null;
+
 export type Message = {
   id: string;
   request_id: string;
@@ -56,7 +65,8 @@ export type Message = {
 
 export const REQUEST_COLUMNS =
   'id, kind, status, subject, body, route_to, created_by, about_person_id, assignment_id, covered_by_person_id, owner, photo_path, created_at, closed_at';
-export const DUTY_COLUMNS = 'id, duty_type_id, person_id, on_date, starts_at, ends_at, published_at';
+export const DUTY_COLUMNS =
+  'id, duty_type_id, person_id, on_date, starts_at, ends_at, published_at, about_person_id, self_arranged';
 
 export type Chore = { id: string; person_id: string; title: string; starts_on: Day; ends_on: Day };
 
@@ -160,6 +170,7 @@ export function useHouse(client: SupabaseClient, opts: Window) {
     };
   }, [client, week, days]);
 
+  useFreshDay(data?.today, data?.zone, reload);
   return { data, failed, reload };
 }
 
@@ -173,6 +184,15 @@ export function timeWords(d: Pick<Duty, 'starts_at' | 'ends_at'>): string | null
   const b = hhmm(d.ends_at);
   if (!a) return null;
   return b ? `${clockWords(a)} to ${clockWords(b)}` : clockWords(a);
+}
+
+/** A duty with no clock time, in words: whose cake, or the night phone tonight (review, 5 Dec). */
+export function untimed(h: Pick<House, 'types' | 'people'>, d: Duty): { at: string; words: string } {
+  if (typeOf(h, d)?.key === 'cake') {
+    const who = d.about_person_id ? called(personOf(h, d.about_person_id)) : 'a birthday';
+    return { at: 'Cake', words: `For ${who}` };
+  }
+  return { at: 'Night', words: 'Tonight' };
 }
 
 /** "Reception, Monday 2 March, 10am to 11am" */

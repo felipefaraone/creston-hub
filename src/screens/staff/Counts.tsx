@@ -142,14 +142,14 @@ function Cell({
   return onClick ? (
     <button
       type="button"
-      aria-label={label}
+      aria-label={`${label}: ${cellWord(meal, v)}`}
       className={`${cls} cursor-pointer hover:shadow-[0_0_0_2px_var(--color-green-soft)]`}
       onClick={onClick}
     >
       {cellWord(meal, v)}
     </button>
   ) : (
-    <span role="img" aria-label={label} className={cls}>
+    <span role="img" aria-label={`${label}: ${cellWord(meal, v)}`} className={cls}>
       {cellWord(meal, v)}
     </span>
   );

@@ -1,3 +1,4 @@
+import { LoadFailed } from '../../components/Loading.tsx';
 import { useCallback, useEffect, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { Card, Row } from '../../components/Row.tsx';
@@ -31,14 +32,19 @@ async function fetchBookings(client: SupabaseClient, today: string): Promise<Boo
 }
 
 export function LaundryAdmin({ client }: { client: SupabaseClient }) {
-  const { data: h, reload: reloadHouse } = useHouse(client, { days: 1 });
+  const { data: h, failed: houseFailed, reload: reloadHouse } = useHouse(client, { days: 1 });
   const [bookings, setBookings] = useState<Booking[] | null>(null);
+  const [failed, setFailed] = useState(false);
   const [freeing, setFreeing] = useState<Booking | null>(null);
   const today = h?.today;
   useEffect(() => {
     if (!today) return;
     let live = true;
-    void fetchBookings(client, today).then((d) => live && d && setBookings(d));
+    void fetchBookings(client, today).then((d) => {
+      if (!live) return;
+      if (d) setBookings(d);
+      setFailed(!d);
+    });
     return () => {
       live = false;
     };
@@ -46,10 +52,11 @@ export function LaundryAdmin({ client }: { client: SupabaseClient }) {
   const reload = useCallback(async () => {
     const d = today ? await fetchBookings(client, today) : null;
     if (d) setBookings(d);
+    setFailed(!d);
     return (await reloadHouse()) && !!d;
   }, [client, today, reloadHouse]);
   const { run, busy } = useRun(reload, houseRefusal);
-  if (!h || !bookings) return null;
+  if (!h || !bookings) return failed || houseFailed ? <LoadFailed reload={reload} /> : null;
   const days = [...new Set(bookings.map((b) => b.on_date))];
   const who = (b: Booking) => fullName(personOf(h, b.person_id));
   return (

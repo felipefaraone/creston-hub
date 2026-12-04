@@ -1,3 +1,5 @@
+import { niceDay } from '../../lib/dates.ts';
+import { Loading } from '../../components/Loading.tsx';
 import { useCallback, useEffect, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { ScreenProps } from '../registry.ts';
@@ -59,34 +61,41 @@ async function loadCal(client: SupabaseClient): Promise<Cal> {
 
 function useLoad<T>(client: SupabaseClient, load: (c: SupabaseClient) => Promise<T>) {
   const [data, setData] = useState<T | null>(null);
+  const [failed, setFailed] = useState(false);
   const reload = useCallback(async () => {
     try {
       setData(await load(client));
+      setFailed(false);
       return true;
     } catch {
+      setFailed(true);
       return false;
     }
   }, [client, load]);
   useEffect(() => {
     let live = true;
     load(client).then(
-      (d) => live && setData(d),
-      () => undefined,
+      (d) => {
+        if (!live) return;
+        setData(d);
+        setFailed(false);
+      },
+      () => live && setFailed(true),
     );
     return () => {
       live = false;
     };
   }, [client, load]);
-  return { data, reload };
+  return { data, failed, reload };
 }
 
 export function KitchenCalendar({ client, me }: ScreenProps) {
-  const { data: c, reload } = useLoad(client, loadCal);
+  const { data: c, failed, reload } = useLoad(client, loadCal);
   const { run, busy } = useRun(reload, staffRefusal);
   const [month, setMonth] = useState<string | null>(null);
   const [sel, setSel] = useState<Day | null>(null);
   const adding = useSheet<Day>();
-  if (!c) return <Title eyebrow="Calendar" title="The kitchen's month." />;
+  if (!c) return <Loading eyebrow="Calendar" title="The kitchen's month." failed={failed} reload={reload} />;
   const shown = month ?? monthOf(c.today);
   const day = sel ?? c.today;
   const keeper = me.kind === 'housekeeping';
@@ -318,10 +327,10 @@ async function loadResidents(client: SupabaseClient): Promise<Res> {
 }
 
 export function KeeperResidents({ client }: ScreenProps) {
-  const { data: r, reload } = useLoad(client, loadResidents);
+  const { data: r, failed, reload } = useLoad(client, loadResidents);
   const { run, busy } = useRun(reload, staffRefusal);
   const sheet = useSheet<Person>();
-  if (!r) return <Title eyebrow="Residents" title="Who lives where." />;
+  if (!r) return <Loading eyebrow="Residents" title="Who lives where." failed={failed} reload={reload} />;
   const list = r.people.filter((p) => r.residentIds.has(p.id));
   const dietWord = (id: string) =>
     r.diets
@@ -397,8 +406,8 @@ function RoomCheck({
         ]}
       />
       <p className="mt-3 mb-2 text-t4 text-body">
-        {ticked.size} of {ROOM_ITEMS.length} checked{check ? `, started ${check.checked_on}` : ''}. Saved as
-        you go.
+        {ticked.size} of {ROOM_ITEMS.length} checked{check ? `, started ${niceDay(check.checked_on)}` : ''}.
+        Saved as you go.
       </p>
       <div className="flex flex-wrap gap-[6px]" role="group" aria-label="Items">
         {ROOM_ITEMS.map((item) => (

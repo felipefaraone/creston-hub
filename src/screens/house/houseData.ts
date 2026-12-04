@@ -1,3 +1,5 @@
+import { useFreshDay } from '../../lib/useFreshDay.ts';
+import { plainName } from '../../auth/me.ts';
 import { useCallback, useEffect, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { addDays, dayIn, type Day } from '../../lib/meals.ts';
@@ -232,6 +234,7 @@ export function useHouseData(client: SupabaseClient, personId: string | null) {
       live = false;
     };
   }, [client, personId]);
+  useFreshDay(data?.today, data?.zone, reload);
   return { data, failed, reload };
 }
 
@@ -242,7 +245,7 @@ export const personOf = (h: Pick<HouseData, 'people'>, id: string | null | undef
 
 export function called(p: Person | undefined): string {
   if (!p) return 'Someone';
-  return p.nickname?.trim() || p.full_name.split(' ')[0] || p.full_name;
+  return p.nickname?.trim() || plainName(p.full_name).split(' ')[0] || p.full_name;
 }
 
 export function rolesOf(h: HouseData, personId: string): Role[] {

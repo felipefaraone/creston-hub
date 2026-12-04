@@ -11,6 +11,7 @@ import {
   type House,
   type Message,
   type Request,
+  staffStarted,
 } from './data.ts';
 import { claim, close, confirmCover, PHOTO_BUCKET, sendMessage, withdrawRequest } from './actions.ts';
 import { KIND_LABEL, whenWords } from './requestWords.ts';
@@ -137,7 +138,7 @@ export function RequestSheet({
         </Hint>
       )}
 
-      {staff && !closed && r.kind !== 'cover' && !r.owner && (
+      {staff && !closed && r.kind !== 'cover' && !r.owner && !staffStarted(r) && (
         <Buttons className="mt-[14px]">
           <Button
             disabled={busy}
@@ -188,7 +189,7 @@ export function RequestSheet({
                 {r.kind === 'broken' ? 'Fixed, close it' : 'Done, close it'}
               </Button>
             )}
-            {staff && (
+            {staff && !staffStarted(r) && (
               <Button
                 kind="quiet"
                 disabled={busy}

@@ -218,7 +218,9 @@ export function Diary({ client, me }: ScreenProps) {
             <button
               type="button"
               aria-label="Earlier month"
-              className="grid size-tap place-items-center rounded-box border border-rule bg-paper text-body"
+              className="grid size-tap place-items-center rounded-box border border-rule bg-paper text-body disabled:opacity-30"
+              // The diary is read from this month on, so earlier months would only look empty.
+              disabled={shownMonth <= monthOf(h.today)}
               onClick={() => setMonth(addMonths(shownMonth, -1))}
             >
               <Icon n="chevl" />

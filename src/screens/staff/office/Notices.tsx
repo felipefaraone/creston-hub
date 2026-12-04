@@ -8,7 +8,7 @@ import { Sheet } from '../../../components/Sheet.tsx';
 import { useSheet } from '../../../components/useSheet.ts';
 import { DatePick } from '../../../components/DatePick.tsx';
 import { niceDay } from '../../../lib/dates.ts';
-import { addDays, wallTime, type Day } from '../../../lib/meals.ts';
+import { addDays, lastDayBefore, wallTime, type Day } from '../../../lib/meals.ts';
 import { must, type StaffData } from './data.ts';
 import { useNow } from '../../resident/mealsData.ts';
 import type { Notice } from '../../house/houseData.ts';
@@ -42,7 +42,7 @@ export function NoticesAdmin({
       key={n.id}
       stripe={n.important ? 'var(--color-green)' : undefined}
       title={n.title}
-      subtitle={`${n.important ? 'Important · ' : ''}comes down ${niceDay(n.expires_at.slice(0, 10))}`}
+      subtitle={`${n.important ? 'Important · ' : ''}up until ${niceDay(lastDayBefore(n.expires_at, s.zone))}`}
       action={
         mine(n) && Date.parse(n.expires_at) > now ? (
           <Button

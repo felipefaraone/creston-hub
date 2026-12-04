@@ -1,10 +1,11 @@
+import { dayOf } from '../../lib/meals.ts';
 import { Note } from '../../components/Controls.tsx';
 import { niceDay } from '../../lib/dates.ts';
 import type { Guide } from './houseData.ts';
 
 /* A guide, as plain paragraphs and lists. Freshness is shown to the reader (principle 5): when it
    was updated, and a warning once its review date has passed. */
-export function GuideBody({ g, today }: { g: Guide; today: string }) {
+export function GuideBody({ g, today, zone }: { g: Guide; today: string; zone: string }) {
   const blocks = g.body_md.trim() ? g.body_md.trim().split(/\n\s*\n/) : [];
   return (
     <div className="text-t4 leading-[1.6] text-body">
@@ -35,7 +36,7 @@ export function GuideBody({ g, today }: { g: Guide; today: string }) {
         })
       )}
       <p className="mt-4 mb-0 font-mono text-t5 text-mute">
-        Updated {niceDay(g.updated_at.slice(0, 10))} · review by {niceDay(g.review_due_on)}
+        Updated {niceDay(dayOf(g.updated_at, zone))} · review by {niceDay(g.review_due_on)}
       </p>
     </div>
   );

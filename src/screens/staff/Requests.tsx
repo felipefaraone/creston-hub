@@ -16,6 +16,7 @@ import {
   type House,
   type Person,
   type Request,
+  staffStarted,
 } from '../duties/data.ts';
 import { RequestSheet } from '../duties/RequestSheet.tsx';
 import { StatusChip } from '../duties/StatusChip.tsx';
@@ -58,9 +59,9 @@ export function Requests({ client, me }: ScreenProps) {
   const open = inbox.filter((r) => !isClosed(r));
   const list =
     filter === 'mine'
-      ? open.filter((r) => r.owner === me.accountId)
+      ? open.filter((r) => r.owner === me.accountId || (staffStarted(r) && r.created_by === me.accountId))
       : filter === 'free'
-        ? open.filter((r) => !r.owner)
+        ? open.filter((r) => !r.owner && !staffStarted(r))
         : filter === 'done'
           ? inbox.filter(isClosed)
           : open;

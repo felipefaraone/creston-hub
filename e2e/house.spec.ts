@@ -20,9 +20,9 @@ test('Who to ask: the UNSW portal is a link out, and staff are messaged in the a
   await expect(portal).toHaveAttribute('target', '_blank');
   await page.getByRole('button', { name: /The car, a formal matter/ }).click();
   const sheet = page.getByRole('dialog');
-  await sheet.getByLabel('Your message to Dee').fill('Could I take the car on Friday?');
+  await sheet.getByLabel('Your message, for Dee').fill('Could I take the car on Friday?');
   await sheet.getByRole('button', { name: 'Send' }).click();
-  await expect(page.getByText('Sent to Dee.')).toBeVisible();
+  await expect(page.getByText('Sent to the office, for Dee.')).toBeVisible();
   expect(db.calls.find((c) => c.method === 'POST' && c.path === 'requests')?.body).toMatchObject({
     kind: 'other',
     route_to: 'admin',
