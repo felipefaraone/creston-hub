@@ -10,6 +10,8 @@
 --    through private.reachable_accounts(), so someone who has left is never written to.
 --    Delivery to the phone arrives with push in M5.
 -- 3. Review L3 (M2): housekeeping and the cook stop reading meal rows of people who have left.
+--
+-- Fresh review (M3) before staging: findings 1 to 12 are fixed here; doc 12 lists them.
 
 -- ---------------------------------------------------------------------------
 -- Helpers for the words in notifications.
@@ -111,8 +113,41 @@ $$;
 -- 1. Cover.
 -- ---------------------------------------------------------------------------
 
--- The resident who offered keeps seeing the request until it closes, so she knows it went
--- through. She is not part of the conversation, which stays between the asker and staff.
+-- One live cover request per duty (review 1): two offers can never race for one duty.
+create unique index requests_one_live_cover on public.requests (assignment_id)
+  where kind = 'cover' and status in ('open', 'offered');
+
+-- The person behind a login.
+create function private.person_of(account uuid) returns uuid
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select a.person_id from public.accounts a where a.id = account;
+$$;
+
+-- Who may confirm cover for a duty: whoever writes that roster (review 2), by the duty's type,
+-- never by the inbox the request sits in.
+create function private.confirms_duty(duty uuid) returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select coalesce((
+    select case d.confirmed_by
+      when 'admin' then private.is_kind('admin') and d.key <> 'kitchen_shift'
+      when 'housekeeping' then private.is_kind('housekeeping')
+      else false
+    end
+    from public.assignments a join public.duty_types d on d.id = a.duty_type_id
+    where a.id = duty
+  ), false);
+$$;
+
+-- The resident who offered keeps seeing the request while it waits for confirmation (review 11).
+-- She is not part of the conversation, which stays between the asker and staff.
 drop policy "who can see a request" on public.requests;
 create policy "who can see a request" on public.requests for select to authenticated
   using (
@@ -123,7 +158,7 @@ create policy "who can see a request" on public.requests for select to authentic
       or private.is_kind('admin')
       or (private.is_kind('housekeeping') and route_to = 'housekeeping')
       or (private.is_kind('resident') and kind = 'cover' and status = 'open')
-      or (kind = 'cover' and covered_by_person_id = (select private.my_person()))
+      or (kind = 'cover' and status = 'offered' and covered_by_person_id = (select private.my_person()))
     )
   );
 
@@ -147,6 +182,14 @@ begin
   end if;
   if new.route_to <> old.route_to and not private.is_kind('admin') then
     raise exception 'Only the office can move a request to another inbox' using errcode = 'insufficient_privilege';
+  end if;
+  -- A cover stays with whoever writes that roster, and is never claimed: claiming would hide it
+  -- from the house and stop the asker withdrawing (review 2, 3).
+  if new.kind = 'cover' and new.route_to <> old.route_to then
+    raise exception 'A cover request stays with whoever writes that roster' using errcode = 'check_violation';
+  end if;
+  if new.kind = 'cover' and new.status = 'claimed' then
+    raise exception 'A cover request is confirmed or declined, never claimed' using errcode = 'check_violation';
   end if;
   if new.kind = 'cover' and new.status = 'done' and old.status <> 'done'
      and not exists (
@@ -176,20 +219,25 @@ begin
 end;
 $$;
 
--- A cover request names its duty, so the asker need not type anything (it carries no text).
+-- A cover request names its duty in the database's words, whatever the asker sent: every
+-- resident sees it, so it never carries her own text (review 4). Only a published duty from
+-- today on can be covered (review 7).
 create or replace function private.route_cover() returns trigger
 language plpgsql
 security definer
 set search_path = ''
 as $$
+declare
+  duty public.assignments;
 begin
   if new.kind = 'cover' and new.assignment_id is not null then
-    new.route_to := (
-      select d.confirmed_by from public.assignments a
-      join public.duty_types d on d.id = a.duty_type_id
-      where a.id = new.assignment_id
-    );
-    new.subject := coalesce(nullif(trim(new.subject), ''), 'Cover for ' || private.duty_words(new.assignment_id));
+    select * into duty from public.assignments where id = new.assignment_id;
+    if auth.uid() is not null
+       and (duty.published_at is null or duty.on_date < private.college_today()) then
+      raise exception 'Only a published duty from today on can be covered' using errcode = 'check_violation';
+    end if;
+    new.route_to := (select d.confirmed_by from public.duty_types d where d.id = duty.duty_type_id);
+    new.subject := 'Cover for ' || private.duty_words(new.assignment_id);
   end if;
   return new;
 end;
@@ -219,13 +267,18 @@ begin
   if r.created_by = auth.uid() then
     raise exception 'You cannot cover your own duty' using errcode = 'check_violation';
   end if;
-  if r.status <> 'open' then
+  if r.status = 'offered' then
     raise exception 'Someone else has already offered' using errcode = 'check_violation';
+  elsif r.status <> 'open' then
+    raise exception 'That cover request no longer applies' using errcode = 'check_violation';
   end if;
 
   select * into duty from public.assignments where id = r.assignment_id;
   if duty.on_date < private.college_today() then
     raise exception 'That duty has already happened' using errcode = 'check_violation';
+  end if;
+  if duty.published_at is null or duty.person_id is distinct from private.person_of(r.created_by) then
+    raise exception 'That cover request no longer applies' using errcode = 'check_violation';
   end if;
   if exists (
     select 1 from public.assignments a
@@ -257,10 +310,10 @@ begin
   if r.id is null or r.kind <> 'cover' then
     raise exception 'That cover request no longer exists' using errcode = 'no_data_found';
   end if;
-  if not (private.is_kind('admin') or (private.is_kind('housekeeping') and r.route_to = 'housekeeping')) then
+  if not private.confirms_duty(r.assignment_id) then
     raise exception 'Only whoever writes that roster can confirm cover' using errcode = 'insufficient_privilege';
   end if;
-  if r.status not in ('offered', 'claimed') or r.covered_by_person_id is null then
+  if r.status <> 'offered' or r.covered_by_person_id is null then
     raise exception 'Nobody has offered to cover yet' using errcode = 'check_violation';
   end if;
   if not private.person_active(r.covered_by_person_id) then
@@ -271,13 +324,20 @@ begin
   if duty.on_date < private.college_today() then
     raise exception 'That duty has already happened' using errcode = 'check_violation';
   end if;
-  asker_person := duty.person_id;
+  -- The duty must still be the asker's and still published (review 1, 7).
+  asker_person := private.person_of(r.created_by);
+  if duty.published_at is null or duty.person_id is distinct from asker_person then
+    raise exception 'That cover request no longer applies' using errcode = 'check_violation';
+  end if;
 
+  -- Tells the roster trigger this move is the confirmed cover, which has its own notice (review 9).
+  perform set_config('creston.confirming_cover', duty.id::text, true);
   begin
     update public.assignments set person_id = r.covered_by_person_id where id = duty.id;
   exception when unique_violation then
     raise exception 'She already has that duty' using errcode = 'check_violation';
   end;
+  perform set_config('creston.confirming_cover', '', true);
 
   update public.requests
   set status = 'done', owner = coalesce(owner, auth.uid()), closed_at = now()
@@ -291,6 +351,23 @@ begin
 end;
 $$;
 
+-- When the resident who offered leaves, the request goes back to the house (review 8).
+create function private.reopen_offers_of_leaver() returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  update public.requests set status = 'open', covered_by_person_id = null
+  where kind = 'cover' and status = 'offered' and covered_by_person_id = new.id;
+  return null;
+end;
+$$;
+
+create trigger people_reopen_offers after update of active on public.people
+  for each row when (old.active and not new.active)
+  execute function private.reopen_offers_of_leaver();
+
 -- Everyone who could cover hears about it, except the asker and anyone who switched it off.
 create function private.tell_residents_of_cover_request() returns trigger
 language plpgsql
@@ -301,15 +378,18 @@ begin
   if new.kind <> 'cover' then
     return null;
   end if;
-  insert into public.notifications (account_id, kind, title, body, link_path)
-  select r.account_id, 'cover_requested', 'Someone needs cover', private.duty_words(new.assignment_id) || '.', '/today'
+  -- Asking again for the same duty does not tell the house again (review 6).
+  insert into public.notifications (account_id, kind, title, body, link_path, dedup_key)
+  select r.account_id, 'cover_requested', 'Someone needs cover', private.duty_words(new.assignment_id) || '.', '/today',
+    'cover_requested:' || new.assignment_id
   from private.reachable_accounts() r
   where r.kind = 'resident'
     and r.account_id <> new.created_by
     and not exists (
       select 1 from public.notification_prefs p
       where p.account_id = r.account_id and p.kind = 'cover_requested' and not p.enabled
-    );
+    )
+  on conflict (account_id, dedup_key) where dedup_key is not null do nothing;
   return null;
 end;
 $$;
@@ -322,6 +402,17 @@ create trigger requests_tell_of_cover after insert on public.requests
 -- one notification per person, however many of her duties it holds (one publish, one moment).
 -- A duty moving to the person who offered to cover is told by confirm_cover, not here.
 -- ---------------------------------------------------------------------------
+
+-- Cover requests for a duty that is no longer the asker's, or no longer published, are closed so
+-- nobody can offer on or confirm them (review 1, 7).
+create function private.close_covers_of(duty uuid) returns void
+language sql
+security definer
+set search_path = ''
+as $$
+  update public.requests set status = 'withdrawn', closed_at = now()
+  where assignment_id = duty and kind = 'cover' and status in ('open', 'offered');
+$$;
 
 create function private.tell_of_roster_change() returns trigger
 language plpgsql
@@ -340,19 +431,22 @@ begin
   end if;
 
   if new.published_at is null then
-    -- Taken back to draft: for her, the duty is gone.
-    if tg_op = 'UPDATE' and old.published_at is not null and old.on_date >= today then
-      perform private.notify_person(old.person_id, 'roster_changed', 'A duty was removed',
-        private.duty_day_words(old.duty_type_id, old.on_date) || '.', '/today');
+    -- Taken back to draft: for her, the duty is gone, and so is any cover for it.
+    if tg_op = 'UPDATE' and old.published_at is not null then
+      perform private.close_covers_of(new.id);
+      if old.on_date >= today then
+        perform private.notify_person(old.person_id, 'roster_changed', 'A duty was removed',
+          private.duty_day_words(old.duty_type_id, old.on_date) || '.', '/today');
+      end if;
     end if;
     return null;
   end if;
 
   if tg_op = 'INSERT' or old.published_at is null then
+    -- One notice per person per publish, however the rows were written (review 10).
     if new.on_date >= today then
       perform private.notify_person(new.person_id, 'roster_changed', 'Roster published',
-        'Your duties are on Today.', '/today',
-        'roster_published:' || to_char(new.published_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'));
+        'Your duties are on Today.', '/today', 'roster_published:' || txid_current());
     end if;
     return null;
   end if;
@@ -364,13 +458,11 @@ begin
   end if;
 
   if new.person_id <> old.person_id then
-    if exists (
-      select 1 from public.requests r
-      where r.assignment_id = new.id and r.kind = 'cover'
-        and r.status in ('offered', 'claimed') and r.covered_by_person_id = new.person_id
-    ) then
+    -- The confirmed cover is told by confirm_cover (review 9).
+    if current_setting('creston.confirming_cover', true) = new.id::text then
       return null;
     end if;
+    perform private.close_covers_of(new.id);
     if old.on_date >= today then
       perform private.notify_person(old.person_id, 'roster_changed', 'A duty is no longer yours',
         private.duty_day_words(old.duty_type_id, old.on_date) || '.', '/today');
@@ -379,6 +471,13 @@ begin
       perform private.notify_person(new.person_id, 'roster_changed', 'You have a new duty',
         private.duty_words(new.id) || '.', '/today');
     end if;
+    return null;
+  end if;
+
+  if new.on_date < today then
+    -- Moved into the past: for her, it is gone (review 10).
+    perform private.notify_person(old.person_id, 'roster_changed', 'A duty was removed',
+      private.duty_day_words(old.duty_type_id, old.on_date) || '.', '/today');
     return null;
   end if;
 
@@ -405,15 +504,15 @@ stable
 security definer
 set search_path = ''
 as $$
+  -- Fixed words per kind, never the subject anyone typed: a notice may show on a locked phone
+  -- (review 5). A cover names its duty, which the house already sees.
   select case r.kind
     when 'cover' then 'Cover for ' || coalesce(private.duty_words(r.assignment_id), 'a duty')
-    else coalesce(nullif(trim(r.subject), ''), case r.kind
-      when 'car' then 'Using the car'
-      when 'broken' then 'Something broken'
-      when 'guest' then 'A guest'
-      when 'meal_feedback' then 'A meal'
-      else 'Your message'
-    end)
+    when 'car' then 'Your request to use the car'
+    when 'broken' then 'Your report of something broken'
+    when 'guest' then 'Your guest'
+    when 'meal_feedback' then 'Your note about a meal'
+    else 'Open Help to read it'
   end;
 $$;
 
@@ -426,11 +525,15 @@ stable
 security definer
 set search_path = ''
 as $$
-  select case
-    when r.about_person_id is not null
-      then (select a.id from public.accounts a where a.person_id = r.about_person_id limit 1)
-    else r.created_by
-  end;
+  -- Only a member on the resident side: staff are never notified, their inbox is the list
+  -- (review 12).
+  select a.id from public.accounts a
+  where a.kind in ('resident', 'committee')
+    and a.id = case
+      when r.about_person_id is not null
+        then (select x.id from public.accounts x where x.person_id = r.about_person_id limit 1)
+      else r.created_by
+    end;
 $$;
 
 create function private.staff_words()
@@ -467,7 +570,7 @@ begin
 
   if tg_op = 'INSERT' then
     -- Staff starting a conversation with a resident.
-    if new.about_person_id is not null then
+    if new.about_person_id is not null and private.request_resident_account(new) is not null then
       perform private.notify_person(new.about_person_id, 'request_reply',
         private.staff_words() || ' sent you a message', private.request_label(new), '/help');
     end if;
@@ -669,6 +772,10 @@ revoke all on function
   private.notify_account(uuid, public.notification_kind, text, text, text),
   private.tell_residents_of_cover_request(),
   private.tell_of_roster_change(),
+  private.close_covers_of(uuid),
+  private.person_of(uuid),
+  private.confirms_duty(uuid),
+  private.reopen_offers_of_leaver(),
   private.request_label(public.requests),
   private.request_resident_account(public.requests),
   private.staff_words(),

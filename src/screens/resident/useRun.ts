@@ -5,7 +5,7 @@ import { refusalWords, type MealsData } from './mealsData.ts';
 
 /** Runs a write, then reloads, and stays busy until the screen shows what the database holds,
     so a second tap always starts from the result of the first (fresh review M2). */
-export function useRun(reload: () => Promise<boolean>) {
+export function useRun(reload: () => Promise<boolean>, words: (error: unknown) => string = refusalWords) {
   const say = useSay();
   const [busy, setBusy] = useState(false);
   const run = async (write: () => Promise<unknown>, done?: string): Promise<boolean> => {
@@ -16,7 +16,7 @@ export function useRun(reload: () => Promise<boolean>) {
       await write();
       ok = true;
     } catch (e) {
-      say(refusalWords(e));
+      say(words(e));
     }
     const fresh = await reload();
     setBusy(false);

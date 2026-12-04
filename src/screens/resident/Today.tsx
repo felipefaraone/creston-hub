@@ -21,11 +21,22 @@ import { DayEditor } from './DayEditor.tsx';
 import { useRun, type Ctx } from './useRun.ts';
 import { useMealsData, useNow, zoneOf } from './mealsData.ts';
 import { MEAL_LABEL, mealWord, OPTION_LABEL } from './mealCopy.ts';
+import { houseRefusal, timeWords, typeOf, useHouse, type Duty } from '../duties/data.ts';
+import {
+  CoverBanners,
+  DutySheet,
+  DutyRows,
+  LaterThisWeek,
+  NightPhone,
+  Waiting,
+  YourChore,
+} from './duties.tsx';
 
-/* Resident Today, the spine (prototype `Today`, M2 item 4): the date and greeting, the headline
-   of today's meals, her meals today, the "not down for" line while a meal is open, and away today.
-   Duties, covers, notices, laundry, birthdays and the night phone arrive with their milestones.
-   No serving times (G10), so her day lists meals in order rather than by the clock. */
+/* Resident Today, the spine (prototype `Today`, M2 item 4, M3): the date and greeting, the
+   headline, other residents' cover requests, away today, her duties and meals today, what she is
+   waiting on, the night phone tonight, her duties later this week and her chore.
+   Notices, laundry and birthdays arrive with M4. No serving times (G10), so her day lists duties
+   by the clock, then meals in order. */
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const orJoin = (w: string[]) => (w.length <= 1 ? w.join('') : `${w.slice(0, -1).join(', ')} or ${w.at(-1)}`);
@@ -57,6 +68,10 @@ export function Today({ client, me }: ScreenProps) {
   const now = useNow();
   const { run, busy } = useRun(reload);
   const sheet = useSheet<'day'>();
+  const house = useHouse(client, { days: 7 });
+  const houseRun = useRun(house.reload, houseRefusal);
+  const dutySheet = useSheet<Duty>();
+  const h = house.data;
 
   if (!data) {
     return (
@@ -80,10 +95,20 @@ export function Today({ client, me }: ScreenProps) {
   const eating = marks.filter((x) => x.v !== null);
   const stillOpen = MEALS.filter((m) => CHOICES[m].some((v) => canChoose(data.settings, now, today, m, v)));
   const unmarked = stillOpen.filter((m) => marks.find((x) => x.meal === m)?.v === null);
+  const mine = (h?.duties ?? [])
+    .filter((d) => d.person_id === personId && d.on_date === today)
+    .sort((a, b) => (a.starts_at ?? '99').localeCompare(b.starts_at ?? '99'));
+  const dutyHead = (d: Duty) => {
+    const name = h ? (typeOf(h, d)?.name ?? 'Duty') : 'Duty';
+    const t = timeWords(d);
+    return t ? `${name} at ${t.split(' to ')[0]}` : `${name} tonight`;
+  };
   const head =
-    eating.length === 0
-      ? 'No meals marked today.'
-      : `${cap(eating.map((x) => mealWord(x.meal, x.v)).join(', '))}.`;
+    mine.length > 0
+      ? `${mine.map(dutyHead).join(', then ')}.`
+      : eating.length === 0
+        ? 'No meals marked today.'
+        : `${cap(eating.map((x) => mealWord(x.meal, x.v)).join(', '))}.`;
   const at = (meals: Meal[]) => closingTime(data.settings, today, meals, zone);
   const foot = unmarked.length
     ? `You are not down for ${orJoin(unmarked.map((m) => m))} today.${at(unmarked) ? ` Closes ${at(unmarked)}.` : ''}`
@@ -95,6 +120,8 @@ export function Today({ client, me }: ScreenProps) {
   return (
     <>
       <Title eyebrow={`${longDate(today)} · ${greeting(now, zone)}, ${calledName(me)}`} title={head} />
+
+      {h && <CoverBanners h={h} me={me} client={client} run={houseRun.run} busy={houseRun.busy} />}
 
       {away && (
         <div className="mt-[10px] flex items-start gap-3 rounded-banner border border-l-[3px] border-rule border-l-green bg-paper px-[15px] py-[13px]">
@@ -112,7 +139,8 @@ export function Today({ client, me }: ScreenProps) {
 
       <Group title="Your day">
         <Card>
-          {eating.length === 0 ? (
+          {h && <DutyRows h={h} me={me} day={today} onOpen={(d) => dutySheet.show(d)} />}
+          {eating.length === 0 && mine.length === 0 ? (
             <div className="flex min-h-[56px] items-center px-[15px] py-[13px] text-t4 text-mute">
               Nothing on, and you are not down for any meals.
             </div>
@@ -156,6 +184,33 @@ export function Today({ client, me }: ScreenProps) {
           </div>
         </Card>
       </Group>
+
+      {h && (
+        <>
+          <Waiting h={h} me={me} />
+          <NightPhone h={h} />
+          <LaterThisWeek h={h} me={me} onOpen={(d) => dutySheet.show(d)} />
+          <YourChore h={h} me={me} />
+        </>
+      )}
+
+      <Sheet
+        open={dutySheet.open}
+        title={h && dutySheet.subject ? (typeOf(h, dutySheet.subject)?.name ?? 'Duty') : 'Duty'}
+        onClose={dutySheet.close}
+      >
+        {h && dutySheet.subject && (
+          <DutySheet
+            h={h}
+            me={me}
+            duty={dutySheet.subject}
+            client={client}
+            run={houseRun.run}
+            busy={houseRun.busy}
+            onDone={dutySheet.close}
+          />
+        )}
+      </Sheet>
 
       <Sheet open={sheet.open} title={longDate(today)} onClose={sheet.close}>
         {sheet.subject && <DayEditor day={today} ctx={ctx} />}

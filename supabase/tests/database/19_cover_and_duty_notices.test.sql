@@ -2,7 +2,7 @@
 -- Duties in March 2099 so they are always in the future. All rows are invented.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(35);
+select plan(49);
 
 insert into auth.users (id) values
   ('72000000-0000-4000-8000-00000000000a'), ('72000000-0000-4000-8000-00000000000b'),
@@ -261,9 +261,9 @@ select pg_temp.as_account('72000000-0000-4000-8000-00000000000e', $$
 
 select results_eq(
   $$ select * from pg_temp.notes('72000000-0000-4000-8000-00000000000a', 'request_reply') $$,
-  $$ values ('The office declined it / Can I use the car on Saturday?'),
-            ('The office replied / Can I use the car on Saturday?') $$,
-  'She is told when the office replies or declines, by the request, never the message text'
+  $$ values ('The office declined it / Your request to use the car'),
+            ('The office replied / Your request to use the car') $$,
+  'She is told when the office replies or declines, in fixed words: never the message or the subject she typed'
 );
 select is_empty(
   $$ select 1 from public.notifications where kind = 'request_reply'
@@ -277,8 +277,8 @@ select pg_temp.as_account('72000000-0000-4000-8000-00000000000f', $$
           'housekeeping', 'Your towels') $$);
 select results_eq(
   $$ select * from pg_temp.notes('72000000-0000-4000-8000-00000000000b', 'request_reply') $$,
-  $$ values ('Housekeeping sent you a message / Your towels') $$,
-  'A resident is told when housekeeping starts a conversation with her'
+  $$ values ('Housekeeping sent you a message / Open Help to read it') $$,
+  'A resident is told when housekeeping starts a conversation with her, without its subject'
 );
 
 -- ---- duty tomorrow ---------------------------------------------------------------------
@@ -307,6 +307,143 @@ select results_eq(
   $$ select schedule, command, active from cron.job where jobname = 'duty-reminders' $$,
   $$ values ('*/5 * * * *'::text, 'select private.queue_duty_reminders()'::text, true) $$,
   'The duty reminder runs every five minutes'
+);
+
+-- ---- fresh review fixes (M3) ------------------------------------------------------------
+-- April 2099: A on reception 6, 7 and 9 April (the 9th a draft), a kitchen shift on the 8th, and
+-- a reception long past.
+insert into public.assignments (id, duty_type_id, person_id, on_date, starts_at, ends_at, published_at)
+select v.id::uuid, d.id, '62000000-0000-4000-8000-00000000000a', v.on_date::date, '10:00', '11:00',
+       case when v.draft then null else now() end
+from (values
+  ('53000000-0000-4000-8000-000000000001', 'reception', '2099-04-06', false),
+  ('53000000-0000-4000-8000-000000000002', 'reception', '2099-04-07', false),
+  ('53000000-0000-4000-8000-000000000003', 'kitchen_shift', '2099-04-08', false),
+  ('53000000-0000-4000-8000-000000000004', 'reception', '2099-04-09', true),
+  ('53000000-0000-4000-8000-000000000005', 'reception', '2000-01-03', false)
+) as v (id, key, on_date, draft)
+join public.duty_types d on d.key = v.key;
+
+create function pg_temp.ask_cover(duty text, subject text default '') returns void
+language sql as $$
+  select pg_temp.as_account('72000000-0000-4000-8000-00000000000a', format(
+    'insert into public.requests (kind, created_by, route_to, assignment_id, subject) values (%L, %L, %L, %L, %L)',
+    'cover', '72000000-0000-4000-8000-00000000000a', 'admin', duty, subject));
+$$;
+create function pg_temp.live_cover(duty text) returns uuid
+language sql as $$
+  select id from public.requests where assignment_id = duty::uuid and status in ('open', 'offered')
+$$;
+
+select pg_temp.ask_cover('53000000-0000-4000-8000-000000000001', 'Doctor about my condition');
+select is(
+  (select subject from public.requests where id = pg_temp.live_cover('53000000-0000-4000-8000-000000000001')),
+  'Cover for Reception, Monday 6 April, 10am to 11am',
+  'A cover request always names its duty in the database''s words, never text she typed'
+);
+select throws_ok(
+  $$ select pg_temp.ask_cover('53000000-0000-4000-8000-000000000001') $$,
+  '23505', null, 'There is only one live cover request per duty'
+);
+select throws_ok(
+  $$ select pg_temp.ask_cover('53000000-0000-4000-8000-000000000004') $$,
+  null, 'Only a published duty from today on can be covered', 'A draft duty cannot be covered'
+);
+select throws_ok(
+  $$ select pg_temp.ask_cover('53000000-0000-4000-8000-000000000005') $$,
+  null, 'Only a published duty from today on can be covered', 'A past duty cannot be covered'
+);
+select throws_ok(
+  format($$ select pg_temp.as_account('72000000-0000-4000-8000-00000000000e',
+    'update public.requests set status = ''claimed'', owner = ''72000000-0000-4000-8000-00000000000e'' where id = ''%s''') $$,
+    pg_temp.live_cover('53000000-0000-4000-8000-000000000001')),
+  null, 'A cover request is confirmed or declined, never claimed', 'Staff cannot claim a cover request'
+);
+select throws_ok(
+  format($$ select pg_temp.as_account('72000000-0000-4000-8000-00000000000e',
+    'update public.requests set route_to = ''housekeeping'' where id = ''%s''') $$,
+    pg_temp.live_cover('53000000-0000-4000-8000-000000000001')),
+  null, 'A cover request stays with whoever writes that roster', 'A cover request cannot move to another inbox'
+);
+
+-- Withdraw and ask again: the house is not told twice.
+select pg_temp.as_account('72000000-0000-4000-8000-00000000000a', format(
+  'update public.requests set status = ''withdrawn'' where id = %L', pg_temp.live_cover('53000000-0000-4000-8000-000000000001')));
+select pg_temp.ask_cover('53000000-0000-4000-8000-000000000001');
+select is(
+  (select count(*) from public.notifications where account_id = '72000000-0000-4000-8000-00000000000b'
+     and kind = 'cover_requested' and body like 'Reception, Monday 6 April%'),
+  1::bigint,
+  'Asking again for the same duty does not tell the house again'
+);
+
+select pg_temp.as_account('72000000-0000-4000-8000-00000000000b', format(
+  'select public.offer_cover(%L)', pg_temp.live_cover('53000000-0000-4000-8000-000000000001')));
+select lives_ok(
+  format($$ select pg_temp.as_account('72000000-0000-4000-8000-00000000000a',
+    'update public.requests set status = ''withdrawn'' where id = ''%s''') $$,
+    pg_temp.live_cover('53000000-0000-4000-8000-000000000001')),
+  'The asker can still withdraw after someone has offered'
+);
+
+-- The office gives the duty to someone else: the open cover closes and cannot be confirmed.
+select pg_temp.ask_cover('53000000-0000-4000-8000-000000000001');
+create temp table kept as select pg_temp.live_cover('53000000-0000-4000-8000-000000000001') as id;
+select pg_temp.as_account('72000000-0000-4000-8000-00000000000b', format(
+  'select public.offer_cover(%L)', (select id from kept)));
+select pg_temp.as_account('72000000-0000-4000-8000-00000000000e', $$
+  update public.assignments set person_id = '62000000-0000-4000-8000-00000000000c'
+  where id = '53000000-0000-4000-8000-000000000001' $$);
+select is(
+  (select status::text from public.requests where id = (select id from kept)), 'withdrawn',
+  'When the office gives a duty to someone else, its cover request closes'
+);
+select throws_ok(
+  format($$ select pg_temp.as_account('72000000-0000-4000-8000-00000000000e', 'select public.confirm_cover(''%s'')') $$,
+    (select id from kept)),
+  null, 'Nobody has offered to cover yet',
+  'A closed cover can never move the duty from the person who has it now'
+);
+
+-- Kitchen shifts: only housekeeping confirms.
+select pg_temp.ask_cover('53000000-0000-4000-8000-000000000003');
+select pg_temp.as_account('72000000-0000-4000-8000-00000000000b', format(
+  'select public.offer_cover(%L)', pg_temp.live_cover('53000000-0000-4000-8000-000000000003')));
+select throws_ok(
+  format($$ select pg_temp.as_account('72000000-0000-4000-8000-00000000000e', 'select public.confirm_cover(''%s'')') $$,
+    pg_temp.live_cover('53000000-0000-4000-8000-000000000003')),
+  '42501', 'Only whoever writes that roster can confirm cover',
+  'The office cannot confirm cover for a kitchen shift'
+);
+select pg_temp.as_account('72000000-0000-4000-8000-00000000000f', format(
+  'select public.confirm_cover(%L)', pg_temp.live_cover('53000000-0000-4000-8000-000000000003')));
+select is(
+  (select person_id from public.assignments where id = '53000000-0000-4000-8000-000000000003'),
+  '62000000-0000-4000-8000-00000000000b'::uuid,
+  'When housekeeping confirms, the kitchen shift moves to the resident who offered'
+);
+
+-- Drafts tell nobody.
+select pg_temp.as_account('72000000-0000-4000-8000-00000000000e', $$
+  insert into public.assignments (duty_type_id, person_id, on_date)
+  select id, '62000000-0000-4000-8000-00000000000c', '2099-04-10' from public.duty_types where key = 'reception' $$);
+select is(
+  (select count(*) from public.notifications where account_id = '72000000-0000-4000-8000-00000000000c'
+     and kind = 'roster_changed' and body like '%10 April%'),
+  0::bigint,
+  'A draft duty tells nobody'
+);
+
+-- The resident who offered leaves: the request goes back to the house.
+select pg_temp.ask_cover('53000000-0000-4000-8000-000000000002');
+select pg_temp.as_account('72000000-0000-4000-8000-00000000000b', format(
+  'select public.offer_cover(%L)', pg_temp.live_cover('53000000-0000-4000-8000-000000000002')));
+update public.people set active = false, deactivated_at = now() where id = '62000000-0000-4000-8000-00000000000b';
+select results_eq(
+  $$ select status::text, covered_by_person_id from public.requests
+     where id = pg_temp.live_cover('53000000-0000-4000-8000-000000000002') $$,
+  $$ values ('open', null::uuid) $$,
+  'When the resident who offered leaves, the request is open to the house again'
 );
 
 select * from finish();
