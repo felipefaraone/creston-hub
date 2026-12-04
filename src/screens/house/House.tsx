@@ -251,19 +251,23 @@ function WhoToAsk({ h, me, onContact }: { h: HouseData; me: Me; onContact: (p: P
               ) : undefined
             }
           />
+          {/* Hard boundary 1: how she is never goes through the app. No message, no form, no
+              record: the dean's name and where to find her, nothing to tap. */}
           <Row
             title="Anything about how you are"
             subtitle={
               dean
-                ? `The dean, ${dean.full_name}. She is the college's first responder.`
-                : 'The dean, the college’s first responder.'
+                ? `Talk to the dean, ${dean.full_name}, in person. Nothing about it goes through this app.`
+                : 'Talk to the dean in person. Nothing about it goes through this app.'
             }
+          />
+          <Row
+            title="An emergency"
+            subtitle="Police, fire or ambulance. Call 000 straight away."
             action={
-              dean ? (
-                <button type="button" className={state} onClick={() => onContact(dean)}>
-                  Contact
-                </button>
-              ) : undefined
+              <a className={state} href="tel:000">
+                Call 000
+              </a>
             }
           />
           <Row

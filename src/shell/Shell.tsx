@@ -202,7 +202,7 @@ export function Shell({ client, me, screens, onSignOut, fallback, top, notificat
       <div className="flex min-h-dvh flex-col desktop:flex-row">
         <aside
           aria-label="Side bar"
-          className="sticky top-0 hidden h-dvh w-side flex-none flex-col border-r border-rule bg-paper px-3 pt-5 pb-[14px] desktop:flex"
+          className="sticky top-0 hidden h-dvh w-side flex-none flex-col border-r border-rule bg-paper px-3 pt-5 pb-[14px] desktop:flex print:hidden"
         >
           <div className="flex items-center justify-between gap-2 px-2 pb-5">
             <Lockup big />
@@ -228,7 +228,7 @@ export function Shell({ client, me, screens, onSignOut, fallback, top, notificat
         </aside>
 
         <div className="flex min-w-0 flex-1 flex-col">
-          <header className="sticky top-0 z-20 flex items-center gap-[10px] border-b border-rule bg-paper px-[14px] py-[9px] desktop:hidden">
+          <header className="sticky top-0 z-20 flex items-center gap-[10px] border-b border-rule bg-paper px-[14px] py-[9px] desktop:hidden print:hidden">
             <Lockup />
             <div className="flex-1" />
             {bell}
@@ -268,7 +268,7 @@ export function Shell({ client, me, screens, onSignOut, fallback, top, notificat
         {tabs.length > 0 && (
           <nav
             aria-label="Tabs"
-            className="fixed inset-x-0 bottom-0 z-20 flex border-t border-rule bg-paper pb-[env(safe-area-inset-bottom)] desktop:hidden"
+            className="fixed inset-x-0 bottom-0 z-20 flex border-t border-rule bg-paper pb-[env(safe-area-inset-bottom)] desktop:hidden print:hidden"
           >
             {tabs.map((t) => {
               const on = current?.key === t.key;

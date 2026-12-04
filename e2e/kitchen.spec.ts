@@ -127,3 +127,19 @@ test('the cook has Today, This week and the Calendar, and nothing to add there',
   await expect(page.getByRole('heading', { name: "The kitchen's month." })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Add a feast day' })).toHaveCount(0);
 });
+
+test('the kitchen can print the day: counts and names on paper, no menus or search', async ({ page }) => {
+  await openAs(page, COOK, kitchenDb(), '/today');
+  await page.evaluate(() => {
+    (window as unknown as { printed: number }).printed = 0;
+    window.print = () => {
+      (window as unknown as { printed: number }).printed++;
+    };
+  });
+  await page.getByRole('button', { name: 'Print this day' }).click();
+  expect(await page.evaluate(() => (window as unknown as { printed: number }).printed)).toBe(1);
+  await page.emulateMedia({ media: 'print' });
+  await expect(page.getByRole('table', { name: /Names for/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Print this day' })).toBeHidden();
+  await expect(page.getByRole('group', { name: 'Which day' })).toBeHidden();
+});

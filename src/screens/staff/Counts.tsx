@@ -179,7 +179,7 @@ export function NamesTable({
   return (
     <>
       {onPick && (
-        <div className="mt-gin flex flex-wrap items-center gap-2">
+        <div className="mt-gin flex flex-wrap items-center gap-2 print:hidden">
           <input
             aria-label="Find a resident"
             placeholder="Find a resident"
@@ -192,7 +192,7 @@ export function NamesTable({
           </Chip>
         </div>
       )}
-      <div className="mt-gin overflow-x-auto rounded-card border border-rule bg-paper">
+      <div className="mt-gin overflow-x-auto rounded-card border border-rule bg-paper print:overflow-visible">
         <table aria-label={`Names for ${niceDay(day)}`} className="w-full table-fixed border-collapse">
           <thead>
             <tr>
@@ -274,5 +274,22 @@ export function NamesTable({
         </table>
       </div>
     </>
+  );
+}
+
+/* A paper copy of the day for the kitchen (M5 review): during the parallel run with Homebook
+   (doc 08, condition 3) the kitchen may want the list on the bench. Prints the counts and the
+   names table only; menus, search and buttons are left off the page. */
+export function PrintDay() {
+  return (
+    <div className="mt-2 flex print:hidden">
+      <button
+        type="button"
+        onClick={() => window.print()}
+        className="inline-flex min-h-tap-sm items-center rounded-control border border-rule bg-paper px-[13px] text-t4 font-semibold text-body"
+      >
+        Print this day
+      </button>
+    </div>
   );
 }
