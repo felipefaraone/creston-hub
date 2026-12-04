@@ -74,8 +74,8 @@ test('once push is set up she can turn it on for this phone', async ({ page }, i
   test.skip(info.project.name === 'phone-webkit', 'iPhone in a browser tab sees the install step instead');
   const db = profileDb();
   db.tables.settings = [...db.tables.settings!, { key: 'push.vapid_public_key', value: 'B'.padEnd(87, 'A') }];
-  // Headless browsers start with notifications denied; a phone asks her.
-  await page.context().grantPermissions(['notifications']);
+  // Headless browsers report notifications as denied whatever is granted; a phone has not asked her yet.
+  await page.addInitScript(() => Object.defineProperty(Notification, 'permission', { get: () => 'default' }));
   await openAt(page, db, '/profile');
   await expect(page.getByRole('region', { name: 'This phone' })).toContainText(
     'This phone does not get your notifications yet.',
