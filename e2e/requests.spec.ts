@@ -226,3 +226,17 @@ test('housekeeping sees the photo through a short lived private link', async ({ 
     page.getByRole('dialog').getByRole('img', { name: 'Photo sent with the report' }),
   ).toHaveAttribute('src', /object\/sign\/request-photos\/x\?token=t/);
 });
+
+test('if a screen fails while drawing, she sees a plain message instead of a blank app', async ({ page }) => {
+  // A request of a kind this version does not know makes the window fail to draw.
+  const odd = request({ id: 'r-odd', kind: 'not-a-kind', subject: 'Odd' });
+  await openAs(page, dutyDb({ requests: [odd] }), OFFICE, '/requests');
+  await page.getByRole('button', { name: /Odd/ }).click();
+  await expect(page.getByRole('alert')).toContainText('Something went wrong.');
+  await page
+    .getByRole('navigation', { name: /Main|Tabs/ })
+    .locator('visible=true')
+    .getByRole('button', { name: 'Schedule' })
+    .click();
+  await expect(page.getByRole('table', { name: 'Roster' })).toBeVisible();
+});

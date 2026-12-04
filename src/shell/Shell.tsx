@@ -3,6 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import crest from '../assets/crest.png';
 import { Icon } from '../components/Icon.tsx';
 import { ToastProvider } from '../components/Toast.tsx';
+import { ErrorBoundary } from '../components/ErrorBoundary.tsx';
 import { initials, type Me } from '../auth/me.ts';
 import type { ScreenProps } from '../screens/registry.ts';
 import { KIND_LABEL, tabForPath, visibleTabs, type Tab } from './tabs.ts';
@@ -216,7 +217,9 @@ export function Shell({ client, me, screens, onSignOut, fallback, top, notificat
           >
             <div className={`mx-auto ${wide ? 'max-w-col-wide' : 'max-w-col'}`}>
               {top && <div className="mb-6 empty:hidden *:mt-0">{top}</div>}
-              {Screen ? <Screen client={client} me={me} /> : fallback}
+              <ErrorBoundary resetKey={path}>
+                {Screen ? <Screen client={client} me={me} /> : fallback}
+              </ErrorBoundary>
             </div>
           </main>
         </div>
