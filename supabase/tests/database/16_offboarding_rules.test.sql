@@ -4,7 +4,7 @@
 -- dependence on her session ending.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(14);
+select plan(17);
 
 -- Invented rows for the access tests. Never real Creston data.
 -- Copied into every generated access test file by scripts/rls/generate.ts (do not edit the copies).
@@ -315,6 +315,24 @@ select is((select count(*) from public.laundry_bookings where person_id = '10000
   'Deactivating a resident frees her laundry slots');
 select is((select count(*) from public.push_subscriptions where account_id = '20000000-0000-4000-8000-000000000002'), 0::bigint,
   'Deactivating a resident stops notifications to her devices');
+
+-- Review L3 (M3): once she has left, housekeeping and the cook stop reading her meal rows; the
+-- office keeps them for the retention period.
+select is(
+  pg_temp.count_as('20000000-0000-4000-8000-000000000005', $$select (select count(*) from public.absences where person_id = '10000000-0000-4000-8000-000000000002')
+    + (select count(*) from public.meal_overrides where person_id = '10000000-0000-4000-8000-000000000002')
+    + (select count(*) from public.meal_patterns where person_id = '10000000-0000-4000-8000-000000000002')
+    + (select count(*) from public.guest_meals where host_person_id = '10000000-0000-4000-8000-000000000002')$$),
+  0::bigint, 'Housekeeping no longer reads the away dates, meals or guests of someone who has left');
+select is(
+  pg_temp.count_as('20000000-0000-4000-8000-000000000006', $$select (select count(*) from public.meal_patterns where person_id = '10000000-0000-4000-8000-000000000002')
+    + (select count(*) from public.guest_meals where host_person_id = '10000000-0000-4000-8000-000000000002')$$),
+  0::bigint, 'The cook no longer reads the usual week or guests of someone who has left');
+select ok(
+  pg_temp.count_as('20000000-0000-4000-8000-000000000004', $$select (select count(*) from public.absences where person_id = '10000000-0000-4000-8000-000000000002')
+    + (select count(*) from public.meal_overrides where person_id = '10000000-0000-4000-8000-000000000002')
+    + (select count(*) from public.meal_patterns where person_id = '10000000-0000-4000-8000-000000000002')$$) >= 2,
+  'The office still reads them, for the retention period');
 
 delete from public.accounts where id = '20000000-0000-4000-8000-000000000007';
 select is(pg_temp.count_as('20000000-0000-4000-8000-000000000007', 'select count(*) from public.events'), 0::bigint,

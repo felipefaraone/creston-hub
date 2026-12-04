@@ -3,7 +3,7 @@
 -- All rows are invented.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(13);
+select plan(14);
 
 insert into auth.users (id) values
   ('71000000-0000-4000-8000-00000000000a'), ('71000000-0000-4000-8000-00000000000b'),
@@ -115,9 +115,14 @@ select is_empty(
   'A change with no one signed in (a job, a migration) tells nobody'
 );
 
-select pg_temp.as_account('71000000-0000-4000-8000-00000000000f', $$
-  insert into public.meal_overrides (person_id, on_date, meal, eating, variant)
-  values ('61000000-0000-4000-8000-00000000000c', '2027-03-03', 'dinner', false, null) $$);
+-- Since M3 (review L3) housekeeping cannot change the meals of someone who has left at all.
+select throws_ok(
+  $$ select pg_temp.as_account('71000000-0000-4000-8000-00000000000f', $q$
+       insert into public.meal_overrides (person_id, on_date, meal, eating, variant)
+       values ('61000000-0000-4000-8000-00000000000c', '2027-03-03', 'dinner', false, null) $q$) $$,
+  '42501', null,
+  'Housekeeping cannot change the meals of someone who has left'
+);
 
 select is_empty(
   $$ select 1 from public.notifications where account_id = '71000000-0000-4000-8000-00000000000c' $$,

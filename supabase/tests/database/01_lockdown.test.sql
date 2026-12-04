@@ -29,8 +29,8 @@ select set_eq(
      where p.pronamespace = 'public'::regnamespace
        and has_function_privilege('authenticated', p.oid, 'EXECUTE') $$,
   array['set_my_usual_week', 'set_away', 'cancel_away', 'invite_member', 'cancel_invitation',
-        'ask_for_guest', 'kitchen_marks', 'kitchen_residents'],
-  'Only the usual week, away, guest, kitchen and invitation functions can be called from the browser'
+        'ask_for_guest', 'kitchen_marks', 'kitchen_residents', 'offer_cover', 'confirm_cover'],
+  'Only the usual week, away, guest, kitchen, cover and invitation functions can be called from the browser'
 );
 
 select ok(
