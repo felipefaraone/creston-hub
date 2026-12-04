@@ -14,6 +14,8 @@ export type Me = {
   fullName: string;
   nickname: string | null;
   corridor: Corridor | null;
+  /** Her approved photo, if any (M5). */
+  photoPath?: string | null;
 };
 
 type Row = {
@@ -23,11 +25,13 @@ type Row = {
     id?: string;
     full_name: string;
     nickname: string | null;
+    photo_path?: string | null;
     corridor?: Corridor | null;
   } | null;
 };
 
-export const ME_SELECT = 'id, kind, person:people(id, full_name, nickname, corridor:corridors(name, colour))';
+export const ME_SELECT =
+  'id, kind, person:people(id, full_name, nickname, photo_path, corridor:corridors(name, colour))';
 
 /** null: no readable login row (left, or not set up). Throws when it could not be checked. */
 export async function loadMe(client: SupabaseClient, userId: string): Promise<Me | null> {
@@ -42,6 +46,7 @@ export async function loadMe(client: SupabaseClient, userId: string): Promise<Me
     fullName: row.person?.full_name ?? 'House Committee',
     nickname: row.person?.nickname ?? null,
     corridor: row.person?.corridor ?? null,
+    photoPath: row.person?.photo_path ?? null,
   };
 }
 

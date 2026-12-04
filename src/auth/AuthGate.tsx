@@ -9,6 +9,7 @@ import { useInstallOffer } from '../pwa/useInstallOffer.ts';
 import { turnPushOff } from '../pwa/push.ts';
 import type { InstallOffer } from '../pwa/device.ts';
 import { loadMe, type Me } from './me.ts';
+import { setFaceClient } from '../lib/faces.ts';
 import { Shell } from '../shell/Shell.tsx';
 import { KIND_LABEL } from '../shell/tabs.ts';
 import { SCREENS } from '../screens/registry.ts';
@@ -55,6 +56,12 @@ function SignedIn({
   // undefined while loading; null when there is truly no login row; 'error' when it could not be checked.
   const [me, setMe] = useState<Me | null | 'error' | undefined>(undefined);
   const [attempt, setAttempt] = useState(0);
+
+  // Photos load through this signed in client, and are forgotten when she signs out.
+  useEffect(() => {
+    setFaceClient(client);
+    return () => setFaceClient(null);
+  }, [client, session.user.id]);
 
   useEffect(() => {
     let live = true;

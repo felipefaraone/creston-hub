@@ -112,7 +112,7 @@ select is_empty(
   $$ select 1 from private.photos_to_remove() where name like '%4.jpg' $$,
   'A photo on a request closed less than three months ago stays'
 );
-select private.photos_removed(array['75000000-0000-4000-8000-00000000000a/00000000-0000-4000-8000-000000000003.jpg']);
+select private.photos_removed('request-photos', array['75000000-0000-4000-8000-00000000000a/00000000-0000-4000-8000-000000000003.jpg']);
 select is(
   (select photo_path from public.requests where subject = 'Test closed long ago'), null,
   'Once the file is gone, the request forgets its photo'

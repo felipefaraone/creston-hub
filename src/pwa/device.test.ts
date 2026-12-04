@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { installOffer, iphoneSharePlace, isStandalone, phoneKind } from './device.ts';
+import { appleNeedsHomeScreen, installOffer, iphoneSharePlace, isStandalone, phoneKind } from './device.ts';
 import { manifest, THEME_GREEN } from './manifest.ts';
 import { readFileSync } from 'node:fs';
 
@@ -98,5 +98,17 @@ describe('where the Share button is on an iPhone', () => {
   it('Safari: at the bottom or in the three dots menu; Chrome: at the top right', () => {
     expect(iphoneSharePlace(UA.iphone)).toBe('at the bottom of Safari or in the three dots menu');
     expect(iphoneSharePlace(UA.iphoneChrome)).toBe('at the top right of Chrome, next to the address');
+  });
+
+  it('Apple devices need the home screen for notifications, iPads in desktop mode included', () => {
+    expect(appleNeedsHomeScreen('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)', 5)).toBe(true);
+    expect(appleNeedsHomeScreen('Mozilla/5.0 (iPad; CPU OS 18_0 like Mac OS X)', 5)).toBe(true);
+    expect(appleNeedsHomeScreen('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Safari/605.1.15', 5)).toBe(
+      true,
+    );
+    expect(appleNeedsHomeScreen('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Safari/605.1.15', 0)).toBe(
+      false,
+    );
+    expect(appleNeedsHomeScreen('Mozilla/5.0 (Linux; Android 14; Pixel 8) Mobile', 5)).toBe(false);
   });
 });

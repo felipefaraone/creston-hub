@@ -11,6 +11,7 @@ import { isTime } from '../../../lib/time.ts';
 import { clockWords, longDate, niceDay } from '../../../lib/dates.ts';
 import { addDays, dayIn, wallTime, type Day } from '../../../lib/meals.ts';
 import { must, type StaffData } from './data.ts';
+import { GoogleCalendar } from './GoogleCalendar.tsx';
 import type { Guide, HouseEvent } from '../../house/houseData.ts';
 
 /* Guides, events and house rules for staff (prototype `GuideEditor`, `StaffEvents`, `EventEditor`,
@@ -212,6 +213,7 @@ export function EventsAdmin({
       <Buttons className="mt-gin">
         <Button onClick={() => edit.show('new')}>Put on an event</Button>
       </Buttons>
+      <GoogleCalendar client={client} zone={s.zone} run={run} busy={busy} />
       <Group title="Coming up">
         {s.events.length === 0 ? (
           <p className="m-0 text-t4 text-mute">Nothing on yet.</p>
@@ -226,7 +228,7 @@ export function EventsAdmin({
                   .join(' ')}
                 title={e.title}
                 subtitle={[
-                  clockWords(hm(e.starts_at)),
+                  e.all_day ? 'All day' : clockWords(hm(e.starts_at)),
                   e.location,
                   e.rsvp_required ? `${coming(e)} going` : null,
                   e.source !== 'app' ? 'from Google Calendar' : null,

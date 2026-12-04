@@ -2,6 +2,8 @@ import { useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { Button, Buttons, Chip, fieldClass, Hint, Label, Note, Seg } from '../../../components/Controls.tsx';
 import { Card, Row } from '../../../components/Row.tsx';
+import { Group } from '../../../components/Group.tsx';
+import { Face } from '../../../components/Face.tsx';
 import { Sheet } from '../../../components/Sheet.tsx';
 import { useSheet } from '../../../components/useSheet.ts';
 import { DIETS, KIND_WORD, must, type StaffData } from './data.ts';
@@ -68,6 +70,7 @@ export function PeopleAdmin({
         <Button onClick={() => invite.show('new')}>Invite someone</Button>
       </Buttons>
       {!committee && <Hint>The House Committee login has not been invited yet.</Hint>}
+      {s.photos.length > 0 && <PhotosToApprove client={client} s={s} run={run} busy={busy} />}
       <div className="mt-gin">
         <Seg
           label="People"
@@ -88,6 +91,7 @@ export function PeopleAdmin({
             {list.map((p) => (
               <Row
                 key={p.id}
+                lead={<Face name={p.full_name} path={p.photo_path} colour={colourOf(s, p)} />}
                 title={p.full_name}
                 subtitle={line(p)}
                 chevron
@@ -406,5 +410,84 @@ function PersonEditor({
         </>
       )}
     </>
+  );
+}
+
+const CORRIDOR_COLOUR: Record<string, string> = {
+  yellow: 'var(--color-yellow)',
+  red: 'var(--color-red)',
+  blue: 'var(--color-blue)',
+};
+
+function colourOf(s: StaffData, p: Person): string {
+  const c = s.corridors.find((x) => x.id === p.corridor_id);
+  return c ? (CORRIDOR_COLOUR[c.colour] ?? 'var(--color-ink)') : 'var(--color-ink)';
+}
+
+/* Photos waiting for the office (M5). Yes puts it up for the house at once; no leaves her photo
+   as it was. Either way the file she sent is removed by the nightly cleanup once it is not used. */
+function PhotosToApprove({
+  client,
+  s,
+  run,
+  busy,
+}: {
+  client: SupabaseClient;
+  s: StaffData;
+  run: Run;
+  busy: boolean;
+}) {
+  return (
+    <Group title="Photos to approve">
+      <Card>
+        {s.photos.map((q) => {
+          const p = s.people.find((x) => x.id === q.person_id);
+          const name = p?.full_name ?? 'Someone';
+          return (
+            <div
+              key={q.id}
+              className="flex items-center gap-[13px] border-b border-line px-[15px] py-[13px] last:border-b-0"
+            >
+              <Face name={name} path={q.storage_path} size={72} />
+              <div className="min-w-0 flex-1">
+                <div className="truncate text-t3 font-semibold">{name}</div>
+                <div className="mt-[3px] text-t4 text-mute">
+                  A clear face, and nothing you would not hang in the hall.
+                </div>
+                <Buttons className="mt-2">
+                  <Button
+                    tiny
+                    disabled={busy}
+                    aria-label={`Approve the photo of ${name}`}
+                    onClick={() =>
+                      void run(
+                        async () => must(await client.rpc('review_photo', { queued: q.id, approve: true })),
+                        'Approved. The house sees it now.',
+                      )
+                    }
+                  >
+                    Approve
+                  </Button>
+                  <Button
+                    tiny
+                    kind="quiet"
+                    disabled={busy}
+                    aria-label={`Do not use the photo of ${name}`}
+                    onClick={() =>
+                      void run(
+                        async () => must(await client.rpc('review_photo', { queued: q.id, approve: false })),
+                        'Not used. Tell her why, if it helps.',
+                      )
+                    }
+                  >
+                    Not this one
+                  </Button>
+                </Buttons>
+              </div>
+            </div>
+          );
+        })}
+      </Card>
+    </Group>
   );
 }

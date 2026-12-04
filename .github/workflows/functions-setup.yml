@@ -2,8 +2,8 @@
 #
 # Makes a new pair of Web Push keys and a shared secret for the database jobs, and puts them where
 # they belong: the private key and the secret in Supabase only (function secrets and Vault), the
-# public key in settings so phones can subscribe. Deploys both functions (send-push,
-# clean-photos). Nothing is printed, written to the repository, or passed through a chat
+# public key in settings so phones can subscribe. Deploys the functions (send-push,
+# clean-photos, pull-calendar). Nothing is printed, written to the repository, or passed through a chat
 # (doc 14). Running it again replaces the keys; phones then need to turn notifications on again.
 name: Functions setup
 
@@ -104,4 +104,5 @@ jobs:
             "JOBS_SECRET=$CRON_SECRET" "VAPID_SUBJECT=mailto:no-reply@hub.crestoncollege.edu.au"
           supabase functions deploy send-push --project-ref "$PROJECT_REF" --no-verify-jwt
           supabase functions deploy clean-photos --project-ref "$PROJECT_REF" --no-verify-jwt
+          supabase functions deploy pull-calendar --project-ref "$PROJECT_REF" --no-verify-jwt
           echo "Done. Phones can now turn notifications on from Profile; photo cleanup runs each night."

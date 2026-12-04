@@ -35,6 +35,6 @@ Every member check also requires the person to be active: someone who has left r
 | `notifications` (notifications) | read own, change own | read own, change own | read own, change own | read own, change own | read own, change own |
 | `notification_prefs` (notification switches) | read own, add own, change own, remove own | read own, add own, change own, remove own | read own, add own, change own, remove own | read own, add own, change own, remove own | read own, add own, change own, remove own |
 | `push_subscriptions` (devices for notifications) | read own, add own, remove own | read own, add own, remove own | read own, add own, remove own | read own, add own, remove own | read own, add own, remove own |
-| `photo_queue` (photo approvals) | read own, add own | read all, add own, change all | read own, add own | read own, add own | nothing |
+| `photo_queue` (photo approvals) | read own | read all | read own | read own | nothing |
 | `audit_log` (audit log entries) | nothing | read all | nothing | nothing | nothing |
 | `invitations` (invitations) | nothing | read all | nothing | nothing | nothing |

@@ -33,7 +33,7 @@ export default defineConfig({
     target: ['es2022', 'safari16.4', 'chrome111', 'firefox128'],
   },
   test: {
-    include: ['src/**/*.test.ts', 'scripts/**/*.test.ts'],
+    include: ['src/**/*.test.ts', 'scripts/**/*.test.ts', 'supabase/functions/**/*.test.ts'],
     environment: 'node',
   },
 });

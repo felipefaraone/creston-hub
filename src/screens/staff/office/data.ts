@@ -43,6 +43,8 @@ export type StaffData = {
   rsvps: Rsvp[];
   ticks: { guide_id: string; person_id: string }[];
   settings: Setting[];
+  /** Photos waiting for the office (M5). Empty for anyone but the office. */
+  photos: { id: string; person_id: string; storage_path: string; submitted_at: string }[];
 };
 
 const rows = <T>(q: { data: unknown; error: unknown }): T[] =>
@@ -70,10 +72,11 @@ export async function loadStaff(client: SupabaseClient): Promise<StaffData> {
     events,
     rsvps,
     ticks,
+    photos,
   ] = await Promise.all([
     client
       .from('people')
-      .select('id, full_name, nickname, active, corridor_id, birthday_day, birthday_month')
+      .select('id, full_name, nickname, active, corridor_id, birthday_day, birthday_month, photo_path')
       .order('full_name'),
     client.from('accounts').select('id, kind, person_id'),
     client.from('person_details').select('person_id, email, mobile, room'),
@@ -92,11 +95,16 @@ export async function loadStaff(client: SupabaseClient): Promise<StaffData> {
       .order('published_at', { ascending: false }),
     client
       .from('events')
-      .select('id, title, details, location, starts_at, ends_at, rsvp_required, source, created_by')
+      .select('id, title, details, location, starts_at, ends_at, all_day, rsvp_required, source, created_by')
       .gte('starts_at', new Date(Date.now() - 7 * 86400000).toISOString())
       .order('starts_at'),
     client.from('rsvps').select('event_id, person_id, response'),
     client.from('guide_ticks').select('guide_id, person_id'),
+    client
+      .from('photo_queue')
+      .select('id, person_id, storage_path, submitted_at')
+      .eq('status', 'pending')
+      .order('submitted_at'),
   ]);
   return {
     today,
@@ -115,6 +123,7 @@ export async function loadStaff(client: SupabaseClient): Promise<StaffData> {
     events: rows(events),
     rsvps: rows(rsvps),
     ticks: rows(ticks),
+    photos: rows(photos),
   };
 }
 

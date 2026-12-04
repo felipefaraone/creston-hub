@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { ScreenProps } from './registry.ts';
 import { Button, Buttons, Chip, fieldClass, Hint, Label, Title } from '../components/Controls.tsx';
@@ -8,13 +8,20 @@ import { useRun } from './resident/useRun.ts';
 import { DIETS, must, staffRefusal } from './staff/office/data.ts';
 import { auMobile } from '../lib/phone.ts';
 import { pushState, turnPushOff, turnPushOn, type PushState } from '../pwa/push.ts';
+import { Face } from '../components/Face.tsx';
+import { Cropper, FRAME } from '../components/Cropper.tsx';
+import { Sheet } from '../components/Sheet.tsx';
+import { cropToJpeg, type Crop } from '../lib/crop.ts';
+import { FACE_BUCKET, forgetFace } from '../lib/faces.ts';
 
 /* Profile (prototype `Profile`; 003 §5): her full name and email are the college record and the
    login, so they are read only; she sets what people call her, her mobile and her birthday (day
    and month only, doc 05 §7). Notifications: seven always on, three she can switch off (doc 16).
-   Her photo, with office approval, arrives with the cropper. */
+   Her photo (M5): she crops it on the phone, the office approves it, she can take it down. */
 
 type Mine = {
+  photo_path: string | null;
+  waiting_photo: string | null;
   nickname: string | null;
   birthday_day: number | null;
   birthday_month: number | null;
@@ -43,14 +50,17 @@ const ALWAYS = [
 const show = (m: string | null) => (m ? `0${m.slice(3, 6)} ${m.slice(6, 9)} ${m.slice(9)}` : '');
 
 async function loadMine(client: SupabaseClient, personId: string | null, accountId: string): Promise<Mine> {
-  const [p, d, diets, prefs] = await Promise.all([
+  const [p, q, d, diets, prefs] = await Promise.all([
     personId
       ? client
           .from('people')
-          .select('nickname, birthday_day, birthday_month')
+          .select('nickname, birthday_day, birthday_month, photo_path')
           .eq('id', personId)
           .maybeSingle()
       : Promise.resolve({ data: null, error: null }),
+    personId
+      ? client.from('photo_queue').select('storage_path').eq('person_id', personId).eq('status', 'pending')
+      : Promise.resolve({ data: [], error: null }),
     personId
       ? client.from('person_details').select('email, mobile').eq('person_id', personId).maybeSingle()
       : Promise.resolve({ data: null, error: null }),
@@ -59,10 +69,12 @@ async function loadMine(client: SupabaseClient, personId: string | null, account
       : Promise.resolve({ data: [], error: null }),
     client.from('notification_prefs').select('kind, enabled').eq('account_id', accountId),
   ]);
-  for (const q of [p, d, diets, prefs]) if (q.error) throw q.error;
+  for (const r of [p, q, d, diets, prefs]) if (r.error) throw r.error;
   const pd = (p.data ?? {}) as Partial<Mine>;
   const dd = (d.data ?? {}) as Partial<Mine>;
   return {
+    photo_path: pd.photo_path ?? null,
+    waiting_photo: ((q.data ?? []) as { storage_path: string }[])[0]?.storage_path ?? null,
     nickname: pd.nickname ?? null,
     birthday_day: pd.birthday_day ?? null,
     birthday_month: pd.birthday_month ?? null,
@@ -105,6 +117,9 @@ export function Profile({ client, me }: ScreenProps) {
         title={me.fullName}
         lede="Your name and email are the college record. Ask the office to change them."
       />
+      {me.personId && (
+        <Photo client={client} personId={me.personId} name={me.fullName} mine={mine} run={run} busy={busy} />
+      )}
       {me.personId && (
         <Details
           key={`${mine.nickname}${mine.mobile}${mine.birthday_day}`}
@@ -272,7 +287,7 @@ function Details({
 const PHONE_WORDS: Record<PushState, string> = {
   unsupported: 'This browser cannot show notifications. Everything still waits under the bell.',
   'install-first':
-    'On iPhone, add Creston Hub to your home screen first, then turn notifications on from there.',
+    'On iPhone and iPad, add Creston Hub to your home screen first, then turn notifications on from there.',
   'not-set-up': 'Notifications to phones are not switched on yet. Everything waits under the bell.',
   blocked: "Notifications are blocked in this phone's settings. Allow them for Creston Hub there.",
   on: 'This phone gets your notifications.',
@@ -327,6 +342,125 @@ function ThisPhone({ client }: { client: SupabaseClient }) {
           }
         />
       </Card>
+    </Group>
+  );
+}
+
+function Photo({
+  client,
+  personId,
+  name,
+  mine,
+  run,
+  busy,
+}: {
+  client: SupabaseClient;
+  personId: string;
+  name: string;
+  mine: Mine;
+  run: (w: () => Promise<unknown>, d?: string) => Promise<boolean>;
+  busy: boolean;
+}) {
+  const input = useRef<HTMLInputElement>(null);
+  const [picked, setPicked] = useState<{ url: string; bitmap: ImageBitmap } | null>(null);
+  const [crop, setCrop] = useState<Crop>({ zoom: 1, x: 0, y: 0 });
+  const [unreadable, setUnreadable] = useState(false);
+  const close = () => {
+    if (picked) {
+      URL.revokeObjectURL(picked.url);
+      picked.bitmap.close();
+    }
+    setPicked(null);
+  };
+  const choose = async (file: File | undefined) => {
+    if (!file) return;
+    setUnreadable(false);
+    try {
+      const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
+      setCrop({ zoom: 1, x: 0, y: 0 });
+      setPicked({ url: URL.createObjectURL(file), bitmap });
+    } catch {
+      setUnreadable(true);
+    }
+  };
+  const shown = mine.waiting_photo ?? mine.photo_path;
+  const status = mine.waiting_photo
+    ? 'Waiting for the office. The house sees it once they say yes.'
+    : mine.photo_path
+      ? 'The house sees this next to your name.'
+      : 'No photo yet. The house sees your initials.';
+  return (
+    <Group title="Your photo">
+      <Card>
+        <Row
+          lead={<Face name={name} path={shown} size={56} />}
+          title={mine.waiting_photo ? 'Waiting for the office' : mine.photo_path ? 'Your photo' : 'No photo'}
+          subtitle={status}
+        />
+      </Card>
+      <input
+        ref={input}
+        type="file"
+        accept="image/*"
+        aria-label="Choose a photo"
+        className="hidden"
+        onChange={(e) => {
+          void choose(e.target.files?.[0]);
+          e.target.value = '';
+        }}
+      />
+      <Buttons className="mt-2">
+        <Button kind="quiet" disabled={busy} onClick={() => input.current?.click()}>
+          {shown ? 'Choose another photo' : 'Choose a photo'}
+        </Button>
+        {shown && (
+          <Button
+            kind="quiet"
+            disabled={busy}
+            onClick={() =>
+              void run(async () => {
+                must(await client.rpc('remove_my_photo'));
+                if (mine.photo_path) forgetFace(mine.photo_path);
+              }, 'Taken down.')
+            }
+          >
+            Take it down
+          </Button>
+        )}
+      </Buttons>
+      {unreadable && <Hint>That photo could not be opened. Try a JPEG or a screenshot of it.</Hint>}
+      <Sheet open={!!picked} title="Your photo" onClose={close}>
+        {picked && (
+          <>
+            <Cropper
+              src={picked.url}
+              width={picked.bitmap.width}
+              height={picked.bitmap.height}
+              crop={crop}
+              onChange={setCrop}
+            />
+            <Hint>Your face, clearly. The office looks at it before the house does.</Hint>
+            <Buttons className="mt-4">
+              <Button
+                disabled={busy}
+                onClick={() =>
+                  void run(async () => {
+                    const blob = await cropToJpeg(picked.bitmap, crop, FRAME);
+                    const path = `${personId}/${crypto.randomUUID()}.jpg`;
+                    const up = await client.storage
+                      .from(FACE_BUCKET)
+                      .upload(path, blob, { contentType: 'image/jpeg', cacheControl: '3600' });
+                    if (up.error) throw up.error;
+                    must(await client.rpc('submit_my_photo', { path }));
+                  }, 'Sent to the office.').then((ok) => ok && close())
+                }
+              >
+                Send to the office
+              </Button>
+            </Buttons>
+          </>
+        )}
+      </Sheet>
     </Group>
   );
 }

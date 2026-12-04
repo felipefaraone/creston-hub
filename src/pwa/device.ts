@@ -14,6 +14,14 @@ export function phoneKind(userAgent: string): Phone | null {
   return null;
 }
 
+/** iPhone or iPad: Apple sends notifications only to an app added to the home screen (iOS 16.4
+    and later). An iPad in desktop mode calls itself a Mac, but a Mac has no touch screen. The
+    install card stays on phones only (I2); this decides what Profile says about notifications. */
+export function appleNeedsHomeScreen(userAgent: string, maxTouchPoints: number): boolean {
+  if (/iPhone|iPod|iPad/.test(userAgent)) return true;
+  return /Macintosh/.test(userAgent) && maxTouchPoints > 1;
+}
+
 /** True when the app was opened from its home screen icon rather than in a browser tab. */
 export function isStandalone(win: Pick<Window, 'matchMedia' | 'navigator'>): boolean {
   if (win.matchMedia('(display-mode: standalone)').matches) return true;

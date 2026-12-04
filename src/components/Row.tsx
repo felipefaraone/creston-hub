@@ -17,6 +17,8 @@ type RowProps = {
   stripe?: string;
   /** Time or short label shown before the title, in mono. */
   at?: string;
+  /** A face or another small picture before the title. */
+  lead?: ReactNode;
   /** Short mono text on the right, such as a date. */
   meta?: string;
   /** A button or status chip. Always rendered 124px wide. */
@@ -29,7 +31,7 @@ type RowProps = {
 const base =
   'flex w-full min-h-row items-start gap-[13px] border-0 border-b border-line bg-transparent px-[15px] py-[13px] text-left text-inherit last:border-b-0';
 
-export function Row({ title, subtitle, stripe, at, meta, action, chevron, onClick }: RowProps) {
+export function Row({ title, subtitle, stripe, at, lead, meta, action, chevron, onClick }: RowProps) {
   const content = (
     <>
       {stripe && (
@@ -40,6 +42,7 @@ export function Row({ title, subtitle, stripe, at, meta, action, chevron, onClic
         />
       )}
       {at && <span className="min-w-12 flex-none pt-px font-mono text-t4 font-semibold">{at}</span>}
+      {lead && <span className="flex-none self-center">{lead}</span>}
       <span className="min-w-0 flex-1">
         <span data-row-title className="block truncate text-t3 font-semibold tracking-[-0.012em]">
           {title}

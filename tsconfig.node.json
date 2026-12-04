@@ -17,5 +17,5 @@
     "noUnusedParameters": true,
     "noUncheckedIndexedAccess": true
   },
-  "include": ["vite.config.ts", "playwright.config.ts", "e2e", "src/**/*.test.ts", "scripts/**/*.ts"]
+  "include": ["vite.config.ts", "playwright.config.ts", "e2e", "src/**/*.test.ts", "scripts/**/*.ts", "supabase/functions/pull-calendar/parse.ts", "supabase/functions/**/*.test.ts"]
 }

@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { isStandalone, phoneKind } from './device.ts';
+import { appleNeedsHomeScreen, isStandalone } from './device.ts';
 
 /* Push on this phone (M5). She turns it on herself from Profile; the browser asks her once.
    On iPhone, push reaches only the app added to the home screen (M1 step 5), so there the switch
@@ -48,7 +48,8 @@ function sameKey(sub: PushSubscription, key: string): boolean {
 }
 
 export async function pushState(client: SupabaseClient): Promise<PushState> {
-  if (phoneKind(navigator.userAgent) === 'iphone' && !isStandalone(window)) return 'install-first';
+  if (appleNeedsHomeScreen(navigator.userAgent, navigator.maxTouchPoints) && !isStandalone(window))
+    return 'install-first';
   if (!pushSupported()) return 'unsupported';
   const key = await publicKey(client);
   if (!key) return 'not-set-up';

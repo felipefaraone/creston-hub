@@ -8,6 +8,14 @@ export type CalItem = {
   end?: Date | null;
   location?: string | null;
   details?: string | null;
+  /** An all day item: the college day it falls on, as YYYY-MM-DD. */
+  day?: string | null;
+};
+
+const nextDay = (d: string) => {
+  const t = new Date(`${d}T00:00:00Z`);
+  t.setUTCDate(t.getUTCDate() + 1);
+  return t.toISOString().slice(0, 10);
 };
 
 const stamp = (d: Date) =>
@@ -26,8 +34,12 @@ export function icsText(items: CalItem[], now: Date = new Date()): string {
       'BEGIN:VEVENT',
       `UID:${it.uid}@creston-hub`,
       `DTSTAMP:${stamp(now)}`,
-      `DTSTART:${stamp(it.start)}`,
-      `DTEND:${stamp(end)}`,
+      ...(it.day
+        ? [
+            `DTSTART;VALUE=DATE:${it.day.replace(/-/g, '')}`,
+            `DTEND;VALUE=DATE:${nextDay(it.day).replace(/-/g, '')}`,
+          ]
+        : [`DTSTART:${stamp(it.start)}`, `DTEND:${stamp(end)}`]),
       `SUMMARY:${text(it.title)}`,
     );
     if (it.location) lines.push(`LOCATION:${text(it.location)}`);

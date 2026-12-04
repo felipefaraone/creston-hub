@@ -13,6 +13,7 @@ export type Person = {
   corridor_id: string | null;
   birthday_day: number | null;
   birthday_month: number | null;
+  photo_path?: string | null;
 };
 export type Account = { id: string; kind: string; person_id: string | null };
 export type Corridor = { id: string; name: string; colour: 'yellow' | 'red' | 'blue' };
@@ -54,6 +55,8 @@ export type HouseEvent = {
   location: string | null;
   starts_at: string;
   ends_at: string | null;
+  /** From Google Calendar only (M5): a whole day, no clock time. */
+  all_day?: boolean;
   rsvp_required: boolean;
   source: string;
   created_by: string | null;
@@ -137,7 +140,7 @@ export async function loadHouseData(client: SupabaseClient, personId: string | n
   ] = await Promise.all([
     client
       .from('people')
-      .select('id, full_name, nickname, active, corridor_id, birthday_day, birthday_month'),
+      .select('id, full_name, nickname, active, corridor_id, birthday_day, birthday_month, photo_path'),
     client.from('accounts').select('id, kind, person_id'),
     client.from('corridors').select('id, name, colour'),
     client.from('roles').select('id, key, label'),
@@ -160,7 +163,7 @@ export async function loadHouseData(client: SupabaseClient, personId: string | n
     client.from('notice_reads').select('notice_id'),
     client
       .from('events')
-      .select('id, title, details, location, starts_at, ends_at, rsvp_required, source, created_by')
+      .select('id, title, details, location, starts_at, ends_at, all_day, rsvp_required, source, created_by')
       .gte('starts_at', `${addDays(monthStart, -7)}T00:00:00Z`)
       .order('starts_at'),
     client.from('rsvps').select('event_id, person_id, response').eq('person_id', own),
