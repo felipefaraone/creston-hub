@@ -449,7 +449,7 @@ function Photo({
                     const path = `${personId}/${crypto.randomUUID()}.jpg`;
                     const up = await client.storage
                       .from(FACE_BUCKET)
-                      .upload(path, blob, { contentType: 'image/jpeg', cacheControl: '3600' });
+                      .upload(path, blob, { contentType: 'image/jpeg', cacheControl: '600' });
                     if (up.error) throw up.error;
                     must(await client.rpc('submit_my_photo', { path }));
                   }, 'Sent to the office.').then((ok) => ok && close())

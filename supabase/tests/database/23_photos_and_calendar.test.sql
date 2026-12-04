@@ -2,7 +2,7 @@
 -- All rows are invented.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(39);
+select plan(46);
 
 insert into auth.users (id) values
   ('76000000-0000-4000-8000-00000000000a'), ('76000000-0000-4000-8000-00000000000b'),
@@ -148,6 +148,24 @@ select results_eq(
   'Cleanup takes replaced, refused and taken down photos'
 );
 
+-- A photo waiting when she leaves is withdrawn, and the office cannot approve it (fresh review B1).
+select pg_temp.attempt('76000000-0000-4000-8000-00000000000b',
+  $$insert into storage.objects (bucket_id, name) values ('profile-photos', '66000000-0000-4000-8000-00000000000b/77777777-7777-4777-8777-777777777777.jpg')$$);
+select pg_temp.attempt('76000000-0000-4000-8000-00000000000b',
+  $$select public.submit_my_photo('66000000-0000-4000-8000-00000000000b/77777777-7777-4777-8777-777777777777.jpg')$$);
+select set_config('request.jwt.claims', '', true);
+update public.people set active = false, deactivated_at = now() where id = '66000000-0000-4000-8000-00000000000b';
+select is((select count(*) from public.photo_queue where person_id = '66000000-0000-4000-8000-00000000000b' and status = 'pending'),
+  0::bigint, 'Leaving withdraws a photo still waiting');
+update public.people set photo_path = '66000000-0000-4000-8000-00000000000b/77777777-7777-4777-8777-777777777777.jpg',
+  deactivated_at = now() - interval '13 months' where id = '66000000-0000-4000-8000-00000000000b';
+select ok(exists (select 1 from private.photos_to_remove() where name like '66000000-0000-4000-8000-00000000000b/%'),
+  'Twelve months after she left, everything in her folder goes, her last photo included');
+select throws_ok(
+  $$ update public.people set photo_path = '66000000-0000-4000-8000-00000000000a/x.jpg' where id = '66000000-0000-4000-8000-00000000000b' $$,
+  '23514', null::text, 'A photo is only ever one from her own folder'
+);
+
 -- ---- calendar ------------------------------------------------------------------------------
 
 \set cal 'https://calendar.google.com/calendar/ical/test%40group.calendar.google.com/private-0123abcd/basic.ics'
@@ -190,6 +208,22 @@ select is(pg_temp.attempt('76000000-0000-4000-8000-00000000000e',
   $$update public.events set title = 'Changed here' where external_uid = 'g1'$$) || ':' ||
   (select title from public.events where external_uid = 'g1'),
   'allowed:Formal dinner, moved', 'Imported events cannot be changed in the app');
+
+-- An import that had to stop early removes nothing (fresh review B2).
+select private.calendar_import('[]'::jsonb, now() - interval '1 day', now() + interval '120 days', false);
+select is((select count(*) from public.events where external_uid = 'g1'), 1::bigint,
+  'When the calendar could not be read in full, nothing leaves the diary');
+select is((select pull_result from private.calendar_feed), '0 events, more not read',
+  'The committee is told some of the calendar was not read');
+-- An id too long to keep is skipped on both sides, never inserted then removed (B4).
+select private.calendar_import(
+  jsonb_build_array(
+    jsonb_build_object('uid', 'g1', 'title', 'Formal dinner, moved', 'starts_at', now() + interval '4 days'),
+    jsonb_build_object('uid', repeat('z', 301), 'title', 'Too long', 'starts_at', now() + interval '5 days')
+  ), now() - interval '1 day', now() + interval '120 days');
+select is((select count(*) from public.events where source = 'google'), 1::bigint,
+  'An event with an id too long to keep is left out, and the import still runs');
+select is((select count(*) from public.events where title = 'Too long'), 0::bigint, 'and nothing half saved');
 
 select is(pg_temp.attempt('76000000-0000-4000-8000-00000000000e', $$select public.set_calendar_address(null)$$),
   'allowed', 'The office can unlink the calendar');

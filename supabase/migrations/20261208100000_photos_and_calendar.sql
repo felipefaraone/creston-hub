@@ -105,7 +105,7 @@ begin
     raise exception 'Only the office reviews photos' using errcode = 'insufficient_privilege';
   end if;
   select * into q from public.photo_queue where id = queued and status = 'pending' for update;
-  if q.id is null then
+  if q.id is null or not exists (select 1 from public.people p where p.id = q.person_id and p.active) then
     raise exception 'That photo is no longer waiting' using errcode = 'check_violation';
   end if;
   update public.photo_queue
@@ -113,7 +113,7 @@ begin
         reviewed_by = auth.uid(), reviewed_at = now()
     where id = queued;
   if approve then
-    update public.people set photo_path = q.storage_path where id = q.person_id and active;
+    update public.people set photo_path = q.storage_path where id = q.person_id;
   end if;
 end;
 $$;
@@ -157,6 +157,30 @@ begin
 end;
 $$;
 
+-- A photo is only ever one from her own folder (fresh review B8).
+alter table public.people
+  add constraint people_photo_from_own_folder check (photo_path is null or photo_path like id::text || '/%');
+
+-- Leaving withdraws a photo still waiting (fresh review B1); her approved photo stays for the
+-- retention period, seen by the office only.
+create or replace function private.offboard() returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  today date := private.college_today();
+begin
+  delete from public.assignments where person_id = new.id and on_date >= today;
+  delete from public.laundry_bookings where person_id = new.id and on_date >= today;
+  delete from public.guest_meals where host_person_id = new.id and status = 'requested' and on_date >= today;
+  delete from public.push_subscriptions s using public.accounts a where s.account_id = a.id and a.person_id = new.id;
+  delete from public.invitations where person_id = new.id and accepted_at is null;
+  delete from public.photo_queue where person_id = new.id and status = 'pending';
+  return new;
+end;
+$$;
+
 -- From now on photos change only through these functions (no direct queue writes).
 drop policy "a person submits her own photo" on public.photo_queue;
 drop policy "the office reviews photos" on public.photo_queue;
@@ -196,11 +220,13 @@ as $$
     select o.bucket_id, o.name
     from storage.objects o
     left join public.people p on p.photo_path = o.name
+    left join public.people owner on owner.id::text = (storage.foldername(o.name))[1]
     where o.bucket_id = 'profile-photos'
       and (
         (p.id is null and o.created_at < now() - interval '1 day'
          and not exists (select 1 from public.photo_queue q where q.storage_path = o.name and q.status = 'pending'))
-        or (not p.active and p.deactivated_at < now() - interval '12 months')
+        -- Anything in the folder of someone who left more than twelve months ago, whatever it is.
+        or (not owner.active and owner.deactivated_at < now() - interval '12 months')
       )
     order by o.created_at
     limit 500
@@ -289,9 +315,12 @@ as $$
 $$;
 
 -- The function hands over every event from yesterday to 120 days ahead, as
--- [{uid, title, location, details, starts_at, ends_at, all_day}]. Imported events in that window
--- that are no longer there are cancelled ones and leave the diary, with their answers.
-create function private.calendar_import(items jsonb, window_from timestamptz, window_to timestamptz)
+-- [{uid, title, location, details, starts_at, ends_at, all_day}]. When the list is complete,
+-- imported events in that window that are no longer there are cancelled ones and leave the diary,
+-- with their answers. When the parser had to stop early (a flood of occurrences), nothing is
+-- removed: a missing event then means only that it was not read (fresh review B2).
+create function private.calendar_import(items jsonb, window_from timestamptz, window_to timestamptz,
+                                        complete boolean default true)
 returns integer
 language plpgsql
 security definer
@@ -304,7 +333,7 @@ begin
 
   with incoming as (
     select distinct on (i ->> 'uid')
-      left(i ->> 'uid', 300) as uid,
+      i ->> 'uid' as uid,
       left(coalesce(nullif(trim(i ->> 'title'), ''), 'Event'), 120) as title,
       left(nullif(trim(i ->> 'location'), ''), 200) as location,
       left(nullif(trim(i ->> 'details'), ''), 2000) as details,
@@ -312,7 +341,7 @@ begin
       (i ->> 'ends_at')::timestamptz as ends_at,
       coalesce((i ->> 'all_day')::boolean, false) as all_day
     from jsonb_array_elements(items) i
-    where nullif(i ->> 'uid', '') is not null and i ->> 'starts_at' is not null
+    where nullif(i ->> 'uid', '') is not null and length(i ->> 'uid') <= 300 and i ->> 'starts_at' is not null
   )
   insert into public.events (title, location, details, starts_at, ends_at, all_day, source, external_uid, created_by)
   select title, location, details, starts_at,
@@ -326,13 +355,15 @@ begin
     is distinct from (excluded.title, excluded.location, excluded.details, excluded.starts_at,
                       excluded.ends_at, excluded.all_day);
 
-  delete from public.events e
-  where e.source = 'google'
-    and e.starts_at >= window_from and e.starts_at < window_to
-    and not exists (select 1 from jsonb_array_elements(items) i where i ->> 'uid' = e.external_uid);
+  if complete then
+    delete from public.events e
+    where e.source = 'google'
+      and e.starts_at >= window_from and e.starts_at < window_to
+      and not exists (select 1 from jsonb_array_elements(items) i where i ->> 'uid' = e.external_uid);
+  end if;
 
   update private.calendar_feed set pulled_at = now(),
-    pull_result = jsonb_array_length(items) || ' events';
+    pull_result = jsonb_array_length(items) || ' events' || case when complete then '' else ', more not read' end;
   return jsonb_array_length(items);
 end;
 $$;
@@ -447,7 +478,7 @@ revoke all on function
   private.photos_to_remove(),
   private.photos_removed(text, text[]),
   private.calendar_address(),
-  private.calendar_import(jsonb, timestamptz, timestamptz),
+  private.calendar_import(jsonb, timestamptz, timestamptz, boolean),
   private.calendar_failed(text),
   private.ask_for_calendar(),
   private.queue_diary_reminders(timestamptz),

@@ -3,11 +3,12 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 
 /* Profile photos (M5). The bucket is private: the app asks for short lived links, many at once,
    and keeps them in memory only (never in the service worker's cache, doc 15 part 4). A link
-   lasts an hour; the app asks again ten minutes before. */
+   lasts ten minutes, so a copied link soon stops working once a photo is down; the app asks
+   again two minutes before (fresh review B7). */
 
 export const FACE_BUCKET = 'profile-photos';
-const LIFE = 3600;
-const RENEW = (LIFE - 600) * 1000;
+const LIFE = 600;
+const RENEW = (LIFE - 120) * 1000;
 
 type Entry = { url: string | null; until: number };
 const cache = new Map<string, Entry>();

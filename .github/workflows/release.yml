@@ -1,0 +1,115 @@
+# Release to production (M5, doc 24). Run by hand from the Actions tab, on `main` only, once the
+# commit has passed CI and the walk on staging.
+#
+# In order, stopping at the first failure:
+#   1. Shows what production will receive, then applies the new migrations to the production
+#      database. Migrations are the same files staging already took, in the same order.
+#   2. Deploys the Edge Functions to the production project.
+#   3. Moves the `production` branch to this commit. Cloudflare builds the production site from
+#      that branch, with production's own Supabase address (doc 14).
+#   4. Checks the scheduled jobs are there and running.
+# Nothing here prints a secret. Production values live only in GitHub and Supabase (doc 14).
+name: Release to production
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: Type release to go ahead
+        required: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment: production
+    env:
+      DB_HOST: ${{ vars.PRODUCTION_DB_HOST }}
+      DB_PORT: ${{ vars.PRODUCTION_DB_PORT }}
+      DB_USER: ${{ vars.PRODUCTION_DB_USER }}
+      DB_NAME: ${{ vars.PRODUCTION_DB_NAME }}
+      PGPASSWORD: ${{ secrets.PRODUCTION_DB_PASSWORD }}
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+    steps:
+      - name: Check this is meant
+        env:
+          CONFIRM: ${{ inputs.confirm }}
+        run: |
+          if [ "$CONFIRM" != release ]; then
+            echo "::error::Type release to go ahead."
+            exit 1
+          fi
+          for v in DB_HOST DB_PORT DB_USER DB_NAME PGPASSWORD SUPABASE_ACCESS_TOKEN; do
+            if [ -z "${!v}" ]; then
+              echo "::error::$v is not set for production yet (doc 24)."
+              exit 1
+            fi
+          done
+          if [ "${DB_USER#postgres.}" = "$DB_USER" ]; then
+            echo "::error::PRODUCTION_DB_USER must be the pooler form postgres.<project id>."
+            exit 1
+          fi
+
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Check this commit passed CI
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          state=$(gh api "repos/${{ github.repository }}/commits/${{ github.sha }}/check-runs" \
+            -q '[.check_runs[] | select(.name == "check" or .name == "database")] | map(.conclusion) | join(",")')
+          if [ "$state" != "success,success" ] && [ "$state" != "success,success,success" ]; then
+            echo "::error::CI has not passed on this commit (got: $state)."
+            exit 1
+          fi
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.5.0
+
+      - name: What production will receive
+        run: |
+          password=$(jq -rn --arg v "$PGPASSWORD" '$v|@uri')
+          user=$(jq -rn --arg v "$DB_USER" '$v|@uri')
+          echo "::add-mask::$password"
+          scheme=postgresql
+          addr="${scheme}://${user}:${password}@${DB_HOST}:${DB_PORT}/${DB_NAME}"
+          echo "::add-mask::$addr"
+          echo "PROD_DB_ADDRESS=$addr" >> "$GITHUB_ENV"
+          supabase migration list --remote="$addr"
+
+      - name: Apply new migrations to production
+        run: supabase db push --remote="$PROD_DB_ADDRESS" --yes
+
+      - name: Deploy the functions to production
+        run: |
+          ref="${DB_USER#postgres.}"
+          supabase functions deploy send-push --project-ref "$ref" --no-verify-jwt
+          supabase functions deploy clean-photos --project-ref "$ref" --no-verify-jwt
+          supabase functions deploy pull-calendar --project-ref "$ref" --no-verify-jwt
+
+      - name: Move the production branch (Cloudflare builds the site from it)
+        run: git push origin "${{ github.sha }}:refs/heads/production"
+
+      - name: Check the scheduled jobs
+        run: |
+          sudo apt-get install -y -qq postgresql-client >/dev/null
+          psql "host=$DB_HOST port=$DB_PORT user=$DB_USER dbname=$DB_NAME sslmode=require" -At -v ON_ERROR_STOP=1 \
+            -c "select jobname || ': ' || case when active then 'on' else 'OFF' end from cron.job order by jobname"
+          off=$(psql "host=$DB_HOST port=$DB_PORT user=$DB_USER dbname=$DB_NAME sslmode=require" -At \
+            -c "select count(*) from cron.job where not active")
+          if [ "$off" != 0 ]; then
+            echo "::error::A scheduled job is switched off."
+            exit 1
+          fi
+          echo "Released ${{ github.sha }}. Cloudflare is building the production site now."

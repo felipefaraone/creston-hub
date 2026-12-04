@@ -51,7 +51,11 @@ Deno.serve(async (req) => {
       const names = rows.filter((r) => r.bucket === bucket).map((r) => r.name);
       if (names.length === 0) continue;
       const { data, error } = await storage.from(bucket).remove(names);
-      if (error) return new Response('Storage refused the removal', { status: 502 });
+      // One bucket refusing does not stop the other; tomorrow tries again.
+      if (error) {
+        console.warn(`clean-photos: storage refused ${bucket}`);
+        continue;
+      }
       // Only what Storage confirms gone; anything else is tried again tomorrow.
       const gone = (data ?? []).map((o) => o.name);
       await sql`select private.photos_removed(${bucket}, ${gone}::text[])`;

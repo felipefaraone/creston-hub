@@ -13,8 +13,27 @@ export type Imported = {
   all_day: boolean;
 };
 
-/** Most occurrences one calendar may add, so a runaway rule cannot flood the diary. */
+/** Most events one calendar may add, and most occurrences one series may add, so a runaway rule
+    cannot flood the diary (fresh review B2). */
 const MAX = 1000;
+const PER_SERIES = 200;
+/** Most steps through one rule, counting the ones before the window (B3). */
+const STEPS = 20000;
+/** Rules finer than daily are not a house event: left out. */
+const TOO_OFTEN = new Set(['SECONDLY', 'MINUTELY', 'HOURLY']);
+
+/** A short stable id for an id too long to keep (B4): FNV-1a, 64 bits, as hex. */
+export function shortId(s: string): string {
+  if (s.length <= 200) return s;
+  let h = 0xcbf29ce484222325n;
+  for (let i = 0; i < s.length; i++) {
+    h ^= BigInt(s.charCodeAt(i));
+    h = (h * 0x100000001b3n) & 0xffffffffffffffffn;
+  }
+  return `h:${h.toString(16)}`;
+}
+
+export type Parsed = { items: Imported[]; complete: boolean };
 
 /** The instant a wall clock time in `zone` happens (dates and floating times are the college's). */
 export function zoned(y: number, mo: number, d: number, h: number, mi: number, zone: string): Date {
@@ -62,14 +81,39 @@ function plain(s: unknown): string | null {
   return text || null;
 }
 
-/** Private or confidential events are the committee's own business, never the house's. */
-function isPublic(c: ICAL.Component): boolean {
+/** Private or confidential events are the committee's own business, never the house's. An event
+    with no class follows the calendar's default visibility and counts as public [A]. An invitation
+    from someone else (guests listed, organised by another address) is not the committee's own
+    event and stays out, so a stranger's invitation never reaches the diary (B2) [A]. */
+function isHouseEvent(c: ICAL.Component, calendarId: string | null): boolean {
   const cls = String(c.getFirstPropertyValue('class') ?? 'PUBLIC').toUpperCase();
   const status = String(c.getFirstPropertyValue('status') ?? '').toUpperCase();
-  return cls === 'PUBLIC' && status !== 'CANCELLED';
+  if (cls !== 'PUBLIC' || status === 'CANCELLED') return false;
+  const organiser = String(c.getFirstPropertyValue('organizer') ?? '')
+    .replace(/^mailto:/i, '')
+    .toLowerCase();
+  const invited = c.getAllProperties('attendee').length > 0;
+  return !(invited && calendarId && organiser && organiser !== calendarId);
 }
 
-export function parseCalendar(text: string, from: Date, to: Date, zone: string): Imported[] {
+/** The calendar's own address, from its secret iCal address: …/ical/<calendar id>/private-…/basic.ics */
+export function calendarIdOf(url: string): string | null {
+  const m = /\/calendar\/ical\/([^/]+)\//.exec(url);
+  if (!m?.[1]) return null;
+  try {
+    return decodeURIComponent(m[1]).toLowerCase();
+  } catch {
+    return null;
+  }
+}
+
+export function parseCalendar(
+  text: string,
+  from: Date,
+  to: Date,
+  zone: string,
+  calendarId: string | null = null,
+): Parsed {
   const root = new ICAL.Component(ICAL.parse(text));
   for (const tz of root.getAllSubcomponents('vtimezone')) {
     const t = new ICAL.Timezone(tz);
@@ -91,14 +135,20 @@ export function parseCalendar(text: string, from: Date, to: Date, zone: string):
   }
 
   const out: Imported[] = [];
-  const add = (uid: string, item: ICAL.Event, start: ICAL.Time, end: ICAL.Time | null) => {
-    if (out.length >= MAX || !isPublic(item.component)) return;
+  let complete = true;
+  /** True when the event was added. */
+  const add = (uid: string, item: ICAL.Event, start: ICAL.Time, end: ICAL.Time | null): boolean => {
+    if (!isHouseEvent(item.component, calendarId)) return false;
     const s = instant(start, zone);
-    if (s < from || s >= to) return;
+    if (s < from || s >= to) return false;
+    if (out.length >= MAX) {
+      complete = false;
+      return false;
+    }
     const allDay = start.isDate;
     const e = end ? instant(end, zone) : null;
     out.push({
-      uid,
+      uid: shortId(uid),
       title: String(item.summary ?? '').trim() || 'Event',
       location: String(item.location ?? '').trim() || null,
       details: plain(item.description),
@@ -107,17 +157,25 @@ export function parseCalendar(text: string, from: Date, to: Date, zone: string):
       ends_at: allDay || !e || e <= s ? null : e.toISOString(),
       all_day: allDay,
     });
+    return true;
   };
 
   for (const e of singles) add(e.uid, e, e.startDate, e.endDate ?? null);
   for (const [uid, e] of masters) {
-    if (!isPublic(e.component)) continue;
+    if (!isHouseEvent(e.component, calendarId)) continue;
+    const rule = e.component.getFirstPropertyValue('rrule') as { freq?: string } | null;
+    if (rule?.freq && TOO_OFTEN.has(rule.freq.toUpperCase())) continue;
     const it = e.iterator();
-    for (let next = it.next(), n = 0; next && n < MAX; next = it.next(), n++) {
+    let added = 0;
+    for (let next = it.next(), steps = 0; next; next = it.next(), steps++) {
+      if (steps >= STEPS || added >= PER_SERIES) {
+        complete = false;
+        break;
+      }
       if (instant(next, zone) >= to) break;
       const d = e.getOccurrenceDetails(next);
-      add(`${uid}|${next.toString()}`, d.item, d.startDate, d.endDate ?? null);
+      if (add(`${uid}|${next.toString()}`, d.item, d.startDate, d.endDate ?? null)) added++;
     }
   }
-  return out;
+  return { items: out, complete };
 }

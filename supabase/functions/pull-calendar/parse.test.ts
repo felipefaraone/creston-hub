@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { parseCalendar, zoned } from './parse.ts';
+import { calendarIdOf, parseCalendar as parse, shortId, zoned } from './parse.ts';
+
+const parseCalendar = (...a: Parameters<typeof parse>) => parse(...a).items;
 
 const ZONE = 'Australia/Sydney';
 const FROM = new Date('2027-03-01T00:00:00Z');
@@ -137,5 +139,82 @@ describe('parseCalendar', () => {
     expect(zoned(2027, 4, 4, 9, 0, ZONE).toISOString()).toBe('2027-04-03T23:00:00.000Z');
     expect(zoned(2027, 10, 3, 9, 0, ZONE).toISOString()).toBe('2027-10-02T22:00:00.000Z');
     expect(zoned(2027, 1, 15, 9, 0, ZONE).toISOString()).toBe('2027-01-14T22:00:00.000Z');
+  });
+
+  it('a series that began long ago still shows its weeks in the window', () => {
+    const items = parseCalendar(
+      cal(ev('UID:old', 'SUMMARY:Mass', 'DTSTART;TZID=Australia/Sydney:20230101T070000', 'RRULE:FREQ=DAILY')),
+      FROM,
+      TO,
+      ZONE,
+    );
+    expect(items.length).toBeGreaterThan(100);
+  });
+
+  it('a rule finer than daily is not a house event and cannot crowd out the rest', () => {
+    const r = parse(
+      cal(
+        ev('UID:spam', 'SUMMARY:Spam', 'DTSTART:20270301T000000Z', 'RRULE:FREQ=MINUTELY'),
+        ev('UID:real', 'SUMMARY:House meeting', 'DTSTART:20270310T080000Z'),
+      ),
+      FROM,
+      TO,
+      ZONE,
+    );
+    expect(r.items.map((i) => i.uid)).toEqual(['real']);
+    expect(r.complete).toBe(true);
+  });
+
+  it('when one series is cut short, the import is marked incomplete so nothing is removed', () => {
+    const r = parse(
+      cal(
+        ev('UID:many', 'SUMMARY:Daily', 'DTSTART;TZID=Australia/Sydney:20230101T070000', 'RRULE:FREQ=DAILY'),
+      ),
+      new Date('2027-01-01T00:00:00Z'),
+      new Date('2028-06-01T00:00:00Z'),
+      ZONE,
+    );
+    expect(r.items.length).toBe(200);
+    expect(r.complete).toBe(false);
+  });
+
+  it("a stranger's invitation stays out; the committee's own event with guests stays in", () => {
+    const id = 'house-committee@group.calendar.google.com';
+    const items = parseCalendar(
+      cal(
+        ev(
+          'UID:inv',
+          'SUMMARY:Buy now',
+          'ORGANIZER:mailto:someone@example.test',
+          'ATTENDEE:mailto:house-committee@group.calendar.google.com',
+          'DTSTART:20270310T080000Z',
+        ),
+        ev(
+          'UID:own',
+          'SUMMARY:Trivia night',
+          `ORGANIZER:mailto:${id}`,
+          'ATTENDEE:mailto:a@example.test',
+          'DTSTART:20270311T080000Z',
+        ),
+        ev('UID:plain', 'SUMMARY:Movie night', 'DTSTART:20270312T080000Z'),
+      ),
+      FROM,
+      TO,
+      ZONE,
+      id,
+    );
+    expect(items.map((i) => i.uid)).toEqual(['own', 'plain']);
+    expect(
+      calendarIdOf(
+        'https://calendar.google.com/calendar/ical/house-committee%40group.calendar.google.com/private-0a/basic.ics',
+      ),
+    ).toBe(id);
+  });
+
+  it('an id too long to keep becomes a short stable one', () => {
+    const long = 'x'.repeat(400);
+    expect(shortId(long)).toBe(shortId(long));
+    expect(shortId(long)).toMatch(/^h:[0-9a-f]+$/);
+    expect(shortId('short')).toBe('short');
   });
 });

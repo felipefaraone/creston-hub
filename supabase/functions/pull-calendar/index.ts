@@ -6,7 +6,7 @@
 // Private and confidential events are left out. Logs nothing but counts and status codes.
 
 import postgres from 'postgres';
-import { parseCalendar } from './parse.ts';
+import { calendarIdOf, parseCalendar } from './parse.ts';
 
 const secret = Deno.env.get('JOBS_SECRET') ?? '';
 const dbUrl = Deno.env.get('SUPABASE_DB_URL') ?? '';
@@ -54,14 +54,18 @@ Deno.serve(async (req) => {
     if (text.length > LIMIT) return await fail('The calendar is too big to read');
     const from = new Date(Date.now() - 86400000);
     const to = new Date(Date.now() + 120 * 86400000);
-    let items;
+    let parsed;
     try {
-      items = parseCalendar(text, from, to, ZONE);
+      parsed = parseCalendar(text, from, to, ZONE, calendarIdOf(url));
     } catch {
       return await fail('The calendar could not be read');
     }
-    await sql`select private.calendar_import(${sql.json(items)}::jsonb, ${from}, ${to})`;
-    return Response.json({ ok: true, events: items.length });
+    try {
+      await sql`select private.calendar_import(${sql.json(parsed.items)}::jsonb, ${from}, ${to}, ${parsed.complete})`;
+    } catch {
+      return await fail('The calendar was read but could not be saved');
+    }
+    return Response.json({ ok: true, events: parsed.items.length, complete: parsed.complete });
   } finally {
     await sql.end();
   }
