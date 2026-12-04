@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import type { InstallOffer } from './device.ts';
+import { iphoneSharePlace, type InstallOffer } from './device.ts';
 import { promptInstall } from './installPrompt.ts';
 
 /* Home screen install (M1 step 5). On iPhone, push notifications only reach an app added to
@@ -20,7 +20,7 @@ function IphoneSteps() {
     <ol className="m-0 mt-4 flex list-none flex-col gap-3 p-0" aria-label="How to add Creston Hub">
       {[
         <>
-          Tap <span className="font-semibold">Share</span>, at the bottom of Safari or in the three dots menu.
+          Tap <span className="font-semibold">Share</span>, {iphoneSharePlace(navigator.userAgent)}.
         </>,
         <>
           Tap <span className="font-semibold">Add to Home Screen</span>.

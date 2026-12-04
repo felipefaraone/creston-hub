@@ -36,3 +36,11 @@ export function installOffer(opts: {
   if (opts.phone === 'iphone') return { kind: 'iphone' };
   return { kind: 'android', canPrompt: opts.canPrompt };
 }
+
+/** Where the Share button is in this iPhone browser (M1 walk, 4 Dec 2026: Chrome on iPhone has it
+    at the top right, not at the bottom). */
+export function iphoneSharePlace(userAgent: string): string {
+  if (/CriOS/.test(userAgent)) return 'at the top right of Chrome, next to the address';
+  if (/FxiOS|EdgiOS|OPiOS/.test(userAgent)) return "in your browser's menu";
+  return 'at the bottom of Safari or in the three dots menu';
+}
