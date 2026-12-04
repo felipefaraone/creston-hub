@@ -68,6 +68,7 @@ export type Assignment = {
   ends_at: string | null;
   about_person_id: string | null;
   published_at: string | null;
+  created_by?: string | null;
 };
 export type DutyType = { id: string; key: string; name: string };
 export type Chore = { person_id: string; title: string; starts_on: Day; ends_on: Day };
@@ -165,7 +166,9 @@ export async function loadHouseData(client: SupabaseClient, personId: string | n
     client.from('rsvps').select('event_id, person_id, response').eq('person_id', own),
     client
       .from('assignments')
-      .select('id, duty_type_id, person_id, on_date, starts_at, ends_at, about_person_id, published_at')
+      .select(
+        'id, duty_type_id, person_id, on_date, starts_at, ends_at, about_person_id, published_at, created_by',
+      )
       .gte('on_date', monthStart)
       .lte('on_date', addDays(today, 400)),
     client.from('duty_types').select('id, key, name'),
@@ -283,7 +286,8 @@ export function houseRefusal(error: unknown): string {
     'Someone else does your cake',
     'Her birthday is not on file',
     'She is no longer in the house',
-    'That is not your cake',
+    'That is not a cake you can give up',
+    'Cakes are for residents',
     'That slot has already started',
   ];
   const hit = known.find((k) => m.includes(k));

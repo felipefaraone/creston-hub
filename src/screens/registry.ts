@@ -11,6 +11,8 @@ import { Help } from './resident/Help.tsx';
 import { House } from './house/House.tsx';
 import { Diary } from './house/Diary.tsx';
 import { CommitteeBoard, CommitteeEvents, OfficeHouse } from './staff/office/Screens.tsx';
+import { KeeperResidents, KitchenCalendar } from './staff/Kitchen.tsx';
+import { Overview } from './staff/Overview.tsx';
 
 /* Which screens exist, keyed "kind:tab". A tab appears only once its screen is listed here (G3). */
 
@@ -28,6 +30,10 @@ export const SCREENS: Record<string, ComponentType<ScreenProps>> = {
   'admin:requests': Requests,
   'admin:schedule': Schedule,
   'admin:house': OfficeHouse,
+  'admin:overview': Overview,
+  'housekeeping:calendar': KitchenCalendar,
+  'housekeeping:residents': KeeperResidents,
+  'cook:calendar': KitchenCalendar,
   'committee:events': CommitteeEvents,
   'committee:board': CommitteeBoard,
   'housekeeping:requests': Requests,

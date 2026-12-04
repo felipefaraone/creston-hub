@@ -490,8 +490,9 @@ function Birthdays({
   busy: boolean;
 }) {
   const [asking, setAsking] = useState<string | null>(null);
+  const residents = new Set(h.accounts.filter((a) => a.kind === 'resident').map((a) => a.person_id));
   const list = h.people
-    .filter((p) => p.active && p.birthday_day)
+    .filter((p) => p.active && p.birthday_day && residents.has(p.id))
     .map((p) => ({ p, on: nextBirthday(p, h.today)! }))
     .sort((a, b) => a.on.localeCompare(b.on));
   return (
@@ -519,7 +520,9 @@ function Birthdays({
                         : 'Nobody is on the cake yet.'
                   }
                   action={
-                    me.kind !== 'resident' || self ? undefined : mineCake ? (
+                    me.kind !== 'resident' || self ? undefined : mineCake &&
+                      cake?.created_by === me.accountId &&
+                      on > h.today ? (
                       <Button
                         kind="quiet"
                         tiny

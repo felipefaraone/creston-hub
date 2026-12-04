@@ -133,3 +133,54 @@ test('housekeeping posts notices from House care', async ({ page }) => {
   await page.getByRole('button', { name: 'Post a notice' }).click();
   await expect(page.getByRole('dialog').getByRole('button', { name: 'Important' })).toBeVisible();
 });
+
+test('the office overview lists what needs her, each opening its screen', async ({ page }) => {
+  const db = staffDb();
+  db.tables.assignments = db.tables.assignments!.filter((a) => a.id !== 'd-bea-night');
+  db.rpc.kitchen_residents = () => [];
+  db.rpc.kitchen_marks = () => [];
+  await openAs(page, db, OFFICE, '/overview');
+  const needs = page.getByRole('region', { name: 'Needs you' });
+  await expect(needs).toContainText('Nobody is on the night phone tonight');
+  await expect(needs).toContainText('1 cover nobody has offered for');
+  await expect(needs).toContainText('1 invited, not signed in yet');
+  await expect(needs).toContainText('1 guide due for review');
+  await needs.getByRole('button', { name: /1 invited/ }).click();
+  await expect(page).toHaveURL(/\/house$/);
+});
+
+test('housekeeping adds a feast day; the cook sees the month but cannot add', async ({ page }) => {
+  const db = staffDb();
+  db.tables.feasts = [{ id: 'f1', on_date: '2027-03-19', name: 'St Joseph' }];
+  await openAs(page, db, KEEPER, '/calendar');
+  await page.locator('[data-day="2027-03-19"]').click();
+  await expect(page.getByRole('region', { name: 'Friday 19 March' })).toContainText('St Joseph');
+  await page.locator('[data-day="2027-03-05"]').click();
+  await page.getByRole('button', { name: 'Add a feast day' }).click();
+  await page.getByRole('dialog').getByLabel('Name').fill('Friday in Lent. No meat.');
+  await page.getByRole('dialog').getByRole('button', { name: 'Add' }).click();
+  await expect(page.getByText('Added. The cook sees it.')).toBeVisible();
+  expect(db.calls.find((c) => c.method === 'POST' && c.path === 'feasts')?.body).toEqual({
+    on_date: '2027-03-05',
+    name: 'Friday in Lent. No meat.',
+  });
+});
+
+test('housekeeping ticks a move in check, saved as she goes', async ({ page }) => {
+  const db = staffDb();
+  db.tables.room_checks = [];
+  db.rpc.kitchen_residents = () => [{ id: 'p-bea', full_name: 'Bea Test', nickname: null }];
+  await openAs(page, db, KEEPER, '/residents');
+  await page.getByRole('button', { name: /Bea Test/ }).click();
+  await expect(page.getByRole('button', { name: /Bea Test/ })).toContainText('Room 12');
+  await page
+    .getByRole('dialog')
+    .getByRole('group', { name: 'Items' })
+    .getByRole('button', { name: 'Keys' })
+    .click();
+  expect(db.calls.find((c) => c.method === 'POST' && c.path === 'room_checks')?.body).toMatchObject({
+    person_id: 'p-bea',
+    kind: 'move_in',
+    items: ['Keys'],
+  });
+});
