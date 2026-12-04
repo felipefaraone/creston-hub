@@ -330,8 +330,8 @@
       "touch": "storage_path",
       "insert": "insert into public.photo_queue (person_id, storage_path) values ('{owner}', '{owner}/new.jpg')",
       "select": "own all own own none",
-      "add": "own own own own none",
-      "change": "none all none none none",
+      "add": "none none none none none",
+      "change": "none none none none none",
       "remove": "none none none none none"
     },
     "audit_log": {

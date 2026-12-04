@@ -141,3 +141,4 @@ jobs:
           fi
           supabase functions deploy send-push --project-ref "${DB_USER#postgres.}" --no-verify-jwt
           supabase functions deploy clean-photos --project-ref "${DB_USER#postgres.}" --no-verify-jwt
+          supabase functions deploy pull-calendar --project-ref "${DB_USER#postgres.}" --no-verify-jwt

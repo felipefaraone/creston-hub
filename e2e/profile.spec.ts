@@ -94,3 +94,67 @@ test('on iPhone in a browser tab she is sent to add the app first', async ({ pag
     'add Creston Hub to your home screen',
   );
 });
+
+// Her photo (M5): crop on the phone, the office approves, she can take it down.
+const PNG = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAE0lEQVR4nGP4z8DwnwGM/zMwAAAf7gP9NRsAMwAAAABJRU5ErkJggg==',
+  'base64',
+);
+
+test('she crops a photo and sends it to the office; the house sees nothing until it is approved', async ({
+  page,
+}) => {
+  const db = profileDb();
+  db.tables.photo_queue = [];
+  db.rpc.submit_my_photo = (args) => {
+    db.tables.photo_queue!.push({ person_id: ME, storage_path: String(args.path), status: 'pending' });
+    return 'q-1';
+  };
+  const uploads: string[] = [];
+  await page.route('https://test-project.supabase.test/storage/v1/object/profile-photos/**', (route) => {
+    uploads.push(route.request().url());
+    return route.fulfill({ status: 200, json: { Key: 'profile-photos/x' } });
+  });
+  await page.route('https://test-project.supabase.test/storage/v1/object/sign/profile-photos', (route) =>
+    route.fulfill({ status: 200, json: [] }),
+  );
+  await openAt(page, db, '/profile');
+  const group = page.getByRole('region', { name: 'Your photo' });
+  await expect(group).toContainText('No photo yet. The house sees your initials.');
+  await group
+    .getByLabel('Choose a photo')
+    .setInputFiles({ name: 'me.png', mimeType: 'image/png', buffer: PNG });
+  const sheet = page.getByRole('dialog');
+  await expect(sheet.getByRole('img', { name: 'Your photo, as the house will see it' })).toBeVisible();
+  await sheet.getByLabel('Zoom').fill('2');
+  await sheet.getByRole('button', { name: 'Send to the office' }).click();
+  await expect(page.getByText('Sent to the office.')).toBeVisible();
+  expect(uploads).toHaveLength(1);
+  expect(uploads[0]).toMatch(new RegExp(`/profile-photos/${ME}/[0-9a-f-]{36}\\.jpg$`));
+  const asked = db.calls.find((c) => c.path === 'rpc/submit_my_photo')?.body as { path: string };
+  expect(uploads[0]!.endsWith(asked.path)).toBe(true);
+  await expect(group).toContainText('Waiting for the office');
+  await expect(group.getByRole('button', { name: 'Take it down' })).toBeVisible();
+});
+
+test('she takes her photo down herself, without asking anyone', async ({ page }) => {
+  const db = profileDb();
+  db.tables.people = db.tables.people!.map((p) =>
+    p.id === ME ? { ...p, photo_path: `${ME}/11111111-1111-4111-8111-111111111111.jpg` } : p,
+  );
+  db.tables.photo_queue = [];
+  db.rpc.remove_my_photo = () => {
+    db.tables.people = db.tables.people!.map((p) => (p.id === ME ? { ...p, photo_path: null } : p));
+    return null;
+  };
+  await page.route('https://test-project.supabase.test/storage/v1/object/sign/profile-photos', (route) =>
+    route.fulfill({ status: 200, json: [] }),
+  );
+  await openAt(page, db, '/profile');
+  const group = page.getByRole('region', { name: 'Your photo' });
+  await expect(group).toContainText('The house sees this next to your name.');
+  await group.getByRole('button', { name: 'Take it down' }).click();
+  await expect(page.getByText('Taken down.')).toBeVisible();
+  expect(db.calls.some((c) => c.path === 'rpc/remove_my_photo')).toBe(true);
+  await expect(group).toContainText('No photo yet.');
+});

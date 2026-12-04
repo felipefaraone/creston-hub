@@ -1,5 +1,7 @@
 {
-  // Cloudflare Worker serving the built app as static assets. No server code.
+  // Cloudflare Worker serving the built app as static assets. No server code. This is staging.
+  // Production is a Cloudflare Pages project, deployed by the Release workflow, because a Worker
+  // can only have a custom domain whose DNS is on Cloudflare, and Creston's is not (doc 24).
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "creston-hub",
   "compatibility_date": "2026-12-01",

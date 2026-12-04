@@ -211,3 +211,93 @@ test('the office shares the day to the house WhatsApp: names and duties, no room
   await wa.getByRole('group', { name: 'Which day' }).getByRole('button', { name: 'Tomorrow' }).click();
   await expect(message).toContainText('Thursday 4 March');
 });
+
+// M5: photos wait for the office; the committee's Google Calendar.
+
+test('the office sees photos waiting, on Overview and in People, and approves one', async ({ page }) => {
+  const db = staffDb();
+  db.tables.photo_queue = [
+    {
+      id: 'q-bea',
+      person_id: 'p-bea',
+      storage_path: 'p-bea/11111111-1111-4111-8111-111111111111.jpg',
+      submitted_at: '2027-03-03T08:00:00Z',
+      status: 'pending',
+    },
+  ];
+  db.rpc.review_photo = () => {
+    db.tables.photo_queue = [];
+    return null;
+  };
+  db.rpc.kitchen_residents = () => [];
+  db.rpc.kitchen_marks = () => [];
+  await page.route('https://test-project.supabase.test/storage/v1/object/sign/profile-photos', (route) =>
+    route.fulfill({ status: 200, json: [] }),
+  );
+  await openAs(page, db, OFFICE, '/overview');
+  await page.getByRole('button', { name: /1 photo to approve/ }).click();
+  await expect(page).toHaveURL(/\/house$/);
+  const photos = page.getByRole('region', { name: 'Photos to approve' });
+  await expect(photos).toContainText('Bea Test');
+  await photos.getByRole('button', { name: 'Approve the photo of Bea Test' }).click();
+  await expect(page.getByText('Approved. The house sees it now.')).toBeVisible();
+  expect(db.calls.find((c) => c.path === 'rpc/review_photo')?.body).toEqual({
+    queued: 'q-bea',
+    approve: true,
+  });
+  await expect(photos).toHaveCount(0);
+});
+
+test('the committee links its Google Calendar; the address is checked and never shown again', async ({
+  page,
+}) => {
+  const db = staffDb();
+  let linked = false;
+  db.rpc.calendar_status = () => [{ linked, pulled_at: null, pull_result: null }];
+  db.rpc.set_calendar_address = () => {
+    linked = true;
+    return null;
+  };
+  await openAs(page, db, COMMITTEE, '/events');
+  const cal = page.getByRole('region', { name: 'Google Calendar' });
+  await expect(cal).toContainText('Not linked');
+  await cal.getByRole('button', { name: 'Link a calendar' }).click();
+  const sheet = page.getByRole('dialog');
+  const field = sheet.getByLabel('Secret address in iCal format');
+  await field.fill('https://example.test/calendar.ics');
+  await expect(sheet).toContainText('That is not the iCal address.');
+  await expect(sheet.getByRole('button', { name: 'Link', exact: true })).toBeDisabled();
+  const address =
+    'https://calendar.google.com/calendar/ical/test%40group.calendar.google.com/private-0123abcd/basic.ics';
+  await field.fill(address);
+  await sheet.getByRole('button', { name: 'Link', exact: true }).click();
+  await expect(page.getByText('Linked. Its events arrive within the hour.')).toBeVisible();
+  expect(db.calls.find((c) => c.path === 'rpc/set_calendar_address')?.body).toEqual({ address });
+  await expect(cal).toContainText('Linked');
+  await expect(cal).toContainText('Read for the first time within the hour.');
+  await expect(page.getByText('private-0123abcd')).toHaveCount(0);
+});
+
+test('an all day event from Google Calendar shows as all day, not at midnight', async ({ page }) => {
+  const db = staffDb();
+  db.rpc.calendar_status = () => [];
+  db.tables.events = [
+    {
+      id: 'e-retreat',
+      title: 'Retreat',
+      details: null,
+      location: null,
+      starts_at: '2027-03-09T13:00:00Z',
+      ends_at: null,
+      all_day: true,
+      rsvp_required: false,
+      source: 'google',
+      created_by: null,
+    },
+  ];
+  await openAs(page, db, OFFICE, '/schedule');
+  await page.getByRole('group', { name: 'Schedule' }).getByRole('button', { name: 'Events' }).click();
+  const coming = page.getByRole('region', { name: 'Coming up' });
+  await expect(coming).toContainText('Retreat');
+  await expect(coming).toContainText('All day · from Google Calendar');
+});

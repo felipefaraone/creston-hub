@@ -27,6 +27,7 @@ import {
 } from './houseData.ts';
 import { Laundry } from './Laundry.tsx';
 import { GuideBody } from './GuideBody.tsx';
+import { Face } from '../../components/Face.tsx';
 
 /* Resident House (prototype `House`): People, Who to ask, Guides, House care, Laundry, Birthdays.
    Who to ask (H11) shows names and roles and lets her message staff in the app; no staff mobile is
@@ -155,6 +156,7 @@ function People({ h, me, onContact }: { h: HouseData; me: Me; onContact: (p: Per
         <Card>
           <Row
             stripe={corridor ? CORRIDOR[corridor.colour] : undefined}
+            lead={myTutor ? <Face name={myTutor.full_name} path={myTutor.photo_path} /> : undefined}
             title={myTutor ? myTutor.full_name : 'No resident tutor assigned'}
             subtitle="Your resident tutor and fire warden. Academic or personal, ask her first."
             chevron={!!myTutor}
@@ -171,6 +173,7 @@ function People({ h, me, onContact }: { h: HouseData; me: Me; onContact: (p: Per
             {staff.map((p) => (
               <Row
                 key={p.id}
+                lead={<Face name={p.full_name} path={p.photo_path} />}
                 title={p.full_name}
                 subtitle={roleLine(h, p)}
                 chevron
@@ -188,6 +191,9 @@ function People({ h, me, onContact }: { h: HouseData; me: Me; onContact: (p: Per
               <Row
                 key={c.id}
                 stripe={CORRIDOR[c.colour]}
+                lead={
+                  t ? <Face name={t.full_name} path={t.photo_path} colour={CORRIDOR[c.colour]} /> : undefined
+                }
                 title={t ? t.full_name : 'Not assigned'}
                 subtitle={c.name}
                 chevron={!!t}
@@ -509,6 +515,7 @@ function Birthdays({
               <div key={p.id}>
                 <Row
                   at={`${on.slice(8)}/${on.slice(5, 7)}`}
+                  lead={<Face name={p.full_name} path={p.photo_path} />}
                   title={p.full_name}
                   subtitle={
                     self

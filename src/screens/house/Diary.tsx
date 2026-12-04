@@ -54,6 +54,8 @@ const hm = (iso: string, zone: string) =>
     hourCycle: 'h23',
   }).format(new Date(iso));
 
+const when = (e: HouseEvent, zone: string) => (e.all_day ? 'All day' : clockWords(hm(e.starts_at, zone)));
+
 function itemsOf(h: HouseData, me: Me): Item[] {
   const out: Item[] = [];
   const going = new Set(h.rsvps.filter((r) => r.response === 'yes').map((r) => r.event_id));
@@ -61,7 +63,7 @@ function itemsOf(h: HouseData, me: Me): Item[] {
     out.push({
       key: `e${e.id}`,
       day: dayIn(new Date(e.starts_at), h.zone),
-      at: hm(e.starts_at, h.zone),
+      at: e.all_day ? 'Day' : hm(e.starts_at, h.zone),
       title: e.title,
       sub: [going.has(e.id) ? 'Going' : e.rsvp_required ? 'Say if you are coming' : null, e.location]
         .filter(Boolean)
@@ -177,6 +179,7 @@ export function Diary({ client, me }: ScreenProps) {
           end: i.event.ends_at ? new Date(i.event.ends_at) : null,
           location: i.event.location,
           details: i.event.details,
+          day: i.event.all_day ? i.day : null,
         });
       } else if (/^\d\d:\d\d$/.test(i.at)) {
         cal.push({
@@ -304,7 +307,7 @@ export function Diary({ client, me }: ScreenProps) {
                       .slice(1)
                       .join(' ')}
                     title={e.title}
-                    subtitle={[clockWords(hm(e.starts_at, h.zone)), e.location].filter(Boolean).join(' · ')}
+                    subtitle={[when(e, h.zone), e.location].filter(Boolean).join(' · ')}
                     meta={going.has(e.id) ? 'going' : undefined}
                     onClick={() => sheet.show(e.id)}
                   />
@@ -363,7 +366,7 @@ function EventSheet({
   return (
     <>
       <p className="m-0 font-mono text-t5 text-mute">
-        {[longDate(day), clockWords(hm(e.starts_at, h.zone)), e.location].filter(Boolean).join(' · ')}
+        {[longDate(day), when(e, h.zone), e.location].filter(Boolean).join(' · ')}
       </p>
       {e.details && (
         <p className="mt-3 mb-0 text-t4 leading-[1.55] whitespace-pre-wrap text-body">{e.details}</p>
@@ -401,6 +404,7 @@ function EventSheet({
                 end: e.ends_at ? new Date(e.ends_at) : null,
                 location: e.location,
                 details: e.details,
+                day: e.all_day ? day : null,
               },
             ])
           }

@@ -80,6 +80,12 @@ export function Overview({ client, me }: ScreenProps) {
       'Residents see a warning on them.',
       '/house',
     ]);
+  if (s.photos.length)
+    lines.push([
+      `${s.photos.length} photo${s.photos.length > 1 ? 's' : ''} to approve`,
+      'Nobody sees a photo until you say yes.',
+      '/house',
+    ]);
   if (!committee)
     lines.push(['The House Committee login is not set up', 'Invite it from House, People.', '/house']);
 

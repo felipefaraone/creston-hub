@@ -30,7 +30,8 @@ select set_eq(
        and has_function_privilege('authenticated', p.oid, 'EXECUTE') $$,
   array['set_my_usual_week', 'set_away', 'cancel_away', 'invite_member', 'cancel_invitation',
         'ask_for_guest', 'kitchen_marks', 'kitchen_residents', 'offer_cover', 'confirm_cover',
-        'take_cake', 'give_up_cake', 'register_my_device'],
+        'take_cake', 'give_up_cake', 'register_my_device', 'submit_my_photo', 'review_photo',
+        'remove_my_photo', 'set_calendar_address', 'calendar_status'],
   'Only the usual week, away, guest, kitchen, cover and invitation functions can be called from the browser'
 );
 
@@ -44,8 +45,8 @@ select ok(
   and (select array_agg(p.proname::text order by p.proname) from pg_proc p
        where p.pronamespace = 'private'::regnamespace
          and has_function_privilege('authenticated', p.oid, 'EXECUTE'))
-      = array['can_converse', 'duty_key', 'is_kind', 'my_kind', 'my_person', 'person_active', 'photos_today'],
-  'A signed out visitor reaches no function; rules use only the seven private helpers'
+      = array['can_converse', 'duty_key', 'is_kind', 'my_kind', 'my_person', 'person_active', 'photos_today', 'profile_photos_today'],
+  'A signed out visitor reaches no function; rules use only the eight private helpers'
 );
 
 select is_empty(

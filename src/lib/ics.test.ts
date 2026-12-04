@@ -21,4 +21,13 @@ describe('calendar file', () => {
     expect(t).toContain('LOCATION:Dining room');
     expect(t.split('\r\n').filter((l) => l === 'BEGIN:VEVENT')).toHaveLength(1);
   });
+
+  it('writes an all day item as a date, ending the next day', () => {
+    const t = icsText(
+      [{ uid: 'r', title: 'Retreat', start: new Date('2027-04-09T14:00:00Z'), day: '2027-04-10' }],
+      new Date('2027-03-01T00:00:00Z'),
+    );
+    expect(t).toContain('DTSTART;VALUE=DATE:20270410');
+    expect(t).toContain('DTEND;VALUE=DATE:20270411');
+  });
 });

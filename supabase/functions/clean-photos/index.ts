@@ -1,4 +1,5 @@
-// Creston Hub: remove request photos nobody needs (M5, doc 15 part 7, doc 05 §6).
+// Creston Hub: remove photos nobody needs, on requests and profiles (M5, doc 15 parts 7 and 9,
+// doc 05 §6).
 //
 // Called each night by the database job `photo-cleanup`, with the shared jobs secret. The
 // database decides which photos go (private.photos_to_remove: a photo on no request after a day,
@@ -41,16 +42,26 @@ Deno.serve(async (req) => {
 
   const sql = postgres(dbUrl, { max: 1, prepare: false });
   try {
-    const rows = await sql<{ name: string }[]>`select name from private.photos_to_remove()`;
-    if (rows.length === 0) return Response.json({ removed: 0 });
-    const names = rows.map((r) => r.name);
+    const rows = await sql<
+      { bucket: string; name: string }[]
+    >`select bucket, name from private.photos_to_remove()`;
     const storage = createClient(url, key, { auth: { persistSession: false } }).storage;
-    const { data, error } = await storage.from('request-photos').remove(names);
-    if (error) return new Response('Storage refused the removal', { status: 502 });
-    // Only what Storage confirms gone; anything else is tried again tomorrow.
-    const gone = (data ?? []).map((o) => o.name);
-    await sql`select private.photos_removed(${gone}::text[])`;
-    return Response.json({ removed: gone.length });
+    const removed: Record<string, number> = {};
+    for (const bucket of ['request-photos', 'profile-photos']) {
+      const names = rows.filter((r) => r.bucket === bucket).map((r) => r.name);
+      if (names.length === 0) continue;
+      const { data, error } = await storage.from(bucket).remove(names);
+      // One bucket refusing does not stop the other; tomorrow tries again.
+      if (error) {
+        console.warn(`clean-photos: storage refused ${bucket}`);
+        continue;
+      }
+      // Only what Storage confirms gone; anything else is tried again tomorrow.
+      const gone = (data ?? []).map((o) => o.name);
+      await sql`select private.photos_removed(${bucket}, ${gone}::text[])`;
+      removed[bucket] = gone.length;
+    }
+    return Response.json({ removed });
   } finally {
     await sql.end();
   }

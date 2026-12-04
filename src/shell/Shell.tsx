@@ -4,7 +4,8 @@ import crest from '../assets/crest.png';
 import { Icon } from '../components/Icon.tsx';
 import { ToastProvider } from '../components/Toast.tsx';
 import { ErrorBoundary } from '../components/ErrorBoundary.tsx';
-import { initials, type Me } from '../auth/me.ts';
+import type { Me } from '../auth/me.ts';
+import { Face } from '../components/Face.tsx';
 import type { ScreenProps } from '../screens/registry.ts';
 import { KIND_LABEL, tabForPath, visibleTabs, type Tab } from './tabs.ts';
 import { navigate, usePath } from './route.ts';
@@ -38,13 +39,13 @@ function subline(me: Me): string {
 
 function Avatar({ me, size = 32 }: { me: Me; size?: number }) {
   return (
-    <span
-      aria-hidden
-      className="grid flex-none place-items-center rounded-full font-mono text-t5 font-semibold text-on-ink"
-      style={{ width: size, height: size, background: avatarColour(me) }}
-    >
-      {me.kind === 'committee' ? 'HC' : initials(me.fullName)}
-    </span>
+    <Face
+      name={me.fullName}
+      path={me.photoPath}
+      colour={avatarColour(me)}
+      size={size}
+      label={me.kind === 'committee' ? 'HC' : undefined}
+    />
   );
 }
 

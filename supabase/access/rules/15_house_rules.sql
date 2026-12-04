@@ -95,10 +95,9 @@ select is(pg_temp.attempt('20000000-0000-4000-8000-000000000007',
 select is(pg_temp.attempt('20000000-0000-4000-8000-000000000007',
   $$insert into public.events (title, starts_at, created_by) values ('Test', '2100-01-01 18:00+11', '20000000-0000-4000-8000-000000000004')$$),
   'denied', 'Nobody can put on an event in someone else''s name');
-select ok(pg_temp.error_as('20000000-0000-4000-8000-000000000001',
-  $$insert into public.photo_queue (person_id, storage_path) values ('10000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000002/photo.jpg')$$)
-  like '%photo_queue_own_folder%',
-  'A resident can only submit a photo from her own folder');
+select is(pg_temp.attempt('20000000-0000-4000-8000-000000000001',
+  $$insert into public.photo_queue (person_id, storage_path) values ('10000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000001/photo.jpg')$$),
+  'denied', 'A photo is asked for only through submit_my_photo, which checks the file is hers (M5)');
 select ok(not has_table_privilege('service_role', 'public.audit_log', 'TRUNCATE'),
   'The scheduled jobs cannot empty the audit log');
 select throws_ok('truncate public.audit_log', '42501', 'audit_log is append only',
