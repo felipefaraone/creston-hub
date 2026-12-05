@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Me } from '../../../auth/me.ts';
-import { Button, Buttons, Chip, fieldClass, Hint, Label } from '../../../components/Controls.tsx';
+import { Button, Buttons, fieldClass, Hint, Label, SwitchRow } from '../../../components/Controls.tsx';
 import { Confirm } from '../../../components/Confirm.tsx';
 import { whenWords } from '../../duties/requestWords.ts';
 import { Card, Row } from '../../../components/Row.tsx';
@@ -173,14 +173,16 @@ export function NoticeForm({
         onChange={(e) => setBody(e.target.value)}
       />
       {canImportant && !n && (
-        <div className="mt-3 flex flex-wrap gap-[6px]">
-          <Chip on={important} onClick={() => setImportant(!important)}>
-            Important
-          </Chip>
+        <div className="mt-4">
+          <Card>
+            <SwitchRow
+              title="Important"
+              subtitle="Reaches everyone and cannot be switched off. Use it sparingly."
+              on={important}
+              onChange={setImportant}
+            />
+          </Card>
         </div>
-      )}
-      {canImportant && !n && (
-        <Hint>Important notices reach everyone and cannot be switched off. Use them sparingly.</Hint>
       )}
       <Label>Comes down at the end of</Label>
       <DatePick

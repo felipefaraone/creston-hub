@@ -257,6 +257,28 @@ begin
                                     or exists (select 1 from public.invitations where kind = 'committee' and accepted_at is null)));
   end if;
 
+  -- Test logins made before this script existed (by hand, for the early walks) point at people
+  -- with no corridor, duties or meals. Move each one onto its invented person, so every test
+  -- login sees the invented house. Only the tester's own + addresses, only on staging.
+  if tester <> '' then
+    with want(addr, k, p) as (values
+      (local_part || '+resident@' || domain, 'resident', residents[1]),
+      (local_part || '+resident2@' || domain, 'resident', residents[2]),
+      (local_part || '+housekeeping@' || domain, 'housekeeping', 'de000000-0000-4000-8000-000000000203'::uuid),
+      (local_part || '+cook@' || domain, 'cook', 'de000000-0000-4000-8000-000000000204'::uuid),
+      (local_part || '+dean@' || domain, 'admin', 'de000000-0000-4000-8000-000000000201'::uuid)
+    ), moved as (
+      update public.accounts a set person_id = w.p
+      from want w, auth.users u
+      where u.id = a.id and lower(u.email) = w.addr and a.kind::text = w.k
+        and a.person_id is distinct from w.p
+        and not exists (select 1 from public.accounts o where o.person_id = w.p and o.id <> a.id)
+      returning a.id
+    )
+    update public.invitations i set person_id = w.p
+    from want w where lower(i.email) = w.addr and i.person_id is distinct from w.p;
+  end if;
+
   raise notice 'Staging filled for %', today;
 end;
 $$;

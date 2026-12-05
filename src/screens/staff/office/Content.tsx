@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Me } from '../../../auth/me.ts';
-import { Button, Buttons, Chip, Empty, fieldClass, Hint, Label } from '../../../components/Controls.tsx';
+import { Button, Buttons, Empty, fieldClass, Hint, Label, SwitchRow } from '../../../components/Controls.tsx';
 import { Card, Row } from '../../../components/Row.tsx';
 import { Group } from '../../../components/Group.tsx';
 import { Sheet } from '../../../components/Sheet.tsx';
@@ -190,10 +190,15 @@ export function GuideEditor({
         onChange={(e) => setBody(e.target.value)}
       />
       <Hint>A blank line starts a new paragraph. Lines starting with "- " become a list.</Hint>
-      <div className="mt-3 flex flex-wrap gap-[6px]">
-        <Chip on={settling} onClick={() => setSettling(!settling)}>
-          Settling in task
-        </Chip>
+      <div className="mt-4">
+        <Card>
+          <SwitchRow
+            title="Settling in task"
+            subtitle="New residents tick it off under House, Guides."
+            on={settling}
+            onChange={setSettling}
+          />
+        </Card>
       </div>
       <Label>Check it again by</Label>
       <DatePick
@@ -451,10 +456,15 @@ function EventEditor({
         value={details}
         onChange={(x) => setDetails(x.target.value)}
       />
-      <div className="mt-3 flex flex-wrap gap-[6px]">
-        <Chip on={rsvp} onClick={() => setRsvp(!rsvp)}>
-          Ask who is coming
-        </Chip>
+      <div className="mt-4">
+        <Card>
+          <SwitchRow
+            title="Ask who is coming"
+            subtitle="Residents say yes or no in their diary."
+            on={rsvp}
+            onChange={setRsvp}
+          />
+        </Card>
       </div>
       <Buttons className="mt-4">
         <Button

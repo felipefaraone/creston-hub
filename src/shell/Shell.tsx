@@ -1,4 +1,4 @@
-import { useEffect, useState, type ComponentType, type ReactNode } from 'react';
+import { useCallback, useEffect, useState, type ComponentType, type ReactNode } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import crest from '../assets/crest.png';
 import { Icon } from '../components/Icon.tsx';
@@ -11,6 +11,7 @@ import { KIND_LABEL, tabForPath, visibleTabs, type Tab } from './tabs.ts';
 import { navigate, usePath } from './route.ts';
 import { useUnread } from '../screens/useUnread.ts';
 import { avatarColour } from './avatar.ts';
+import { BellPanel } from './BellPanel.tsx';
 
 /* The frame around every screen, ported from prototype v4.2 (`App`, CSS .shell .side .top .tabs).
    Phone and tablet: a top bar with the crest and her avatar, tabs along the bottom.
@@ -38,16 +39,20 @@ function Avatar({ me, size = 32 }: { me: Me; size?: number }) {
   );
 }
 
-function Lockup({ big }: { big?: boolean }) {
+/** The crest and name. Tapping it goes home: her first tab (Felipe, 6 Dec). */
+function Lockup({ big, home }: { big?: boolean; home: () => void }) {
   return (
-    <div
-      className={`flex items-center font-bold tracking-[-0.03em] text-t2 ${big ? 'gap-[10px]' : 'gap-[9px]'}`}
+    <button
+      type="button"
+      aria-label="Creston Hub, home"
+      onClick={home}
+      className={`flex cursor-pointer items-center border-0 bg-transparent p-0 text-left font-bold tracking-[-0.03em] text-ink text-t2 ${big ? 'gap-[10px]' : 'gap-[9px]'}`}
     >
       <img src={crest} alt="" className={`block w-auto ${big ? 'h-[34px]' : 'h-[30px]'}`} />
       <span>
         Creston <span className="font-medium text-faint">Hub</span>
       </span>
-    </div>
+    </button>
   );
 }
 
@@ -153,15 +158,26 @@ export function Shell({ client, me, screens, onSignOut, fallback, top, notificat
       : current
         ? screens[`${me.kind}:${current.key}`]
         : undefined;
+  // The panel belongs to the screen it was opened on: moving to another screen closes it.
+  const [panelOn, setPanelOn] = useState<string | null>(null);
+  const panel = panelOn === path;
+  const setPanel = (f: (open: boolean) => boolean) => setPanelOn(f(panel) ? path : null);
+  const closePanel = useCallback(() => setPanelOn(null), []);
   const bell = notifications && (
     <button
       type="button"
+      data-bell
+      aria-expanded={panel}
       aria-label={unread ? `Notifications, ${unread} new` : 'Notifications'}
       aria-current={onNotes ? 'page' : undefined}
       className={`relative grid size-tap flex-none place-items-center rounded-box border ${
         onNotes ? 'border-green-soft bg-green-soft text-green' : 'border-rule bg-paper text-body'
       }`}
-      onClick={() => navigate('/notifications')}
+      onClick={() => {
+        // A panel under the bell on a computer; the page itself on a phone.
+        if (window.matchMedia('(min-width: 920px)').matches) setPanel((p) => !p);
+        else navigate('/notifications');
+      }}
     >
       <Icon n="bell" size={19} />
       {unread > 0 && (
@@ -174,6 +190,7 @@ export function Shell({ client, me, screens, onSignOut, fallback, top, notificat
       )}
     </button>
   );
+  const home = () => tabs[0] && navigate(`/${tabs[0].key}`);
   const wide = me.kind !== 'resident';
   const go = (t: Tab) => navigate(`/${t.key}`);
   const navItem = (t: Tab) => {
@@ -201,7 +218,7 @@ export function Shell({ client, me, screens, onSignOut, fallback, top, notificat
           className="sticky top-0 hidden h-dvh w-side flex-none flex-col border-r border-rule bg-paper px-3 pt-5 pb-[14px] desktop:flex print:hidden"
         >
           <div className="px-2 pb-5">
-            <Lockup big />
+            <Lockup big home={home} />
           </div>
           <nav aria-label="Main">
             <div className="flex flex-col gap-[3px]">{tabs.slice(0, 2).map(navItem)}</div>
@@ -224,7 +241,7 @@ export function Shell({ client, me, screens, onSignOut, fallback, top, notificat
 
         <div className="flex min-w-0 flex-1 flex-col">
           <header className="sticky top-0 z-20 flex items-center gap-[10px] border-b border-rule bg-paper px-[14px] py-[9px] desktop:hidden print:hidden">
-            <Lockup />
+            <Lockup home={home} />
             <div className="flex-1" />
             {bell}
             <button
@@ -252,7 +269,10 @@ export function Shell({ client, me, screens, onSignOut, fallback, top, notificat
             }`}
           >
             {bell && (
-              <div className="absolute top-6 right-10 z-10 hidden desktop:block print:hidden">{bell}</div>
+              <div className="absolute top-6 right-10 z-40 hidden desktop:block print:hidden">
+                {bell}
+                {panel && <BellPanel client={client} onClose={closePanel} />}
+              </div>
             )}
             <div className={`mx-auto ${wide ? 'max-w-col-wide' : 'max-w-col'}`}>
               {top && <div className="mb-6 empty:hidden *:mt-0">{top}</div>}

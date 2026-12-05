@@ -146,6 +146,74 @@ export function Title({ eyebrow, title, lede }: { eyebrow: string; title: string
   );
 }
 
+/** An on/off switch (Felipe, 6 Dec: every on/off setting is a switch, as in any settings screen).
+    Green when on. A setting she cannot change is a switch that is on and greyed out. */
+export function Switch({
+  on,
+  label,
+  disabled,
+  onChange,
+}: {
+  on: boolean;
+  /** What it switches, for screen readers. */
+  label: string;
+  disabled?: boolean;
+  onChange?: (on: boolean) => void;
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={on}
+      aria-label={label}
+      disabled={disabled}
+      onClick={() => onChange?.(!on)}
+      className={`relative h-[28px] w-[46px] flex-none cursor-pointer rounded-full border transition-colors duration-150 disabled:cursor-default disabled:opacity-45 ${
+        on ? 'border-green bg-green' : 'border-rule bg-line'
+      }`}
+    >
+      <span
+        aria-hidden
+        className={`absolute top-[2px] left-[2px] size-[22px] rounded-full bg-paper shadow-[0_1px_2px_rgba(15,17,21,.25)] transition-transform duration-150 ${
+          on ? 'translate-x-[18px]' : 'translate-x-0'
+        }`}
+      />
+    </button>
+  );
+}
+
+/** A row with words on the left and a switch on the right; tapping the words flips it too. */
+export function SwitchRow({
+  title,
+  subtitle,
+  on,
+  disabled,
+  onChange,
+}: {
+  title: string;
+  subtitle?: string;
+  on: boolean;
+  disabled?: boolean;
+  onChange?: (on: boolean) => void;
+}) {
+  return (
+    <div
+      className={`flex min-h-row items-center gap-[13px] border-b border-line px-[15px] py-[13px] last:border-b-0 ${
+        disabled ? '' : 'cursor-pointer'
+      }`}
+      onClick={disabled ? undefined : () => onChange?.(!on)}
+    >
+      <span className="min-w-0 flex-1">
+        <span className="block text-t4 font-medium">{title}</span>
+        {subtitle && <span className="mt-[3px] block text-t4 leading-[1.45] text-mute">{subtitle}</span>}
+      </span>
+      <span onClick={(e) => e.stopPropagation()} className="flex flex-none">
+        <Switch on={on} label={title} disabled={disabled} onChange={onChange} />
+      </span>
+    </div>
+  );
+}
+
 /** A status word the size of a small button (.state): what tapping the row does, or where it stands. */
 export function State({ tone, children }: { tone?: 'go' | 'wait'; children: ReactNode }) {
   const look =

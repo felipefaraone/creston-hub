@@ -1,5 +1,6 @@
 import type { Page, Route } from '@playwright/test';
 import { SUPABASE } from './supabase.ts';
+import SCHEMA from './schema.json' with { type: 'json' };
 
 // A small stand in for Supabase's data API (PostgREST), for the browser tests of the meals
 // screens (G5). It keeps invented rows in memory and answers the reads and writes those screens
@@ -16,6 +17,50 @@ export type FakeDb = {
   /** Runs after a write, as a database trigger would. */
   after: ((table: string, method: string, rows: Row[]) => void) | null;
 };
+
+/* The real database's columns, generated from the migrations (scripts/schema/generate.sh). A
+   request that names a column the database does not have is refused here as it is there, so a
+   screen asking for one fails its test instead of failing only on staging. */
+const COLUMNS = SCHEMA as Record<string, string[]>;
+const RESERVED = new Set(['select', 'order', 'limit', 'offset', 'on_conflict', 'columns', 'or', 'and']);
+
+/** The plain column names in a select list: no embeds, aliases, casts or json paths. */
+function selected(list: string): string[] {
+  const out: string[] = [];
+  let depth = 0;
+  let cur = '';
+  for (const ch of `${list},`) {
+    if (ch === '(') depth++;
+    if (ch === ')') depth--;
+    if (ch === ',' && depth === 0) {
+      const t = cur.trim();
+      cur = '';
+      if (!t || t === '*' || t.includes('(')) continue;
+      const name = (t.includes(':') ? t.split(':').pop()! : t).split('::')[0]!.split('->')[0]!.trim();
+      if (name) out.push(name);
+      continue;
+    }
+    cur += ch;
+  }
+  return out;
+}
+
+/** The first column a request names that the real table does not have, if any. */
+function unknownColumn(table: string, params: URLSearchParams, body: unknown): string | null {
+  const known = COLUMNS[table];
+  if (!known) return null;
+  const names: string[] = [];
+  const sel = params.get('select');
+  if (sel) names.push(...selected(sel));
+  for (const [k, v] of params) {
+    if (k === 'order') names.push(...v.split(',').map((o) => o.split('.')[0]!));
+    else if (k === 'on_conflict') names.push(...v.split(','));
+    else if (!RESERVED.has(k)) names.push(k);
+  }
+  for (const r of (Array.isArray(body) ? body : body ? [body] : []) as Record<string, unknown>[])
+    names.push(...Object.keys(r));
+  return names.find((c) => !known.includes(c)) ?? null;
+}
 
 let n = 0;
 const uuid = () => `90000000-0000-4000-8000-${String(++n).padStart(12, '0')}`;
@@ -69,8 +114,14 @@ export async function servePostgrest(page: Page, db: FakeDb): Promise<void> {
       return route.fulfill({ status: 200, json: fn(body ?? {}) ?? null });
     }
 
-    const table = (db.tables[path] ??= []);
     const params = url.searchParams;
+    const missing = unknownColumn(path, params, body);
+    if (missing)
+      return route.fulfill({
+        status: 400,
+        json: { code: '42703', message: `column ${path}.${missing} does not exist` },
+      });
+    const table = (db.tables[path] ??= []);
     const single = (req.headers()['accept'] ?? '').includes('vnd.pgrst.object');
     const wantsRows = (req.headers()['prefer'] ?? '').includes('return=representation');
     const reply = (rows: Row[]) =>

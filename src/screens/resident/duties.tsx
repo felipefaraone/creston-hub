@@ -162,7 +162,7 @@ export function DutySheet({
   const past = duty.on_date < h.today;
   // A cake she took herself she gives up herself, before the day (H15); any other duty goes
   // through cover.
-  const ownCake = type?.key === 'cake' && duty.self_arranged && duty.on_date > h.today;
+  const ownCake = type?.key === 'cake' && duty.created_by === me.accountId && duty.on_date > h.today;
 
   return (
     <>
