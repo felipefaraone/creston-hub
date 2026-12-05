@@ -156,6 +156,15 @@ test('the bell counts what is new; opening one marks it read and goes where it p
   });
   await openAt(page, db, '/meals');
   const bell = page.getByRole('button', { name: 'Notifications, 1 new' }).locator('visible=true');
+  // The bell sits top right on every size of screen, never in the side bar (Felipe, 5 Dec).
+  await expect(
+    page.getByRole('complementary', { name: 'Side bar' }).getByRole('button', { name: /^Notifications/ }),
+  ).toHaveCount(0);
+  const at = (await bell.boundingBox())!;
+  const view = page.viewportSize()!;
+  expect(at.y).toBeLessThan(70);
+  // In the corner on a computer; beside her avatar, the last thing in the bar, on a phone.
+  expect(view.width - (at.x + at.width)).toBeLessThanOrEqual(view.width >= 920 ? 40 : 80);
   await bell.click();
   await expect(page.getByRole('heading', { name: 'One thing to look at.' })).toBeVisible();
   await expect(page.getByRole('region', { name: 'Earlier' })).toContainText('Roster published');

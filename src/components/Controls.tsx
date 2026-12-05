@@ -137,9 +137,21 @@ export function Title({ eyebrow, title, lede }: { eyebrow: string; title: string
   return (
     <>
       <div className="font-mono text-t6 font-medium tracking-[0.1em] text-mute uppercase">{eyebrow}</div>
-      <h1 className="mt-2 mb-[5px] text-t1 leading-[1.13] font-semibold tracking-[-0.032em]">{title}</h1>
+      {/* On a computer the bell sits in the top right corner of the page; the headline stops short of it. */}
+      <h1 className="mt-2 mb-[5px] text-t1 leading-[1.13] font-semibold tracking-[-0.032em] desktop:pr-[60px]">
+        {title}
+      </h1>
       {lede && <p className="m-0 text-t4 text-body">{lede}</p>}
     </>
+  );
+}
+
+/** An empty list (.none): a dashed box that says so, never a blank space. */
+export function Empty({ children }: { children: ReactNode }) {
+  return (
+    <div className="rounded-banner border border-dashed border-rule bg-paper px-4 py-[18px] text-t4 text-mute">
+      {children}
+    </div>
   );
 }
 

@@ -1,6 +1,8 @@
 import { expect, test } from '@playwright/test';
 import { openAt } from './support/meals.ts';
 import { houseDb } from './support/house.ts';
+import { servePostgrest } from './support/postgrest.ts';
+import { signedIn } from './support/supabase.ts';
 
 // Resident House, Diary and Today from the house (M4). Fixed clock: 8:30am, Wednesday 3 March 2027.
 
@@ -73,6 +75,21 @@ test('Guides: settling in is ticked off, and an overdue guide says it may be out
   ]);
 });
 
+test('Laundry late in the evening opens on tomorrow, not on a day with every slot gone', async ({ page }) => {
+  const db = houseDb();
+  await page.clock.setFixedTime(new Date('2027-03-03T11:40:00Z')); // 10:40pm in Sydney
+  await signedIn(page);
+  await servePostgrest(page, db);
+  await page.goto('/house');
+  await page.getByRole('group', { name: 'House' }).getByRole('button', { name: 'Laundry' }).click();
+  await expect(
+    page.getByRole('group', { name: 'Day' }).getByRole('button', { name: 'Thu 4 Mar' }),
+  ).toHaveAttribute('aria-pressed', 'true');
+  await expect(
+    page.getByRole('group', { name: 'Slots' }).getByRole('button', { name: '08:00, free' }),
+  ).toBeEnabled();
+});
+
 test('Laundry: taken slots show who has them; she books a run of slots', async ({ page }) => {
   const db = houseDb();
   await openAt(page, db, '/house');
@@ -91,6 +108,12 @@ test('Laundry: taken slots show who has them; she books a run of slots', async (
     starts_at: '11:00',
     ends_at: '12:30',
   });
+  // Giving a booking up asks first (003 §6: it frees the slot for everyone else).
+  await page.getByRole('region', { name: 'Your bookings' }).getByRole('button', { name: 'Cancel' }).click();
+  const ask = page.getByRole('dialog', { name: 'Give up this slot?' });
+  await ask.getByRole('button', { name: 'Give it up' }).click();
+  await expect(page.getByText('Released. Anyone can take it now.')).toBeVisible();
+  expect(db.calls.some((c) => c.method === 'DELETE' && c.path === 'laundry_bookings')).toBe(true);
 });
 
 test('Birthdays: she takes a cake, one person per cake', async ({ page }) => {
