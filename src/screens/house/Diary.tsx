@@ -2,7 +2,9 @@ import { useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { ScreenProps } from '../registry.ts';
 import type { Me } from '../../auth/me.ts';
-import { Button, Buttons, Empty, Seg, Title } from '../../components/Controls.tsx';
+import { Button, Buttons, Empty, Hint, Seg, State, Title } from '../../components/Controls.tsx';
+import { navigate } from '../../shell/route.ts';
+import { useSay } from '../../components/say.ts';
 import { Card, Row } from '../../components/Row.tsx';
 import { Group } from '../../components/Group.tsx';
 import { Sheet } from '../../components/Sheet.tsx';
@@ -23,10 +25,13 @@ import {
   type HouseEvent,
 } from './houseData.ts';
 
-/* Resident Diary (prototype `Events`): everything of hers that has a time on it (duties, laundry,
-   events she is going to, away days, birthdays) on a month calendar, and the whole programme.
-   Answers to events are hers alone to give. "Add my diary to my calendar" builds a file on the
-   phone; nothing is published from the server. */
+/* Resident Diary, ported from prototype v4.2 `Events`: everything of hers that has a time on it
+   (duties, laundry, events she is going to, away days, birthdays) on a month calendar with a
+   legend under it, the day's list with what each thing is, then the whole programme month by
+   month, what she booked, and two ways to take it with her. Answers to events are hers alone to
+   give. The calendar file and the email are built on the phone; nothing is published.
+   Not from the prototype, on purpose: no category chips (events hold no category) and the month
+   moves with chevrons (003 §6), not Back and Next. */
 
 type Item = {
   key: string;
@@ -38,13 +43,22 @@ type Item = {
   event?: HouseEvent;
 };
 
-const DOT: Record<Item['dot'], string> = {
-  duty: 'bg-green',
-  book: 'bg-ink',
-  event: 'bg-blue',
-  cake: 'bg-cake',
-  away: 'bg-faint',
+/* The prototype's four colours (.pip): a duty yellow, a booking ink, an event green, a birthday red. */
+const DOT: Record<Exclude<Item['dot'], 'away'>, string> = {
+  duty: 'var(--color-yellow)',
+  book: 'var(--color-ink)',
+  event: 'var(--color-green)',
+  cake: 'var(--color-red)',
 };
+const KEY: [keyof typeof DOT, string][] = [
+  ['duty', 'a duty you were given'],
+  ['book', 'something you booked'],
+  ['event', 'an event you are going to'],
+  ['cake', 'a birthday'],
+];
+/** An away day is hatched, not dotted (.cd.away). */
+const HATCH =
+  'repeating-linear-gradient(135deg, var(--color-line), var(--color-line) 4px, transparent 4px, transparent 8px)';
 
 const hm = (iso: string, zone: string) =>
   new Intl.DateTimeFormat('en-AU', {
@@ -81,7 +95,7 @@ function itemsOf(h: HouseData, me: Me): Item[] {
       at: a.starts_at ? a.starts_at.slice(0, 5) : t?.key === 'night_phone' ? 'Night' : 'Day',
       title: t?.key === 'cake' ? `Cake for ${called(personOf(h, a.about_person_id))}` : (t?.name ?? 'Duty'),
       sub: 'Your duty',
-      dot: t?.key === 'cake' ? 'cake' : 'duty',
+      dot: 'duty',
     });
   }
   for (const b of h.bookings) {
@@ -103,7 +117,7 @@ function itemsOf(h: HouseData, me: Me): Item[] {
     out.push({
       key: `p${p.id}`,
       day: on,
-      at: 'Cake',
+      at: 'cake',
       title: `${p.full_name}'s birthday`,
       sub: cake ? `${called(personOf(h, cake.person_id))} has the cake` : 'Nobody is on the cake yet',
       dot: 'cake',
@@ -114,8 +128,8 @@ function itemsOf(h: HouseData, me: Me): Item[] {
       out.push({
         key: `w${d}`,
         day: d,
-        at: 'All day',
-        title: 'Away',
+        at: 'all day',
+        title: 'You are away',
         sub: 'Your meals are out of the kitchen count',
         dot: 'away',
       });
@@ -137,6 +151,7 @@ export function Diary({ client, me }: ScreenProps) {
   const [month, setMonth] = useState<string | null>(null);
   const [sel, setSel] = useState<Day | null>(null);
   const sheet = useSheet<string>();
+  const say = useSay();
 
   if (!h) {
     return (
@@ -166,8 +181,42 @@ export function Diary({ client, me }: ScreenProps) {
         : `${upcoming.length} things in your diary.`;
   const onDay = items.filter((i) => i.day === day);
   const current = h.events.find((e) => e.id === sheet.subject);
-  const going = new Set(h.rsvps.filter((r) => r.response === 'yes').map((r) => r.event_id));
-
+  const answers = new Map(h.rsvps.map((r) => [r.event_id, r.response]));
+  /** Where she stands on an event, as the prototype's status at the end of the row. */
+  const stand = (e: HouseEvent) =>
+    answers.get(e.id) === 'yes' ? (
+      <State tone="go">Going</State>
+    ) : answers.get(e.id) === 'no' ? (
+      <State>Not going</State>
+    ) : (
+      <State>Open</State>
+    );
+  const stripeOf = (i: Item) =>
+    i.dot === 'cake'
+      ? 'var(--color-red)'
+      : i.dot === 'duty'
+        ? me.corridor
+          ? `var(--color-${me.corridor.colour})`
+          : 'var(--color-yellow)'
+        : i.dot === 'book'
+          ? 'var(--color-ink)'
+          : i.dot === 'away'
+            ? 'var(--color-rule)'
+            : answers.get(i.event!.id) === 'yes'
+              ? 'var(--color-green)'
+              : 'transparent';
+  const eventDay = (e: HouseEvent) => dayIn(new Date(e.starts_at), h.zone);
+  const programme = h.events
+    .filter((e) => eventDay(e) >= h.today)
+    .sort((a, b) => a.starts_at.localeCompare(b.starts_at));
+  const months = [...new Set(programme.map((e) => monthOf(eventDay(e))))];
+  const runsTo = (e: HouseEvent) => {
+    const end = e.ends_at ? dayIn(new Date(e.ends_at), h.zone) : null;
+    return end && end > eventDay(e) ? ` to ${niceDay(end).split(' ').slice(1).join(' ')}` : '';
+  };
+  const bookings = h.bookings
+    .filter((b) => b.person_id === me.personId && b.on_date >= h.today)
+    .sort((a, b) => (a.on_date + a.starts_at).localeCompare(b.on_date + b.starts_at));
   const takeAway = () => {
     const cal: CalItem[] = [];
     for (const i of upcoming) {
@@ -192,13 +241,18 @@ export function Diary({ client, me }: ScreenProps) {
     }
     downloadIcs('creston-my-diary', cal);
   };
-
+  // The programme as an email to herself: her own mail app opens with the dates already in it.
+  const mailto = `mailto:?subject=${encodeURIComponent("Creston: what's on")}&body=${encodeURIComponent(
+    programme
+      .map((e) => [e.title, niceDay(eventDay(e)), when(e, h.zone), e.location].filter(Boolean).join(' - '))
+      .join('\n'),
+  )}`;
   return (
     <>
       <Title
         eyebrow="Your diary"
         title={head}
-        lede="Everything of yours that has a time on it, and the whole programme."
+        lede="Everything of yours that has a time on it, and the whole programme below."
       />
       <div className="mt-gin">
         <Seg
@@ -206,12 +260,11 @@ export function Diary({ client, me }: ScreenProps) {
           value={view}
           onChange={setView}
           options={[
-            { value: 'month', label: 'By month' },
+            { value: 'month', label: 'This month' },
             { value: 'term', label: 'The whole programme' },
           ]}
         />
       </div>
-
       {view === 'month' && (
         <>
           <div className="mt-gin flex items-center justify-between gap-2">
@@ -237,40 +290,67 @@ export function Diary({ client, me }: ScreenProps) {
               <Icon n="chev" />
             </button>
           </div>
-          <div className="mt-2 grid grid-cols-7 gap-[3px] rounded-card border border-rule bg-paper p-3">
-            {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((d, i) => (
-              <div key={i} aria-hidden className="py-[5px] text-center font-mono text-t6 text-mute">
-                {d}
-              </div>
-            ))}
-            {monthCells(shownMonth).map((d, i) => {
-              if (!d) return <div key={`x${i}`} className="h-[46px]" />;
-              const dots = [...new Set(mine.filter((x) => x.day === d).map((x) => x.dot))];
-              return (
-                <button
+          <div className="mt-2 rounded-card border border-rule bg-paper p-3">
+            <div className="mb-1 grid grid-cols-7 gap-[3px]">
+              {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d) => (
+                <span
                   key={d}
-                  type="button"
-                  data-day={d}
-                  aria-pressed={d === day}
-                  aria-label={longDate(d)}
-                  onClick={() => setSel(d)}
-                  className={`flex h-[46px] flex-col items-center justify-center gap-[3px] rounded-chip font-mono text-t4 ${
-                    d === day
-                      ? 'bg-ink text-on-ink'
-                      : d === h.today
-                        ? 'bg-green-soft font-semibold text-green'
-                        : 'text-body hover:bg-wash'
-                  }`}
+                  aria-hidden
+                  className="py-[5px] text-center font-mono text-t6 tracking-[0.06em] text-mute uppercase"
                 >
-                  {Number(d.slice(8, 10))}
-                  <span className="flex h-[5px] gap-[2px]">
-                    {dots.slice(0, 3).map((k) => (
-                      <i key={k} className={`size-[5px] rounded-full ${DOT[k]}`} />
-                    ))}
-                  </span>
-                </button>
-              );
-            })}
+                  {d}
+                </span>
+              ))}
+            </div>
+            <div className="grid grid-cols-7 gap-[3px]">
+              {monthCells(shownMonth).map((d, i) => {
+                if (!d) return <div key={`x${i}`} className="aspect-square min-h-tap" />;
+                const mineOn = mine.filter((x) => x.day === d);
+                const dots = KEY.map(([k]) => k).filter((k) => mineOn.some((x) => x.dot === k));
+                const away = mineOn.some((x) => x.dot === 'away');
+                const on = d === day;
+                return (
+                  <button
+                    key={d}
+                    type="button"
+                    data-day={d}
+                    aria-pressed={on}
+                    aria-label={longDate(d)}
+                    onClick={() => setSel(d)}
+                    style={away && !on ? { background: HATCH } : undefined}
+                    className={`flex aspect-square min-h-tap flex-col items-center justify-center gap-[3px] rounded-chip border border-transparent font-mono text-t4 ${
+                      on
+                        ? 'bg-ink text-on-ink'
+                        : d === h.today
+                          ? 'bg-green-soft font-semibold text-green'
+                          : 'text-body hover:bg-wash'
+                    }`}
+                  >
+                    {Number(d.slice(8, 10))}
+                    <span className="flex h-[5px] gap-[2px]">
+                      {dots.map((k) => (
+                        <i
+                          key={k}
+                          className="size-1 rounded-[2px]"
+                          style={{ background: on ? 'var(--color-on-ink)' : DOT[k] }}
+                        />
+                      ))}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+          <div
+            className="mt-[10px] flex flex-wrap gap-[14px] text-t4 text-mute"
+            aria-label="What the dots mean"
+          >
+            {KEY.map(([k, words]) => (
+              <span key={k} className="flex items-center gap-[6px]">
+                <i aria-hidden className="block size-2 rounded-[4px]" style={{ background: DOT[k] }} />
+                {words}
+              </span>
+            ))}
           </div>
           <Group title="On this day">
             {onDay.length === 0 ? (
@@ -280,10 +360,11 @@ export function Diary({ client, me }: ScreenProps) {
                 {onDay.map((i) => (
                   <Row
                     key={i.key}
+                    stripe={stripeOf(i)}
                     at={i.at}
                     title={i.title}
-                    subtitle={i.sub}
-                    chevron={!!i.event}
+                    subtitle={i.event ? (i.event.location ?? 'Tap to read it') : i.sub}
+                    action={i.event ? stand(i.event) : undefined}
                     onClick={i.event ? () => sheet.show(i.event!.id) : undefined}
                   />
                 ))}
@@ -292,44 +373,91 @@ export function Diary({ client, me }: ScreenProps) {
           </Group>
         </>
       )}
-
       {view === 'term' && (
-        <Group title="What is on">
-          {h.events.filter((e) => dayIn(new Date(e.starts_at), h.zone) >= h.today).length === 0 ? (
-            <Empty>Nothing on the programme yet.</Empty>
-          ) : (
-            <Card>
-              {h.events
-                .filter((e) => dayIn(new Date(e.starts_at), h.zone) >= h.today)
-                .map((e) => (
-                  <Row
-                    key={e.id}
-                    at={niceDay(dayIn(new Date(e.starts_at), h.zone))
-                      .split(' ')
-                      .slice(1)
-                      .join(' ')}
-                    title={e.title}
-                    subtitle={[when(e, h.zone), e.location].filter(Boolean).join(' · ')}
-                    meta={going.has(e.id) ? 'going' : undefined}
-                    onClick={() => sheet.show(e.id)}
-                  />
-                ))}
-            </Card>
+        <>
+          {programme.length === 0 && (
+            <div className="mt-gin">
+              <Empty>Nothing on the programme yet.</Empty>
+            </div>
           )}
-        </Group>
+          {months.map((m) => (
+            <Group
+              key={m}
+              title={`${MONTHS[Number(m.slice(5, 7)) - 1]}${m.slice(0, 4) === h.today.slice(0, 4) ? '' : ` ${m.slice(0, 4)}`}`}
+            >
+              <Card>
+                {programme
+                  .filter((e) => monthOf(eventDay(e)) === m)
+                  .map((e) => (
+                    <Row
+                      key={e.id}
+                      stripe={answers.get(e.id) === 'yes' ? 'var(--color-green)' : 'transparent'}
+                      at={eventDay(e).slice(8)}
+                      title={e.title}
+                      subtitle={[`${when(e, h.zone)}${runsTo(e)}`, e.location].filter(Boolean).join(' · ')}
+                      action={stand(e)}
+                      onClick={() => sheet.show(e.id)}
+                    />
+                  ))}
+              </Card>
+            </Group>
+          ))}
+          {programme.length > 0 && (
+            <Hint>
+              This is the whole programme, the same one the office posts. Tap anything to read it and say
+              whether you are coming.
+            </Hint>
+          )}
+        </>
       )}
-
+      <Group title="Booked by you">
+        {bookings.length === 0 ? (
+          <Empty>You have not booked anything. Machines are booked under House, Laundry.</Empty>
+        ) : (
+          <Card>
+            {bookings.map((b) => (
+              <Row
+                key={b.id}
+                stripe="var(--color-ink)"
+                at={b.starts_at.slice(0, 5)}
+                title={b.machine === 'washer' ? 'Washer' : 'Dryer'}
+                subtitle={niceDay(b.on_date)}
+                chevron
+                onClick={() => navigate('/house/laundry')}
+              />
+            ))}
+          </Card>
+        )}
+      </Group>
       <Group title="Take it with you">
         <Card>
           <Row
+            icon={<Icon n="dl" size={17} />}
             title="Add my diary to my calendar"
             subtitle="Duties, bookings and events, as a file for iPhone, Google or Outlook."
-            chevron
-            onClick={takeAway}
+            onClick={() => {
+              takeAway();
+              say('Downloaded. Open it and your phone will add everything.');
+            }}
           />
+          <a
+            href={mailto}
+            className="flex min-h-row w-full items-center gap-[13px] border-b border-line px-[15px] py-[13px] text-left text-inherit no-underline last:border-b-0 hover:bg-wash"
+          >
+            <span aria-hidden className="flex min-w-12 flex-none self-center text-mute">
+              <Icon n="mail" size={17} />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-t3 font-semibold tracking-[-0.012em]">
+                Email the programme to myself
+              </span>
+              <span className="mt-[3px] block text-t4 leading-[1.45] text-mute">
+                Opens your mail app with the dates already in it.
+              </span>
+            </span>
+          </a>
         </Card>
       </Group>
-
       <Sheet open={sheet.open} title={current?.title ?? ''} onClose={sheet.close}>
         {current && <EventSheet client={client} me={me} h={h} e={current} run={run} busy={busy} />}
       </Sheet>
