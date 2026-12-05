@@ -35,6 +35,7 @@ export const ALL_TABS: Record<Kind, Tab[]> = {
   committee: [
     { key: 'events', label: 'Events', icon: 'events' },
     { key: 'board', label: 'Board', icon: 'bell' },
+    { key: 'google-calendar', label: 'Google Calendar', icon: 'week' },
   ],
   admin: [
     { key: 'overview', label: 'Overview', icon: 'grid' },

@@ -1,6 +1,7 @@
 import { LoadFailed } from '../../components/Loading.tsx';
 import { useCallback, useEffect, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { Empty } from '../../components/Controls.tsx';
 import { Card, Row } from '../../components/Row.tsx';
 import { Group } from '../../components/Group.tsx';
 import { Confirm } from '../../components/Confirm.tsx';
@@ -31,7 +32,14 @@ async function fetchBookings(client: SupabaseClient, today: string): Promise<Boo
   return q.error ? null : ((q.data ?? []) as Booking[]);
 }
 
-export function LaundryAdmin({ client }: { client: SupabaseClient }) {
+export function LaundryAdmin({
+  client,
+  canFree = true,
+}: {
+  client: SupabaseClient;
+  /** Housekeeping frees slots (003 §5); the office reads the same list without the button. */
+  canFree?: boolean;
+}) {
   const { data: h, failed: houseFailed, reload: reloadHouse } = useHouse(client, { days: 1 });
   const [bookings, setBookings] = useState<Booking[] | null>(null);
   const [failed, setFailed] = useState(false);
@@ -62,8 +70,8 @@ export function LaundryAdmin({ client }: { client: SupabaseClient }) {
   return (
     <>
       {days.length === 0 && (
-        <div className="mt-gin rounded-banner border border-dashed border-rule bg-paper px-4 py-[18px] text-t4 text-mute">
-          Nobody has booked a machine.
+        <div className="mt-gin">
+          <Empty>Nobody has booked a machine.</Empty>
         </div>
       )}
       {days.map((d) => (
@@ -78,15 +86,17 @@ export function LaundryAdmin({ client }: { client: SupabaseClient }) {
                   title={`${b.machine === 'washer' ? 'Washer' : 'Dryer'}, ${who(b)}`}
                   subtitle={`Until ${clockWords(b.ends_at.slice(0, 5))}.`}
                   action={
-                    <button
-                      type="button"
-                      disabled={busy}
-                      aria-label={`Free the ${b.machine} slot of ${who(b)}`}
-                      onClick={() => setFreeing(b)}
-                      className="inline-flex min-h-tap-sm w-[124px] items-center justify-center rounded-control border border-rule bg-paper px-[13px] text-t4 font-semibold text-body disabled:opacity-50"
-                    >
-                      Free it
-                    </button>
+                    !canFree ? undefined : (
+                      <button
+                        type="button"
+                        disabled={busy}
+                        aria-label={`Free the ${b.machine} slot of ${who(b)}`}
+                        onClick={() => setFreeing(b)}
+                        className="inline-flex min-h-tap-sm w-[124px] items-center justify-center rounded-control border border-rule bg-paper px-[13px] text-t4 font-semibold text-body disabled:opacity-50"
+                      >
+                        Free it
+                      </button>
+                    )
                   }
                 />
               ))}

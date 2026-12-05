@@ -10,7 +10,8 @@ import { Requests } from './staff/Requests.tsx';
 import { Help } from './resident/Help.tsx';
 import { House } from './house/House.tsx';
 import { Diary } from './house/Diary.tsx';
-import { CommitteeBoard, CommitteeEvents, OfficeHouse } from './staff/office/Screens.tsx';
+import { CommitteeBoard, CommitteeCalendar, CommitteeEvents } from './staff/office/Screens.tsx';
+import { OfficeHouse } from './staff/office/OfficeHouse.tsx';
 import { KeeperResidents, KitchenCalendar } from './staff/Kitchen.tsx';
 import { Overview } from './staff/Overview.tsx';
 
@@ -36,6 +37,7 @@ export const SCREENS: Record<string, ComponentType<ScreenProps>> = {
   'cook:calendar': KitchenCalendar,
   'committee:events': CommitteeEvents,
   'committee:board': CommitteeBoard,
+  'committee:google-calendar': CommitteeCalendar,
   'housekeeping:requests': Requests,
   'housekeeping:house-care': HouseCare,
 };

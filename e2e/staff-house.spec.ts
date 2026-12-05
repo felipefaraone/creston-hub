@@ -32,28 +32,95 @@ function staffDb() {
   return db;
 }
 
-test('the office invites someone, and an invited resident shows as not signed in yet', async ({ page }) => {
+/** Picks one line in one of the app's own dropdowns. */
+async function pick(page: Page, dropdown: string | RegExp, option: string) {
+  await page.getByRole('button', { name: dropdown }).click();
+  await page.getByRole('option', { name: option, exact: true }).click();
+}
+const segment = (page: Page, name: string) =>
+  page.getByRole('group', { name: 'House' }).getByRole('button', { name, exact: true }).click();
+
+// Prototype `StaffHouse`: Residents, Staff and roles, House rules, Guides, Notices, Settling in.
+test('House has the six segments of the prototype, opening on the residents table', async ({ page }) => {
+  await openAs(page, staffDb(), OFFICE, '/house');
+  await expect(page.getByRole('group', { name: 'House' }).getByRole('button')).toHaveText([
+    'Residents',
+    'Staff and roles',
+    'House rules',
+    'Guides',
+    'Notices',
+    'Settling in',
+  ]);
+  const table = page.getByRole('table', { name: 'Residents' });
+  await expect(table.getByRole('columnheader')).toHaveText([
+    'Name',
+    'Room',
+    'Corridor',
+    'Resident tutor',
+    'Status',
+  ]);
+  const bea = table.getByRole('row', { name: /Bea Test/ });
+  await expect(bea).toContainText('12');
+  await expect(bea).toContainText('HERE');
+  // Invited, not signed in yet.
+  await expect(table.getByRole('row', { name: /Cleo Test/ })).toContainText('INVITED');
+  // Ana lives on North Wing, whose resident tutor is Tess.
+  await expect(table.getByRole('row', { name: /Ana Test/ })).toContainText('North Wing');
+  await expect(table.getByRole('row', { name: /Ana Test/ })).toContainText('Tess Tutor');
+});
+
+test('Admit someone invites a resident; Add someone invites staff', async ({ page }) => {
   const db = staffDb();
   await openAs(page, db, OFFICE, '/house');
-  await expect(page.getByRole('button', { name: /Cleo Test/ })).toContainText('invited, not signed in yet');
-  await page.getByRole('button', { name: 'Invite someone' }).click();
-  const sheet = page.getByRole('dialog');
-  await sheet.getByRole('group', { name: 'Kind' }).getByRole('button', { name: 'Housekeeping' }).click();
-  await sheet.getByLabel('Full name, as on the college record').fill('Hope Keeper');
-  await sheet.getByLabel('Email').fill('Hope@Example.test');
+  await page.getByRole('button', { name: 'Admit someone' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Admit a resident' });
+  // Only a resident can be admitted from here: nothing to choose.
+  await expect(sheet.getByRole('group', { name: 'Kind' })).toHaveCount(0);
+  await sheet.getByLabel('Full name, as on the college record').fill('Nina New');
+  await sheet.getByLabel('Email').fill('Nina@Example.test');
   await sheet.getByRole('button', { name: 'Invite' }).click();
   await expect(page.getByText('Invited. She can sign in with her email now.')).toBeVisible();
   expect(db.calls.find((c) => c.path === 'rpc/invite_member')?.body).toEqual({
-    email: 'hope@example.test',
-    full_name: 'Hope Keeper',
+    email: 'nina@example.test',
+    full_name: 'Nina New',
+    kind: 'resident',
+  });
+
+  await segment(page, 'Staff and roles');
+  await page.getByRole('button', { name: 'Add someone' }).click();
+  const team = page.getByRole('dialog', { name: 'Add someone to the team' });
+  await expect(team.getByRole('group', { name: 'Kind' }).getByRole('button')).toHaveText([
+    'Office',
+    'Housekeeping',
+    'Cook',
+    'House Committee',
+  ]);
+  await team.getByRole('group', { name: 'Kind' }).getByRole('button', { name: 'Housekeeping' }).click();
+  await team.getByLabel('Full name, as on the college record').fill('Hope Keeper');
+  await team.getByLabel('Email').fill('hope@example.test');
+  await team.getByRole('button', { name: 'Invite' }).click();
+  await expect(page.getByText('Invited. She can sign in with her email now.')).toBeVisible();
+  expect(db.calls.filter((c) => c.path === 'rpc/invite_member')[1]?.body).toMatchObject({
     kind: 'housekeeping',
   });
+});
+
+test('Staff and roles shows who holds each role and the team as a table', async ({ page }) => {
+  await openAs(page, staffDb(), OFFICE, '/house/team');
+  const roles = page.getByRole('region', { name: 'Who holds what' });
+  await expect(roles).toContainText('Resident tutorTess Tutor · North Wing');
+  const team = page.getByRole('table', { name: 'The team' });
+  await expect(team.getByRole('row', { name: /Hana Keeper/ })).toContainText('Housekeeping');
+  await expect(team.getByRole('row', { name: /Ana Test/ })).toHaveCount(0);
 });
 
 test('marking someone as left asks first, then ends her access', async ({ page }) => {
   const db = staffDb();
   await openAs(page, db, OFFICE, '/house');
-  await page.getByRole('button', { name: /Bea Test/ }).click();
+  await page
+    .getByRole('table', { name: 'Residents' })
+    .getByRole('row', { name: /Bea Test/ })
+    .click();
   const sheet = page.getByRole('dialog');
   await expect(sheet).toContainText('bea@example.test');
   await sheet.getByRole('button', { name: 'She has left the college' }).click();
@@ -65,15 +132,17 @@ test('marking someone as left asks first, then ends her access', async ({ page }
   });
 });
 
-test('the office posts a notice that comes down on a date', async ({ page }) => {
+test('the office posts a notice that comes down on a date picked from a dropdown', async ({ page }) => {
   const db = staffDb();
   await openAs(page, db, OFFICE, '/house');
-  await page.getByRole('group', { name: 'House' }).getByRole('button', { name: 'Notices' }).click();
-  await expect(page.getByRole('region', { name: 'Up now' })).toContainText('Hot water off on Thursday');
+  await segment(page, 'Notices');
+  await expect(page.getByRole('region', { name: 'On the board now' })).toContainText(
+    'Hot water off on Thursday',
+  );
   await page.getByRole('button', { name: 'Post a notice' }).click();
   const sheet = page.getByRole('dialog');
   await sheet.getByLabel('Title').fill('Formal dinner seating is up');
-  await sheet.locator('[data-day="2027-03-12"]').click();
+  await pick(page, /^Comes down at the end of/, 'Fri 12 Mar');
   await sheet.getByRole('button', { name: 'Post it' }).click();
   await expect(page.getByText('Posted. The house has been told.')).toBeVisible();
   const body = db.calls.find((c) => c.method === 'POST' && c.path === 'notices')?.body as Record<
@@ -85,29 +154,115 @@ test('the office posts a notice that comes down on a date', async ({ page }) => 
   expect(body.expires_at).toBe('2027-03-12T13:00:00.000Z');
 });
 
-test('the office changes a house rule, and the database decides if it is allowed', async ({ page }) => {
+test('a notice on the board can be edited, and taking it down asks first', async ({ page }) => {
   const db = staffDb();
+  await openAs(page, db, OFFICE, '/house/notices');
+  const board = page.getByRole('region', { name: 'On the board now' });
+  await board.getByRole('button', { name: 'Edit' }).first().click();
+  const sheet = page.getByRole('dialog', { name: 'Edit notice' });
+  await sheet.getByLabel('Title').fill('Hot water off on Friday');
+  await sheet.getByRole('button', { name: 'Save changes' }).click();
+  await expect(page.getByText('Saved.')).toBeVisible();
+  expect(db.calls.find((c) => c.method === 'PATCH' && c.path === 'notices')?.body).toMatchObject({
+    title: 'Hot water off on Friday',
+  });
+  const before = db.calls.filter((c) => c.method === 'PATCH' && c.path === 'notices').length;
+  await board.getByRole('button', { name: 'Take down' }).first().click();
+  const ask = page.getByRole('dialog', { name: 'Take it down?' });
+  await expect(ask).toContainText('It comes off every Today screen straight away.');
+  expect(db.calls.filter((c) => c.method === 'PATCH' && c.path === 'notices')).toHaveLength(before);
+  await ask.getByRole('button', { name: 'Take it down' }).click();
+  await expect(page.getByText('Taken down.')).toBeVisible();
+});
+
+test('Overview, Post a notice opens the form straight away', async ({ page }) => {
+  const db = staffDb();
+  db.rpc.kitchen_residents = () => [];
+  db.rpc.kitchen_marks = () => [];
+  await openAs(page, db, OFFICE, '/overview');
+  await page
+    .getByRole('region', { name: 'Quick things' })
+    .getByRole('button', { name: /Post a notice/ })
+    .click();
+  await expect(page).toHaveURL(/\/house$/);
+  await expect(page.getByRole('dialog', { name: 'Post a notice' })).toBeVisible();
+});
+
+test('a house rule is a dropdown at the end of its row; the database decides if it is allowed', async ({
+  page,
+}) => {
+  const db = staffDb();
+  db.tables.settings = [...db.tables.settings!, { key: 'guest.notice_days', value: 1, description: null }];
+  await openAs(page, db, OFFICE, '/house/rules');
+  await expect(page.getByRole('region', { name: 'Meal deadlines' })).toContainText('Packed lunch');
+  await pick(page, /^Guest notice/, '3 days before');
+  await expect(page.getByText('Changed. It applies everywhere now.')).toBeVisible();
+  expect(db.calls.find((c) => c.method === 'PATCH' && c.path === 'settings')?.body).toEqual({ value: 3 });
   db.refuse = (table, method) =>
     table === 'settings' && method === 'PATCH'
       ? 'Guest notice must be a whole number of days, 0 to 30'
       : null;
-  await openAs(page, db, OFFICE, '/house');
-  await page.getByRole('group', { name: 'House' }).getByRole('button', { name: 'House rules' }).click();
-  await page.getByRole('button', { name: /Guests, days of notice/ }).click();
-  await page.getByRole('dialog').getByLabel('Value').fill('45');
-  await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
+  await pick(page, /^Guest notice/, 'Week before');
   await expect(page.getByText('Guest notice must be a whole number of days, 0 to 30.')).toBeVisible();
 });
 
-test('the office puts on an event residents can answer', async ({ page }) => {
+test('a meal deadline changes its day and its time separately', async ({ page }) => {
+  const db = staffDb();
+  await openAs(page, db, OFFICE, '/house/rules');
+  await pick(page, /^Dinner closes at/, '10:00');
+  await expect(page.getByText('Changed. It applies everywhere now.')).toBeVisible();
+  const sent = db.calls.find((c) => c.method === 'PATCH' && c.path === 'settings')?.body as {
+    value: { days_before: number; at: string };
+  };
+  expect(sent.value.at).toBe('10:00');
+  expect(typeof sent.value.days_before).toBe('number');
+});
+
+test('Guides: one past its review date sits under Needs review, with Still right and Edit', async ({
+  page,
+}) => {
+  const db = staffDb();
+  await openAs(page, db, OFFICE, '/house/guides');
+  const review = page.getByRole('region', { name: 'Needs review' });
+  await expect(review).toContainText('Doors and the night phone');
+  await review.getByRole('button', { name: 'Doors and the night phone is still right' }).click();
+  await expect(page.getByText('Marked as current.')).toBeVisible();
+  // Six months from 3 March 2027.
+  expect(db.calls.find((c) => c.method === 'PATCH' && c.path === 'guides')?.body).toEqual({
+    review_due_on: '2027-08-30',
+  });
+  await expect(
+    page.getByRole('region', { name: 'All guides' }).getByRole('button', { name: 'Write a new one' }),
+  ).toBeVisible();
+});
+
+test('Settling in: the list every new resident gets, and how the intake is going', async ({ page }) => {
+  const db = staffDb();
+  await openAs(page, db, OFFICE, '/house/settling');
+  const list = page.getByRole('region', { name: 'The list every new resident gets' });
+  await expect(list).toContainText('Set your usual week');
+  const progress = page.getByRole('table', { name: 'Settling in progress' });
+  await expect(progress.getByRole('row', { name: /Ana Test/ })).toContainText('1 of 2');
+  await list.getByRole('button', { name: 'Remove Set your usual week' }).click();
+  await page
+    .getByRole('dialog', { name: 'Remove this step?' })
+    .getByRole('button', { name: 'Remove it' })
+    .click();
+  await expect(page.getByText('Removed from the list. The guide itself stays under Guides.')).toBeVisible();
+  expect(db.calls.find((c) => c.method === 'PATCH' && c.path === 'guides')?.body).toEqual({
+    settling_task: false,
+  });
+});
+
+test('the office puts on an event, picking the day and the time from dropdowns', async ({ page }) => {
   const db = staffDb();
   await openAs(page, db, OFFICE, '/schedule');
   await page.getByRole('group', { name: 'Schedule' }).getByRole('button', { name: 'Events' }).click();
-  await page.getByRole('button', { name: 'Put on an event' }).click();
+  await page.getByRole('button', { name: 'Add an event' }).click();
   const sheet = page.getByRole('dialog');
   await sheet.getByLabel('Title').fill('Creston Lecture');
-  await sheet.locator('[data-day="2027-03-17"]').click();
-  await sheet.getByLabel('Starts').fill('19:30');
+  await pick(page, /^Day:/, 'Wed 17 Mar');
+  await pick(page, /^Starts:/, '19:30');
   await sheet.getByLabel('Where').fill('Common room');
   await sheet.getByRole('button', { name: 'Ask who is coming' }).click();
   await sheet.getByRole('button', { name: 'Save' }).click();
@@ -118,6 +273,53 @@ test('the office puts on an event residents can answer', async ({ page }) => {
     location: 'Common room',
     rsvp_required: true,
   });
+});
+
+// Prototype `StaffEvents`: the birthday nobody has the cake for is the one that gets missed.
+test('the office puts one named person on a birthday cake, and can take her off', async ({ page }) => {
+  const db = staffDb();
+  await openAs(page, db, OFFICE, '/schedule/events');
+  const missing = page.getByRole('region', { name: 'Birthdays with nobody on the cake' });
+  await expect(missing).toContainText('Nobody has the cake. This is the one that gets missed.');
+  const who = (await missing.getByRole('button').first().getAttribute('aria-label'))!;
+  const birthdayGirl = who.replace(/^Cake for /, '').replace(/:.*$/, '');
+  await missing.getByRole('button').first().click();
+  const options = page.getByRole('listbox').getByRole('option');
+  // She is never offered her own cake.
+  await expect(options.filter({ hasText: birthdayGirl })).toHaveCount(0);
+  await options.first().click();
+  await expect(page.getByText(/is on it and has been told\.$/)).toBeVisible();
+  const sent = db.calls.find((c) => c.method === 'POST' && c.path === 'assignments')?.body as Record<
+    string,
+    unknown
+  >;
+  expect(sent).toMatchObject({ duty_type_id: 't-cake' });
+  expect(sent.about_person_id).not.toBe(sent.person_id);
+  expect(sent.published_at).toBeTruthy();
+  const coming = page.getByRole('region', { name: 'Birthdays coming up' });
+  await coming.getByRole('button', { name: /^Take .* off the cake/ }).click();
+  await expect(page.getByText('Taken off.')).toBeVisible();
+  expect(db.calls.some((c) => c.method === 'DELETE' && c.path === 'assignments')).toBe(true);
+});
+
+test('the office reads the laundry list but cannot free a slot (housekeeping does, 003)', async ({
+  page,
+}) => {
+  const db = staffDb();
+  db.tables.laundry_bookings = [
+    {
+      id: 'l-bea',
+      person_id: 'p-bea',
+      machine: 'washer',
+      on_date: '2027-03-03',
+      starts_at: '10:00:00',
+      ends_at: '11:00:00',
+    },
+  ];
+  await openAs(page, db, OFFICE, '/schedule/laundry');
+  const today = page.getByRole('region', { name: 'Today' });
+  await expect(today).toContainText('Washer, Bea Test');
+  await expect(today.getByRole('button')).toHaveCount(0);
 });
 
 test('the committee posts to the board but cannot mark a notice important', async ({ page }) => {
@@ -134,19 +336,46 @@ test('housekeeping posts notices from House care', async ({ page }) => {
   await expect(page.getByRole('dialog').getByRole('button', { name: 'Important' })).toBeVisible();
 });
 
-test('the office overview lists what needs her, each opening its screen', async ({ page }) => {
+// Prototype `Overview`: five numbers, what is hers, what nobody has picked up, what nobody owns.
+test('the office overview has the five numbers and the three lists, each row opening its screen', async ({
+  page,
+}) => {
   const db = staffDb();
   db.tables.assignments = db.tables.assignments!.filter((a) => a.id !== 'd-bea-night');
   db.rpc.kitchen_residents = () => [];
   db.rpc.kitchen_marks = () => [];
   await openAs(page, db, OFFICE, '/overview');
-  const needs = page.getByRole('region', { name: 'Needs you' });
-  await expect(needs).toContainText('Nobody is on the night phone tonight');
-  await expect(needs).toContainText('1 cover nobody has offered for');
-  await expect(needs).toContainText('1 invited, not signed in yet');
-  await expect(needs).toContainText('1 guide due for review');
-  await needs.getByRole('button', { name: /1 invited/ }).click();
+  await expect(page.getByText('yours to answer')).toBeVisible();
+  await expect(page.getByText('nobody has picked up')).toBeVisible();
+  await expect(page.getByText("gaps in this week's roster")).toBeVisible();
+  await expect(page.getByText('have not set up their meals')).toBeVisible();
+  await expect(page.getByText('guides out of date')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Yours' })).toContainText(
+    'You have not taken anything on. Pick something up below.',
+  );
+  await expect(page.getByRole('region', { name: 'Nobody has picked these up' })).toContainText(
+    'Cover for Reception',
+  );
+  const look = page.getByRole('region', { name: 'Nobody owns these, so somebody should look' });
+  await expect(look).toContainText('Night phone on Wed has nobody on it');
+  await expect(look).toContainText('1 invited, not signed in yet');
+  await expect(look).toContainText('Doors and the night phone is out of date');
+  await look.getByRole('button', { name: /is out of date/ }).click();
   await expect(page).toHaveURL(/\/house$/);
+  await expect(page.getByRole('region', { name: 'Needs review' })).toBeVisible();
+});
+
+test('an Overview row opens that request, not just the list', async ({ page }) => {
+  const db = staffDb();
+  db.rpc.kitchen_residents = () => [];
+  db.rpc.kitchen_marks = () => [];
+  await openAs(page, db, OFFICE, '/overview');
+  await page
+    .getByRole('region', { name: 'Nobody has picked these up' })
+    .getByRole('button', { name: /Cover for Reception/ })
+    .click();
+  await expect(page).toHaveURL(/\/requests$/);
+  await expect(page.getByRole('dialog')).toContainText('Cover for Reception');
 });
 
 test('housekeeping adds a feast day; the cook sees the month but cannot add', async ({ page }) => {
@@ -214,7 +443,7 @@ test('the office shares the day to the house WhatsApp: names and duties, no room
 
 // M5: photos wait for the office; the committee's Google Calendar.
 
-test('the office sees photos waiting, on Overview and in People, and approves one', async ({ page }) => {
+test('photos wait on Overview; Approve puts one up, Not this one asks first', async ({ page }) => {
   const db = staffDb();
   db.tables.photo_queue = [
     {
@@ -225,8 +454,8 @@ test('the office sees photos waiting, on Overview and in People, and approves on
       status: 'pending',
     },
   ];
-  db.rpc.review_photo = () => {
-    db.tables.photo_queue = [];
+  db.rpc.review_photo = (args) => {
+    if (args.approve) db.tables.photo_queue = [];
     return null;
   };
   db.rpc.kitchen_residents = () => [];
@@ -235,10 +464,14 @@ test('the office sees photos waiting, on Overview and in People, and approves on
     route.fulfill({ status: 200, json: [] }),
   );
   await openAs(page, db, OFFICE, '/overview');
-  await page.getByRole('button', { name: /1 photo to approve/ }).click();
-  await expect(page).toHaveURL(/\/house$/);
-  const photos = page.getByRole('region', { name: 'Photos to approve' });
+  const photos = page.getByRole('region', { name: 'Photos waiting on you' });
   await expect(photos).toContainText('Bea Test');
+  await expect(photos).toContainText('Nobody in the house can see it yet.');
+  await photos.getByRole('button', { name: 'Do not use the photo of Bea Test' }).click();
+  const ask = page.getByRole('dialog', { name: 'Not approve this photo?' });
+  await expect(ask).toContainText('She is never told why this one failed.');
+  expect(db.calls.some((c) => c.path === 'rpc/review_photo')).toBe(false);
+  await ask.getByRole('button', { name: 'Close' }).click();
   await photos.getByRole('button', { name: 'Approve the photo of Bea Test' }).click();
   await expect(page.getByText('Approved. The house sees it now.')).toBeVisible();
   expect(db.calls.find((c) => c.path === 'rpc/review_photo')?.body).toEqual({
@@ -258,7 +491,9 @@ test('the committee links its Google Calendar; the address is checked and never 
     linked = true;
     return null;
   };
-  await openAs(page, db, COMMITTEE, '/events');
+  // Its own tab, as the prototype has it, with the three steps above the link.
+  await openAs(page, db, COMMITTEE, '/google-calendar');
+  await expect(page.getByRole('region', { name: 'How it works' })).toContainText('It stays in step');
   const cal = page.getByRole('region', { name: 'Google Calendar' });
   await expect(cal).toContainText('Not linked');
   await cal.getByRole('button', { name: 'Link a calendar' }).click();
@@ -297,9 +532,10 @@ test('an all day event from Google Calendar shows as all day, not at midnight', 
   ];
   await openAs(page, db, OFFICE, '/schedule');
   await page.getByRole('group', { name: 'Schedule' }).getByRole('button', { name: 'Events' }).click();
-  const coming = page.getByRole('region', { name: 'Coming up' });
-  await expect(coming).toContainText('Retreat');
-  await expect(coming).toContainText('All day · from Google Calendar');
+  const row = page.getByRole('table', { name: 'The programme' }).getByRole('row', { name: /Retreat/ });
+  await expect(row).toContainText('from Google Calendar');
+  await expect(row).toContainText('All day');
+  await expect(row).not.toContainText('00:00');
 });
 
 // 003 §5 [C]: housekeeping can free a laundry slot. It asks first and says she is not told.

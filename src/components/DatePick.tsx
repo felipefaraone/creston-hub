@@ -1,31 +1,96 @@
-import { useState } from 'react';
-import { MonthCal, MonthNav } from './MonthCal.tsx';
-import { monthOf } from '../lib/dates.ts';
-import type { Day } from '../lib/meals.ts';
+import { Select } from './Select.tsx';
+import { niceDay } from '../lib/dates.ts';
+import { addDays, type Day } from '../lib/meals.ts';
 
-/* One day picked on the app's own month calendar (003 §6: no native date pickers). */
+/* Date and time pickers built on the app's own dropdown, as prototype v4.2 has them (`DatePick`,
+   `TimePick`: "so nothing opens an iPhone wheel"; 003 §6). A date is one line in a list of days,
+   "Fri 20 Feb"; a time is one of the half hours of the day. Ranges of days (away) keep the month
+   calendar, as the prototype does. */
+
+const label = (d: Day, today: Day) =>
+  d.slice(0, 4) === today.slice(0, 4) ? niceDay(d) : `${niceDay(d)} ${d.slice(0, 4)}`;
+
 export function DatePick({
+  label: name = 'Day',
   value,
   today,
   min,
+  days = 120,
+  none,
   onPick,
 }: {
+  /** What the date is, for screen readers. */
+  label?: string;
   value: Day | null;
   today: Day;
+  /** The first day offered; today when not given. */
   min?: Day;
-  onPick: (d: Day) => void;
+  /** How many days ahead are offered. */
+  days?: number;
+  /** Words for "no date", when leaving it empty is allowed. */
+  none?: string;
+  onPick: (d: Day | null) => void;
 }) {
-  const [month, setMonth] = useState(monthOf(value ?? today));
+  const from = min ?? today;
+  const list: Day[] = Array.from({ length: days }, (_, i) => addDays(from, i));
+  if (value && !list.includes(value)) list.unshift(value);
   return (
-    <div className="mt-[6px]">
-      <MonthNav month={month} onMonth={setMonth} min={min ? monthOf(min) : undefined} />
-      <MonthCal
-        month={month}
-        today={today}
-        state={(d) => (d === value ? 'end' : 'none')}
-        disabled={(d) => (min ? d < min : false)}
-        onPick={onPick}
-      />
-    </div>
+    <Select
+      label={name}
+      value={value ?? ''}
+      placeholder={none ?? 'Pick a day'}
+      options={[
+        ...(none ? [{ value: '', label: none }] : []),
+        ...list.map((d) => ({ value: d, label: label(d, today) })),
+      ]}
+      onChange={(v) => onPick(v ? (v as Day) : null)}
+    />
+  );
+}
+
+const HALF_HOURS = Array.from({ length: 35 }, (_, i) => {
+  const m = 6 * 60 + i * 30;
+  return `${String(Math.floor(m / 60)).padStart(2, '0')}:${m % 60 ? '30' : '00'}`;
+});
+
+export function TimePick({
+  label: name,
+  value,
+  after,
+  none,
+  shape,
+  disabled,
+  onPick,
+}: {
+  label: string;
+  /** "18:30", or empty for none. */
+  value: string;
+  /** Only times later than this are offered. */
+  after?: string;
+  /** Words for "no time", when leaving it empty is allowed. */
+  none?: string;
+  shape?: 'field' | 'state';
+  disabled?: boolean;
+  onPick: (t: string) => void;
+}) {
+  const v = value.slice(0, 5);
+  const list = [...HALF_HOURS];
+  if (v && !list.includes(v)) list.push(v);
+  return (
+    <Select
+      label={name}
+      shape={shape}
+      disabled={disabled}
+      value={v}
+      placeholder={none ?? 'Pick a time'}
+      options={[
+        ...(none ? [{ value: '', label: none }] : []),
+        ...list
+          .sort()
+          .filter((t) => !after || t > after)
+          .map((t) => ({ value: t, label: t })),
+      ]}
+      onChange={onPick}
+    />
   );
 }

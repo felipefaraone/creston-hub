@@ -1,7 +1,7 @@
 import { LoadFailed } from '../../components/Loading.tsx';
 import { useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { Button, Buttons, fieldClass, Hint, Label } from '../../components/Controls.tsx';
+import { Button, Buttons, fieldClass, Hint, Label, State } from '../../components/Controls.tsx';
 import { Card, Row } from '../../components/Row.tsx';
 import { MonthCal, MonthNav } from '../../components/MonthCal.tsx';
 import { Sheet } from '../../components/Sheet.tsx';
@@ -48,8 +48,12 @@ export function Chores({ client }: { client: SupabaseClient }) {
             <Row
               key={p.id}
               title={fullName(p)}
-              subtitle={c ? `${c.title} · until ${niceDay(c.ends_on)}` : 'No chore yet'}
-              chevron
+              subtitle={c ? `Hers until ${niceDay(c.ends_on)}` : 'Nothing to keep yet'}
+              action={
+                <State>
+                  <span className="truncate">{c ? c.title : 'No chore'}</span>
+                </State>
+              }
               onClick={() => sheet.show(p)}
             />
           );

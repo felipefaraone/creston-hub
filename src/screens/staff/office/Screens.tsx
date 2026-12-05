@@ -1,14 +1,15 @@
-import { useState } from 'react';
 import type { ScreenProps } from '../../registry.ts';
-import { Button, Buttons, Seg, Title } from '../../../components/Controls.tsx';
+import { Button, Buttons, Title } from '../../../components/Controls.tsx';
 import { useRun } from '../../resident/useRun.ts';
 import { staffRefusal, useStaff } from './data.ts';
-import { PeopleAdmin } from './People.tsx';
 import { NoticesAdmin } from './Notices.tsx';
-import { EventsAdmin, GuidesAdmin, HouseRules } from './Content.tsx';
+import { EventsAdmin } from './Content.tsx';
+import { GoogleCalendar } from './GoogleCalendar.tsx';
+import { Card, Row } from '../../../components/Row.tsx';
+import { Group } from '../../../components/Group.tsx';
 
-/* Office House (prototype `StaffHouse`): people and invitations, notices, guides, house rules.
-   Committee Events and Board (prototype `HCEvents`, `HCBoard`). */
+/* Events for the office and the committee, the committee's Board, and housekeeping's notices
+   (prototype `HCEvents`, `HCBoard`). The office's House is in OfficeHouse.tsx. */
 
 function useStaffScreen(client: ScreenProps['client']) {
   const { data, failed, reload } = useStaff(client);
@@ -39,42 +40,6 @@ function Loading({
   );
 }
 
-type OfficeView = 'people' | 'notices' | 'guides' | 'rules';
-const OFFICE_HEADS: Record<OfficeView, string> = {
-  people: 'Who is in the house.',
-  notices: 'What the house is told.',
-  guides: 'How things work here.',
-  rules: 'House rules.',
-};
-
-export function OfficeHouse({ client, me }: ScreenProps) {
-  const { s, failed, reload, run, busy } = useStaffScreen(client);
-  const [view, setView] = useState<OfficeView>('people');
-  if (!s) return <Loading eyebrow="House" failed={failed} reload={reload} />;
-  return (
-    <>
-      <Title eyebrow="House" title={OFFICE_HEADS[view]} />
-      <div className="mt-gin">
-        <Seg
-          label="House"
-          value={view}
-          onChange={setView}
-          options={[
-            { value: 'people', label: 'People' },
-            { value: 'notices', label: 'Notices' },
-            { value: 'guides', label: 'Guides' },
-            { value: 'rules', label: 'House rules' },
-          ]}
-        />
-      </div>
-      {view === 'people' && <PeopleAdmin client={client} s={s} run={run} busy={busy} />}
-      {view === 'notices' && <NoticesAdmin client={client} me={me} s={s} run={run} busy={busy} />}
-      {view === 'guides' && <GuidesAdmin client={client} s={s} run={run} busy={busy} />}
-      {view === 'rules' && <HouseRules client={client} s={s} run={run} busy={busy} />}
-    </>
-  );
-}
-
 export function StaffEvents({ client, me }: ScreenProps) {
   const { s, failed, reload, run, busy } = useStaffScreen(client);
   if (!s) return <Loading eyebrow="Events" failed={failed} reload={reload} />;
@@ -85,9 +50,9 @@ export function CommitteeEvents(props: ScreenProps) {
   return (
     <>
       <Title
-        eyebrow="Events"
-        title="What the committee puts on."
-        lede="Residents see these in their diary and say if they are coming."
+        eyebrow="House Committee"
+        title="Socials and sport."
+        lede="Put on an event and it goes in every resident's diary. They say yes in the app, so no more Google Forms."
       />
       <StaffEvents {...props} />
     </>
@@ -96,15 +61,52 @@ export function CommitteeEvents(props: ScreenProps) {
 
 export function CommitteeBoard({ client, me }: ScreenProps) {
   const { s, failed, reload, run, busy } = useStaffScreen(client);
-  if (!s) return <Loading eyebrow="Board" failed={failed} reload={reload} />;
+  if (!s) return <Loading eyebrow="House Committee" failed={failed} reload={reload} />;
   return (
     <>
       <Title
-        eyebrow="Board"
-        title="What the house is told."
-        lede="Notices come down by themselves on the date you pick."
+        eyebrow="House Committee"
+        title="The board."
+        lede="Replaces the paper noticeboard. Every notice has a date to come down, so nothing goes stale."
       />
-      <NoticesAdmin client={client} me={me} s={s} run={run} busy={busy} />
+      <NoticesAdmin client={client} me={me} s={s} run={run} busy={busy} title="Up now" />
+    </>
+  );
+}
+
+/* The committee's Google Calendar, its own tab as in prototype v4.2 (`HCCal`): how it works in
+   three steps, then the link. The address is the calendar's secret iCal address, kept where
+   nobody can read it back (H24). */
+export function CommitteeCalendar({ client }: ScreenProps) {
+  const { s, failed, reload, run, busy } = useStaffScreen(client);
+  if (!s) return <Loading eyebrow="House Committee" failed={failed} reload={reload} />;
+  return (
+    <>
+      <Title
+        eyebrow="House Committee"
+        title="Keep using Google Calendar."
+        lede="If the committee already plans in Google Calendar, keep doing that. Connect it once and every event lands in residents' diaries by itself."
+      />
+      <Group title="How it works">
+        <Card>
+          <Row
+            at="1"
+            title="You paste the calendar's secret address"
+            subtitle="Google Calendar, Settings, your calendar, Integrate calendar, Secret address in iCal format."
+          />
+          <Row
+            at="2"
+            title="Events appear in the app"
+            subtitle="Each one shows in residents' diaries. Events marked private in Google stay out."
+          />
+          <Row
+            at="3"
+            title="It stays in step"
+            subtitle="The app checks Google every hour. Edit or delete in Google and the diary follows. The app never writes back."
+          />
+        </Card>
+      </Group>
+      <GoogleCalendar client={client} zone={s.zone} run={run} busy={busy} />
     </>
   );
 }

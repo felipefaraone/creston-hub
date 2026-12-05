@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { linkedPart, navigate } from '../../shell/route.ts';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { ScreenProps } from '../registry.ts';
 import type { Me } from '../../auth/me.ts';
@@ -46,8 +47,13 @@ export function Requests({ client, me }: ScreenProps) {
   const { data: h, failed, reload } = useHouse(client, { days: 21 });
   const { run, busy } = useRun(reload, houseRefusal);
   const [filter, setFilter] = useState<Filter>('open');
-  const sheet = useSheet<string>();
-  const writing = useSheet<'message'>();
+  // /requests/<id> opens that request; /requests/message opens a new message (from Overview).
+  const [link] = useState(linkedPart);
+  const sheet = useSheet<string>(link && link !== 'message' ? link : null);
+  const writing = useSheet<'message'>(link === 'message' ? 'message' : null);
+  useEffect(() => {
+    if (link) navigate('/requests', { replace: true });
+  }, [link]);
   const hk = me.kind === 'housekeeping';
 
   if (!h) {
