@@ -167,14 +167,16 @@ test('changing section does not refetch this phone, so nothing jumps', async ({ 
   const db = profileDb();
   await openAt(page, db, '/settings');
   await openSection(page, /^Notifications/);
-  await expect(page.getByRole('group', { name: 'This phone' })).toContainText('Notifications to phones');
+  const card = page.getByRole('group', { name: 'This phone' });
+  await expect(card).not.toContainText('Checking this phone.');
+  const words = await card.innerText();
   const asked = db.calls.filter((c) => c.path === 'settings').length;
   if (page.viewportSize()!.width < 920) await page.getByRole('button', { name: 'All settings' }).click();
   await openSection(page, /^What we hold about you/);
   if (page.viewportSize()!.width < 920) await page.getByRole('button', { name: 'All settings' }).click();
   await openSection(page, /^Notifications/);
-  // The card is there straight away with its words, not drawn in later.
-  await expect(page.getByRole('group', { name: 'This phone' })).toContainText('Notifications to phones');
+  // The card is there straight away with the same words, not drawn in later.
+  expect(await card.innerText()).toBe(words);
   expect(db.calls.filter((c) => c.path === 'settings').length).toBe(asked);
 });
 
