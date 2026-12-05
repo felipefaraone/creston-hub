@@ -2,7 +2,7 @@ import { Loading } from '../components/Loading.tsx';
 import { useEffect, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { ScreenProps } from './registry.ts';
-import { Title } from '../components/Controls.tsx';
+import { Empty, Title } from '../components/Controls.tsx';
 import { Card, Row } from '../components/Row.tsx';
 import { Group } from '../components/Group.tsx';
 import { navigate } from '../shell/route.ts';
@@ -112,7 +112,7 @@ export function Notifications({ client }: ScreenProps) {
       )}
       <Group title="Earlier">
         {read.length === 0 ? (
-          <p className="m-0 text-t4 text-mute">Nothing yet.</p>
+          <Empty>Nothing yet.</Empty>
         ) : (
           <Card>
             {read.map((n) => (

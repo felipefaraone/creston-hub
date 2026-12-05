@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Me } from '../../../auth/me.ts';
-import { Button, Buttons, Chip, fieldClass, Hint, Label } from '../../../components/Controls.tsx';
+import { Button, Buttons, Chip, Empty, fieldClass, Hint, Label } from '../../../components/Controls.tsx';
 import { Card, Row } from '../../../components/Row.tsx';
 import { Group } from '../../../components/Group.tsx';
 import { Sheet } from '../../../components/Sheet.tsx';
@@ -74,11 +74,7 @@ export function NoticesAdmin({
         <Button onClick={() => posting.show('new')}>Post a notice</Button>
       </Buttons>
       <Group title="Up now">
-        {live.length === 0 ? (
-          <p className="m-0 text-t4 text-mute">Nothing up.</p>
-        ) : (
-          <Card>{live.map(row)}</Card>
-        )}
+        {live.length === 0 ? <Empty>Nothing up.</Empty> : <Card>{live.map(row)}</Card>}
       </Group>
       {gone.length > 0 && (
         <Group title="Came down">

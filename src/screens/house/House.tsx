@@ -1,9 +1,10 @@
-import { dayOf } from '../../lib/meals.ts';
+import { addDays, dayOf, mondayOf } from '../../lib/meals.ts';
 import { useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { ScreenProps } from '../registry.ts';
 import type { Me } from '../../auth/me.ts';
-import { Button, Buttons, fieldClass, Hint, Label, Seg, Title } from '../../components/Controls.tsx';
+import { Button, Buttons, Empty, fieldClass, Hint, Label, Seg, Title } from '../../components/Controls.tsx';
+import { Icon } from '../../components/Icon.tsx';
 import { Card, Row } from '../../components/Row.tsx';
 import { Group } from '../../components/Group.tsx';
 import { Sheet } from '../../components/Sheet.tsx';
@@ -168,7 +169,7 @@ function People({ h, me, onContact }: { h: HouseData; me: Me; onContact: (p: Per
       </Group>
       <Group title="Staff">
         {staff.length === 0 ? (
-          <p className="m-0 text-t4 text-mute">The office has not added staff yet.</p>
+          <Empty>The office has not added staff yet.</Empty>
         ) : (
           <Card>
             {staff.map((p) => (
@@ -236,7 +237,7 @@ function WhoToAsk({ h, me, onContact }: { h: HouseData; me: Me; onContact: (p: P
             title="Something is broken"
             subtitle="Goes to housekeeping. You see every reply in Help."
             action={
-              <button type="button" className={state} onClick={() => navigate('/help')}>
+              <button type="button" className={state} onClick={() => navigate('/help/broken')}>
                 Report it
               </button>
             }
@@ -396,6 +397,7 @@ function Guides({
     g.review_due_on < h.today
       ? 'Due for review, may be out of date'
       : `Updated ${niceDay(dayOf(g.updated_at, h.zone))}`;
+  const [list, setList] = useState(false);
   const toggle = (g: Guide) =>
     void run(async () => {
       const q = done.has(g.id)
@@ -403,40 +405,23 @@ function Guides({
         : await client.from('guide_ticks').insert({ guide_id: g.id, person_id: me.personId });
       if (q.error) throw q.error;
     });
+  const showSettling = settling.length > 0 && me.kind === 'resident';
   return (
     <>
-      {settling.length > 0 && me.kind === 'resident' && (
-        <Group
-          title={
-            left === 0 ? 'Settling in: all done' : `Settling in: ${left} of ${settling.length} still to do`
-          }
-        >
-          <Card>
-            {settling.map((g) => (
-              <Row
-                key={g.id}
-                title={g.title}
-                subtitle={done.has(g.id) ? 'Done' : (g.body_md.split('\n')[0] ?? '')}
-                action={
-                  <Button
-                    kind={done.has(g.id) ? 'quiet' : 'primary'}
-                    tiny
-                    disabled={busy}
-                    onClick={() => toggle(g)}
-                  >
-                    {done.has(g.id) ? 'Undo' : 'Done'}
-                  </Button>
-                }
-              />
-            ))}
-          </Card>
-        </Group>
-      )}
       <Group title="How things work">
-        {others.length === 0 ? (
-          <p className="m-0 text-t4 text-mute">No guides yet. The office adds them.</p>
+        {others.length === 0 && !showSettling ? (
+          <Empty>No guides yet. The office adds them.</Empty>
         ) : (
           <Card>
+            {showSettling && (
+              <Row
+                title="Settling in: your first two weeks"
+                subtitle={left === 0 ? 'All done' : `${left} of ${settling.length} still to do`}
+                meta={left > 0 ? `${left} left` : undefined}
+                chevron
+                onClick={() => setList(true)}
+              />
+            )}
             {others.map((g) => (
               <Row
                 key={g.id}
@@ -449,6 +434,61 @@ function Guides({
           </Card>
         )}
       </Group>
+      {/* The settling in list (prototype `SettlingIn`): tick each one here; nothing on Today (003 §5). */}
+      <Sheet open={list} title="Settling in: your first two weeks" onClose={() => setList(false)}>
+        <p className="m-0 mb-3 text-t4 text-body">
+          {left === 0
+            ? 'All done. Welcome home.'
+            : `${left} of ${settling.length} to go. Tick each one as you sort it.`}
+        </p>
+        {settling.map((g) => {
+          const ticked = done.has(g.id);
+          return (
+            <div
+              key={g.id}
+              className="mt-[7px] flex min-h-[48px] w-full items-center gap-3 rounded-control border border-rule bg-paper px-[14px] py-2"
+            >
+              <button
+                type="button"
+                aria-pressed={ticked}
+                aria-label={`${g.title}: ${ticked ? 'done' : 'not yet'}`}
+                disabled={busy}
+                className={`grid size-[26px] flex-none cursor-pointer place-items-center rounded-mark border-[1.5px] text-on-ink ${
+                  ticked ? 'border-green bg-green' : 'border-rule bg-paper'
+                }`}
+                onClick={() => toggle(g)}
+              >
+                {ticked && <Icon n="check" size={14} />}
+              </button>
+              <span className="min-w-0 flex-1">
+                <span
+                  className={`block truncate text-t4 font-semibold tracking-[-0.012em] ${
+                    ticked ? 'text-mute line-through' : ''
+                  }`}
+                >
+                  {g.title}
+                </span>
+                <span className="mt-[3px] block truncate text-t4 leading-[1.45] text-mute">
+                  {g.body_md.split('\n')[0] ?? ''}
+                </span>
+              </span>
+              {!ticked && (
+                <Button
+                  kind="quiet"
+                  tiny
+                  onClick={() => {
+                    setList(false);
+                    onOpen(g);
+                  }}
+                >
+                  Open
+                </Button>
+              )}
+            </div>
+          );
+        })}
+        <Hint>Updated by the office. Ask your resident tutor if anything here is unclear.</Hint>
+      </Sheet>
     </>
   );
 }
@@ -468,34 +508,94 @@ function Care({ h, me }: { h: HouseData; me: Me }) {
   const reception = next('reception');
   const kitchen = next('kitchen_shift');
   const chore = h.chores.find((c) => c.person_id === me.personId && c.starts_on <= h.today);
+  const monday = mondayOf(h.today);
+  const week = Array.from({ length: 7 }, (_, i) => addDays(monday, i));
+  // The week's rosters, for everyone to read (prototype, House care; doc 05 §4: rosters are open
+  // to the house). Published duties only. The night phone is on Today, not here.
+  const rosters: [string, string, string][] = [
+    ['reception', 'Reception', 'An hour at the front desk, the same day and time every week.'],
+    [
+      'kitchen_shift',
+      'Kitchen',
+      'Help in the kitchen for dinner. Housekeeping writes this roster a month or two ahead.',
+    ],
+  ];
   return (
-    <Group title="Yours">
-      <Card>
-        <Row
-          title={
-            reception
-              ? `Reception, ${niceDay(reception.on_date)}${reception.starts_at ? ` at ${reception.starts_at.slice(0, 5)}` : ''}`
-              : 'No reception slot yet'
-          }
-          subtitle={
-            reception ? 'The same hour every week for the term.' : 'The office sets it at the start of term.'
-          }
-        />
-        <Row
-          title={chore ? chore.title : 'No chore yet'}
-          subtitle="Your chore for the term. No set day, just keep it in order."
-        />
-        <Row
-          title={
-            kitchen
-              ? `Kitchen, ${niceDay(kitchen.on_date)}${kitchen.starts_at ? ` at ${kitchen.starts_at.slice(0, 5)}` : ''}`
-              : 'No kitchen shift coming up'
-          }
-          subtitle="Housekeeping writes the kitchen roster a month or two ahead."
-        />
-      </Card>
-    </Group>
+    <>
+      {yours()}
+      {rosters.map(([key, title, about]) => (
+        <Group key={key} title={title}>
+          <p className="m-0 mb-2 py-[2px] text-t4 text-mute">{about}</p>
+          <Card>
+            {week.map((d) => {
+              const on = h.assignments
+                .filter((x) => x.duty_type_id === type(key) && x.on_date === d && x.published_at)
+                .sort((x, y) => (x.starts_at ?? '').localeCompare(y.starts_at ?? ''));
+              return (
+                <div
+                  key={d}
+                  className={`flex min-h-row items-start gap-[13px] border-b border-line px-[15px] py-[13px] last:border-b-0 ${
+                    d === h.today ? 'bg-wash' : ''
+                  }`}
+                >
+                  <span className="min-w-[62px] flex-none pt-px font-mono text-t4 font-semibold">
+                    {niceDay(d).split(' ').slice(0, 2).join(' ')}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    {on.length === 0 ? (
+                      <span className="block text-t4 leading-[1.45] text-mute">Nobody on it</span>
+                    ) : (
+                      on.map((x) => (
+                        <span key={x.id} className="block truncate text-t3 font-medium tracking-[-0.012em]">
+                          {personOf(h, x.person_id)?.full_name ?? 'Someone'}
+                          {x.starts_at && (
+                            <span className="font-mono text-t5 text-mute"> {x.starts_at.slice(0, 5)}</span>
+                          )}
+                        </span>
+                      ))
+                    )}
+                  </span>
+                </div>
+              );
+            })}
+          </Card>
+        </Group>
+      ))}
+    </>
   );
+
+  function yours() {
+    return (
+      <Group title="Yours">
+        <Card>
+          <Row
+            title={
+              reception
+                ? `Reception, ${niceDay(reception.on_date)}${reception.starts_at ? ` at ${reception.starts_at.slice(0, 5)}` : ''}`
+                : 'No reception slot yet'
+            }
+            subtitle={
+              reception
+                ? 'The same hour every week for the term.'
+                : 'The office sets it at the start of term.'
+            }
+          />
+          <Row
+            title={chore ? chore.title : 'No chore yet'}
+            subtitle="Your chore for the term. No set day, just keep it in order."
+          />
+          <Row
+            title={
+              kitchen
+                ? `Kitchen, ${niceDay(kitchen.on_date)}${kitchen.starts_at ? ` at ${kitchen.starts_at.slice(0, 5)}` : ''}`
+                : 'No kitchen shift coming up'
+            }
+            subtitle="Housekeeping writes the kitchen roster a month or two ahead."
+          />
+        </Card>
+      </Group>
+    );
+  }
 }
 
 function Birthdays({
@@ -520,7 +620,7 @@ function Birthdays({
   return (
     <Group title="Coming up">
       {list.length === 0 ? (
-        <p className="m-0 text-t4 text-mute">No birthdays on file yet.</p>
+        <Empty>No birthdays on file yet.</Empty>
       ) : (
         <Card>
           {list.map(({ p, on }) => {

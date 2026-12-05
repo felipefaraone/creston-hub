@@ -36,7 +36,7 @@ export function Face({
     <span
       aria-hidden
       className="grid flex-none place-items-center rounded-full font-mono text-t5 font-semibold text-on-ink"
-      style={{ ...box, background: colour, fontSize: size >= 56 ? 18 : undefined }}
+      style={{ ...box, background: colour, fontSize: size >= 72 ? 24 : size >= 56 ? 18 : undefined }}
     >
       {label ?? initials(name)}
     </span>

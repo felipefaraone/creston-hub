@@ -4,6 +4,7 @@ import { Card, Row } from '../../components/Row.tsx';
 import { DayEditor } from './DayEditor.tsx';
 import { useRun, type Ctx } from './useRun.ts';
 import { Group } from '../../components/Group.tsx';
+import { navigate } from '../../shell/route.ts';
 import { Sheet } from '../../components/Sheet.tsx';
 import { useSheet } from '../../components/useSheet.ts';
 import {
@@ -433,6 +434,12 @@ export function Meals({ client, me }: ScreenProps) {
             subtitle="Housekeeping confirms and tells you how to pay"
             chevron
             onClick={() => sheet.show({ kind: 'guest' })}
+          />
+          <Row
+            title="Say something about a meal"
+            subtitle="Goes to housekeeping, who runs the kitchen with the cook"
+            chevron
+            onClick={() => navigate('/help/meal')}
           />
         </Card>
       </Group>

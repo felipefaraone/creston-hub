@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { ScreenProps } from '../registry.ts';
 import type { Me } from '../../auth/me.ts';
-import { Button, Buttons, Seg, Title } from '../../components/Controls.tsx';
+import { Button, Buttons, Empty, Seg, Title } from '../../components/Controls.tsx';
 import { Card, Row } from '../../components/Row.tsx';
 import { Group } from '../../components/Group.tsx';
 import { Sheet } from '../../components/Sheet.tsx';
@@ -274,7 +274,7 @@ export function Diary({ client, me }: ScreenProps) {
           </div>
           <Group title="On this day">
             {onDay.length === 0 ? (
-              <p className="m-0 text-t4 text-mute">Nothing on {longDate(day)}.</p>
+              <Empty>Nothing on {longDate(day)}.</Empty>
             ) : (
               <Card>
                 {onDay.map((i) => (
@@ -296,7 +296,7 @@ export function Diary({ client, me }: ScreenProps) {
       {view === 'term' && (
         <Group title="What is on">
           {h.events.filter((e) => dayIn(new Date(e.starts_at), h.zone) >= h.today).length === 0 ? (
-            <p className="m-0 text-t4 text-mute">Nothing on the programme yet.</p>
+            <Empty>Nothing on the programme yet.</Empty>
           ) : (
             <Card>
               {h.events

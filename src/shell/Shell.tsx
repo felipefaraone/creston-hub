@@ -10,25 +10,14 @@ import type { ScreenProps } from '../screens/registry.ts';
 import { KIND_LABEL, tabForPath, visibleTabs, type Tab } from './tabs.ts';
 import { navigate, usePath } from './route.ts';
 import { useUnread } from '../screens/useUnread.ts';
+import { avatarColour } from './avatar.ts';
 
 /* The frame around every screen, ported from prototype v4.2 (`App`, CSS .shell .side .top .tabs).
    Phone and tablet: a top bar with the crest and her avatar, tabs along the bottom.
    Computer (920px and wider): a side bar with the crest, the tabs and her account card.
-   The prototype's account switcher was a demo device; here the menu holds who she is and Sign out.
-   The bell and Profile arrive with their screens (G3). */
-
-const AVATAR: Record<Me['kind'], string> = {
-  resident: 'var(--color-ink)',
-  admin: 'var(--color-ink)',
-  housekeeping: 'var(--color-housekeeping)',
-  cook: 'var(--color-green-mid)',
-  committee: 'var(--color-blue)',
-};
-
-function avatarColour(me: Me): string {
-  if (me.kind === 'resident' && me.corridor) return `var(--color-${me.corridor.colour})`;
-  return AVATAR[me.kind];
-}
+   The prototype's account switcher was a demo device; here the menu holds who she is, Settings
+   and Sign out. The bell sits top right on every size of screen (Felipe, 5 Dec 2026): in the top
+   bar on a phone, in the top right corner of the page on a computer. */
 
 /** Under her name: her corridor for a resident, the account kind for everyone else. */
 function subline(me: Me): string {
@@ -98,13 +87,15 @@ function AccountMenu({
           <button
             type="button"
             role="menuitem"
-            className="flex min-h-[46px] w-full items-center rounded-chip border-0 bg-transparent px-[10px] text-left text-t4 font-semibold hover:bg-wash"
+            aria-label="Settings"
+            className="flex min-h-[46px] w-full flex-col justify-center rounded-chip border-0 bg-transparent px-[10px] py-2 text-left hover:bg-wash"
             onClick={() => {
               onClose();
               onProfile();
             }}
           >
-            Profile and notifications
+            <b className="block text-t4 font-semibold">Settings</b>
+            <em className="block font-mono text-t5 text-mute not-italic">Your details, notifications</em>
           </button>
         )}
         <button
@@ -131,7 +122,7 @@ type ShellProps = {
   top?: ReactNode;
   /** The notifications screen, at /notifications, reached from the bell. */
   notifications?: ComponentType<ScreenProps>;
-  /** Her profile, at /profile, reached from the account menu. */
+  /** Her settings, at /settings, reached from the account menu. */
   profile?: ComponentType<ScreenProps>;
 };
 
@@ -140,10 +131,15 @@ export function Shell({ client, me, screens, onSignOut, fallback, top, notificat
   const path = usePath();
   const first = path.replace(/^\/+/, '').split('/')[0];
   const onNotes = !!notifications && first === 'notifications';
-  const onProfile = !!profile && first === 'profile';
+  const onProfile = !!profile && (first === 'settings' || first === 'profile');
   const current: Tab | null = onNotes || onProfile ? null : (tabForPath(tabs, path) ?? tabs[0] ?? null);
   const [menu, setMenu] = useState(false);
   const unread = useUnread(client, path);
+
+  // The settings screen was first built at /profile; old links land on the new address.
+  useEffect(() => {
+    if (profile && first === 'profile') navigate('/settings', { replace: true });
+  }, [profile, first]);
 
   // An address that is not one of her tabs opens her first tab, without a history entry.
   useEffect(() => {
@@ -162,16 +158,16 @@ export function Shell({ client, me, screens, onSignOut, fallback, top, notificat
       type="button"
       aria-label={unread ? `Notifications, ${unread} new` : 'Notifications'}
       aria-current={onNotes ? 'page' : undefined}
-      className={`relative grid size-tap flex-none place-items-center rounded-full border border-rule ${
-        onNotes ? 'bg-green-soft text-green' : 'bg-paper text-body'
+      className={`relative grid size-tap flex-none place-items-center rounded-box border ${
+        onNotes ? 'border-green-soft bg-green-soft text-green' : 'border-rule bg-paper text-body'
       }`}
       onClick={() => navigate('/notifications')}
     >
-      <Icon n="bell" size={18} />
+      <Icon n="bell" size={19} />
       {unread > 0 && (
         <span
           aria-hidden
-          className="absolute -top-[3px] -right-[3px] grid min-w-[18px] place-items-center rounded-full bg-green px-[5px] font-mono text-t6 leading-[18px] text-on-ink"
+          className="absolute top-[3px] right-[3px] grid h-[17px] min-w-[17px] place-items-center rounded-[9px] bg-green px-1 font-mono text-[9.5px] leading-none font-semibold text-on-ink"
         >
           {unread > 9 ? '9+' : unread}
         </span>
@@ -204,9 +200,8 @@ export function Shell({ client, me, screens, onSignOut, fallback, top, notificat
           aria-label="Side bar"
           className="sticky top-0 hidden h-dvh w-side flex-none flex-col border-r border-rule bg-paper px-3 pt-5 pb-[14px] desktop:flex print:hidden"
         >
-          <div className="flex items-center justify-between gap-2 px-2 pb-5">
+          <div className="px-2 pb-5">
             <Lockup big />
-            {bell}
           </div>
           <nav aria-label="Main">
             <div className="flex flex-col gap-[3px]">{tabs.slice(0, 2).map(navItem)}</div>
@@ -247,15 +242,18 @@ export function Shell({ client, me, screens, onSignOut, fallback, top, notificat
               me={me}
               onSignOut={onSignOut}
               onClose={() => setMenu(false)}
-              onProfile={profile ? () => navigate('/profile') : undefined}
+              onProfile={profile ? () => navigate('/settings') : undefined}
             />
           )}
 
           <main
-            className={`flex-1 px-4 pt-[18px] desktop:px-10 desktop:pt-8 desktop:pb-[60px] ${
+            className={`relative flex-1 px-4 pt-[18px] desktop:px-10 desktop:pt-8 desktop:pb-[60px] ${
               tabs.length > 0 ? 'pb-[calc(88px+env(safe-area-inset-bottom))]' : 'pb-10'
             }`}
           >
+            {bell && (
+              <div className="absolute top-6 right-10 z-10 hidden desktop:block print:hidden">{bell}</div>
+            )}
             <div className={`mx-auto ${wide ? 'max-w-col-wide' : 'max-w-col'}`}>
               {top && <div className="mb-6 empty:hidden *:mt-0">{top}</div>}
               <ErrorBoundary resetKey={path}>

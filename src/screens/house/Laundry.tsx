@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { Button, Chip, Seg } from '../../components/Controls.tsx';
+import { Button, Chip, Empty, Seg } from '../../components/Controls.tsx';
+import { Confirm } from '../../components/Confirm.tsx';
+import { navigate } from '../../shell/route.ts';
 import { Card, Row } from '../../components/Row.tsx';
 import { Group } from '../../components/Group.tsx';
 import { clockWords, niceDay } from '../../lib/dates.ts';
@@ -42,8 +44,9 @@ export function Laundry({
       ? (h.settings['laundry.max_days_ahead'] as number)
       : 0;
   const [machine, setMachine] = useState<'washer' | 'dryer'>('washer');
-  const [day, setDay] = useState<Day>(h.today);
+  const [picked, setDay] = useState<Day | null>(null);
   const [start, setStart] = useState<string | null>(null);
+  const [giveUp, setGiveUp] = useState<Booking | null>(null);
   const [n, setN] = useState(0);
   const mine = h.bookings
     .filter((b) => b.person_id === personId)
@@ -63,6 +66,9 @@ export function Laundry({
     ) *
       60 +
     Number(new Intl.DateTimeFormat('en-AU', { timeZone: h.zone, minute: 'numeric' }).format(now));
+  // Late in the evening every slot today has gone: open on tomorrow rather than a wall of "gone".
+  const lastStart = slots.length > 0 ? toMin(slots[slots.length - 1]!) : 0;
+  const day: Day = picked ?? (nowMin > lastStart && ahead > 0 ? addDays(h.today, 1) : h.today);
   const takenBy = (t: string): Booking | undefined =>
     h.bookings.find(
       (b) =>
@@ -96,27 +102,44 @@ export function Laundry({
   const end = start ? toTime(toMin(start) + 30 * n) : null;
   const days = Array.from({ length: ahead + 1 }, (_, i) => addDays(h.today, i));
 
+  const machineName = (m: string) => (m === 'washer' ? 'Washer' : 'Dryer');
+
   return (
     <>
       <Group title="Book a machine">
-        <p className="m-0 mb-3 text-t4 text-body">
+        <p className="m-0 mb-3 py-[2px] text-t4 text-mute">
           Half hour slots, up to an hour and a half in one go. Tap when you want to start, tap again where you
-          want to finish, then confirm.
+          want to finish, then confirm. Nothing is held until you do.
         </p>
         <Seg label="Machine" value={machine} onChange={(m) => (setMachine(m), reset())} options={MACHINES} />
-        <div className="mt-3 flex flex-wrap gap-[6px]" role="group" aria-label="Day">
+        <div className="mt-3 mb-[14px] flex flex-wrap gap-[6px]" role="group" aria-label="Day">
           {days.map((d) => (
             <Chip key={d} on={day === d} onClick={() => (setDay(d), reset())}>
               {niceDay(d)}
             </Chip>
           ))}
         </div>
-        <div className="mt-3 grid grid-cols-4 gap-[6px] tablet:grid-cols-6" role="group" aria-label="Slots">
+        <div
+          className="grid grid-cols-[repeat(auto-fill,minmax(84px,1fr))] gap-[6px]"
+          role="group"
+          aria-label="Slots"
+        >
           {slots.map((t) => {
             const who = takenBy(t);
             const isMine = who?.person_id === personId;
             const sel = inSel(t);
             const gone = past(t);
+            const word = isMine
+              ? 'yours'
+              : who
+                ? called(personOf(h, who.person_id))
+                : gone
+                  ? 'gone'
+                  : sel
+                    ? idx(t) === idx(start!)
+                      ? 'start'
+                      : '\u00a0'
+                    : 'free';
             return (
               <button
                 key={t}
@@ -125,41 +148,38 @@ export function Laundry({
                 aria-label={`${t}, ${isMine ? 'yours' : who ? `taken by ${called(personOf(h, who.person_id))}` : gone ? 'gone' : 'free'}`}
                 disabled={!!who || gone}
                 onClick={() => tap(t)}
-                className={`flex min-h-[48px] flex-col items-center justify-center rounded-chip border font-mono text-t5 disabled:cursor-not-allowed ${
+                className={`min-h-[50px] rounded-control border p-2 text-left text-t4 font-semibold disabled:cursor-default ${
                   sel || isMine
                     ? 'border-ink bg-ink text-on-ink'
                     : who || gone
-                      ? 'border-line bg-wash text-faint'
-                      : 'border-rule bg-paper text-body'
+                      ? 'border-rule bg-paper opacity-45'
+                      : 'border-rule bg-paper'
                 }`}
               >
                 {t}
-                <em className="text-t6 not-italic opacity-80">
-                  {isMine
-                    ? 'yours'
-                    : who
-                      ? called(personOf(h, who.person_id))
-                      : gone
-                        ? 'gone'
-                        : sel && idx(t) === idx(start!)
-                          ? 'start'
-                          : 'free'}
+                <em
+                  className={`mt-[2px] block font-mono text-t5 font-normal not-italic ${
+                    sel || isMine ? 'text-on-ink/70' : 'text-mute'
+                  }`}
+                >
+                  {word}
                 </em>
               </button>
             );
           })}
         </div>
         {start && end && (
-          <div className="mt-[14px] flex flex-wrap items-center justify-between gap-3 rounded-box border border-rule bg-wash px-[13px] py-[11px] text-t4">
+          <div className="mt-[14px] flex items-center justify-between gap-[10px] rounded-banner border border-rule bg-wash px-[15px] py-[11px] text-t4 text-body">
             <span>
               <b>
-                {machine === 'washer' ? 'Washer' : 'Dryer'}, {niceDay(day)}, {clockWords(start)} to{' '}
-                {clockWords(end)}.
+                {machineName(machine)}, {niceDay(day)}, {clockWords(start)} to {clockWords(end)}.
               </b>{' '}
-              {n < MAX_RUN ? 'Tap a later slot to make it longer.' : ''}
+              {n < MAX_RUN ? 'Tap a later slot to make it longer. ' : ''}It will show on Today and in your
+              diary.
             </span>
             <Button
               tiny
+              className="w-act min-w-act flex-none"
               disabled={busy}
               onClick={() =>
                 void run(async () => {
@@ -175,30 +195,24 @@ export function Laundry({
           </div>
         )}
       </Group>
-      <Group title="Your bookings">
+      <Group
+        title="Your bookings"
+        action={mine.length > 0 ? 'See them in your diary' : undefined}
+        onAction={() => navigate('/diary')}
+      >
         {mine.length === 0 ? (
-          <p className="m-0 text-t4 text-mute">You have not booked a machine.</p>
+          <Empty>You have not booked a machine.</Empty>
         ) : (
           <Card>
             {mine.map((b) => (
               <Row
                 key={b.id}
                 at={b.starts_at.slice(0, 5)}
-                title={`${b.machine === 'washer' ? 'Washer' : 'Dryer'}, ${niceDay(b.on_date)}`}
-                subtitle={`Until ${clockWords(b.ends_at.slice(0, 5))}.`}
+                title={`${machineName(b.machine)}, ${niceDay(b.on_date)}`}
+                subtitle={`Until ${clockWords(b.ends_at.slice(0, 5))}. Also on Today that morning.`}
                 action={
-                  <Button
-                    kind="quiet"
-                    tiny
-                    disabled={busy}
-                    onClick={() =>
-                      void run(async () => {
-                        const q = await client.from('laundry_bookings').delete().eq('id', b.id);
-                        if (q.error) throw q.error;
-                      }, 'Released. Anyone can take it now.')
-                    }
-                  >
-                    Give it up
+                  <Button kind="quiet" tiny disabled={busy} onClick={() => setGiveUp(b)}>
+                    Cancel
                   </Button>
                 }
               />
@@ -206,6 +220,25 @@ export function Laundry({
           </Card>
         )}
       </Group>
+      <Confirm
+        open={!!giveUp}
+        title="Give up this slot?"
+        label="Give it up"
+        busy={busy}
+        onClose={() => setGiveUp(null)}
+        onYes={() => {
+          const b = giveUp;
+          if (!b) return;
+          void run(async () => {
+            const q = await client.from('laundry_bookings').delete().eq('id', b.id);
+            if (q.error) throw q.error;
+          }, 'Released. Anyone can take it now.').then(() => setGiveUp(null));
+        }}
+      >
+        {giveUp
+          ? `Your ${niceDay(giveUp.on_date)} ${giveUp.starts_at.slice(0, 5)} booking will be released and anyone can take it.`
+          : ''}
+      </Confirm>
     </>
   );
 }

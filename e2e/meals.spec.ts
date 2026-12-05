@@ -269,3 +269,11 @@ test('before her first usual week, the window says what setting one means', asyn
     window(page).getByText('Once your usual week is set, it is your answer, so meal reminders stop.'),
   ).toBeVisible();
 });
+
+// Prototype, Meals, Shortcuts: the third row. It opens the question in Help, already on screen.
+test('Say something about a meal opens that question in Help', async ({ page }) => {
+  await open(page, freshDb());
+  await page.getByRole('button', { name: /Say something about a meal/ }).click();
+  await expect(page).toHaveURL(/\/help$/);
+  await expect(page.getByRole('dialog').getByRole('group', { name: 'Meal' })).toBeVisible();
+});
