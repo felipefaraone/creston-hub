@@ -4,7 +4,6 @@
 # that is not in it, as the real database does (a screen once asked for a column that did not
 # exist, and only staging said so). CI regenerates it and fails if it is out of date.
 #
-#   scripts/schema/generate.sh "postgresql://postgres:postgres@127.0.0.1:54322/postgres"
 set -euo pipefail
 url="${1:?database address}"
 psql "$url" -Atq -v ON_ERROR_STOP=1 <<'SQL' > e2e/support/schema.json
