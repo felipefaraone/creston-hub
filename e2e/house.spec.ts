@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { openAt } from './support/meals.ts';
+import { ME, openAt } from './support/meals.ts';
 import { houseDb } from './support/house.ts';
 import { servePostgrest } from './support/postgrest.ts';
 import { signedIn } from './support/supabase.ts';
@@ -143,9 +143,56 @@ test('Diary: she says she is going, and can take her diary to her own calendar',
     response: 'yes',
   });
   await page.keyboard.press('Escape');
+  // The row now says where she stands, as the prototype's status at the end of the row.
+  await expect(
+    page.getByRole('region', { name: 'On this day' }).getByRole('button', { name: /Formal dinner/ }),
+  ).toContainText('Going');
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: /Add my diary to my calendar/ }).click();
   expect((await download).suggestedFilename()).toBe('creston-my-diary.ics');
+  await expect(page.getByText('Downloaded. Open it and your phone will add everything.')).toBeVisible();
+});
+
+// Prototype `Events`: the legend under the calendar, the programme by month, what she booked,
+// and the programme as an email to herself.
+test('Diary has the legend, the programme month by month with Open or Going, and Booked by you', async ({
+  page,
+}) => {
+  const db = houseDb();
+  db.tables.laundry_bookings = [
+    {
+      id: 'l-mine',
+      person_id: ME,
+      machine: 'washer',
+      on_date: '2027-03-04',
+      starts_at: '08:00:00',
+      ends_at: '09:00:00',
+    },
+  ];
+  await openAt(page, db, '/diary');
+  await expect(page.getByRole('group', { name: 'Diary' }).getByRole('button')).toHaveText([
+    'This month',
+    'The whole programme',
+  ]);
+  const legend = page.getByLabel('What the dots mean');
+  await expect(legend).toContainText('a duty you were given');
+  await expect(legend).toContainText('something you booked');
+  await expect(legend).toContainText('an event you are going to');
+  await expect(legend).toContainText('a birthday');
+  const booked = page.getByRole('region', { name: 'Booked by you' });
+  await expect(booked).toContainText('Washer');
+  await expect(booked).toContainText('Thu 4 Mar');
+  const mail = page.getByRole('link', { name: /Email the programme to myself/ });
+  expect(decodeURIComponent((await mail.getAttribute('href'))!)).toContain('Formal dinner - Fri 5 Mar');
+  await page
+    .getByRole('group', { name: 'Diary' })
+    .getByRole('button', { name: 'The whole programme' })
+    .click();
+  const march = page.getByRole('region', { name: 'March' });
+  await expect(march.getByRole('button', { name: /Formal dinner/ })).toContainText('Open');
+  await booked.getByRole('button', { name: /Washer/ }).click();
+  await expect(page).toHaveURL(/\/house$/);
+  await expect(page.getByRole('group', { name: 'Slots' })).toBeVisible();
 });
 
 test('Today: the birthday, her laundry and live notices; opening a notice marks it read', async ({

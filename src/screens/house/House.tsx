@@ -1,5 +1,5 @@
 import { addDays, dayOf, mondayOf } from '../../lib/meals.ts';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { ScreenProps } from '../registry.ts';
 import type { Me } from '../../auth/me.ts';
@@ -10,7 +10,7 @@ import { Group } from '../../components/Group.tsx';
 import { Sheet } from '../../components/Sheet.tsx';
 import { useSheet } from '../../components/useSheet.ts';
 import { longDate, niceDay } from '../../lib/dates.ts';
-import { navigate } from '../../shell/route.ts';
+import { linkedPart, navigate } from '../../shell/route.ts';
 import { useRun } from '../resident/useRun.ts';
 import { useNow } from '../resident/mealsData.ts';
 import { ask } from '../duties/actions.ts';
@@ -59,7 +59,15 @@ export function House({ client, me }: ScreenProps) {
   const { data: h, failed, reload } = useHouseData(client, me.personId);
   const { run, busy } = useRun(reload, houseRefusal);
   const now = useNow();
-  const [view, setView] = useState<View>('people');
+  // /house/laundry and the like open that segment (Diary, Booked by you).
+  const [link] = useState(linkedPart);
+  const [view, setView] = useState<View>(
+    (['people', 'ask', 'guides', 'care', 'laundry', 'birthdays'] as View[]).find((v) => v === link) ??
+      'people',
+  );
+  useEffect(() => {
+    if (link) navigate('/house', { replace: true });
+  }, [link]);
   const contact = useSheet<Person>();
   const guide = useSheet<Guide>();
 

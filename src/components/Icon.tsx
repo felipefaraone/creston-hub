@@ -73,6 +73,18 @@ const PATHS = {
   minus: <path d="M5 12h14" />,
   close: <path d="M6 6l12 12M18 6L6 18" />,
   check: <path d="M4 12.5 9.5 18 20 6.5" />,
+  dl: (
+    <g>
+      <path d="M12 4v11M7.5 10.5 12 15l4.5-4.5" />
+      <path d="M4 19h16" />
+    </g>
+  ),
+  mail: (
+    <g>
+      <rect x="3" y="5" width="18" height="14" rx="2" />
+      <path d="m3 7 9 6 9-6" />
+    </g>
+  ),
   lock: (
     <g>
       <rect x="4" y="10" width="16" height="10" rx="2" />
