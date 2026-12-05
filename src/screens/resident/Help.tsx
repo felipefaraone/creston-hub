@@ -26,6 +26,11 @@ import { isClosed, whenWords } from '../duties/requestWords.ts';
 
 type Form = 'duty' | 'broken' | 'car' | 'meal' | 'other';
 
+function linked(): Form | null {
+  const want = window.location.pathname.replace(/^\/+/, '').split('/')[1];
+  return want === 'meal' || want === 'broken' ? want : null;
+}
+
 const TITLES: Record<Form, string> = {
   duty: 'Which duty?',
   broken: 'Something is broken',
@@ -37,7 +42,11 @@ const TITLES: Record<Form, string> = {
 export function Help({ client, me }: ScreenProps) {
   const { data: h, failed, reload } = useHouse(client, { days: 21 });
   const { run, busy } = useRun(reload, houseRefusal);
-  const form = useSheet<Form>();
+  // /help/meal and /help/broken open that question straight away (Meals, Shortcuts; House, Who to ask).
+  const form = useSheet<Form>(linked());
+  useEffect(() => {
+    if (linked()) navigate('/help', { replace: true });
+  }, []);
   const duty = useSheet<Duty>();
   const open = useSheet<string>();
 

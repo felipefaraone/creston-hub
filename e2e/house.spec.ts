@@ -59,14 +59,15 @@ test('Guides: settling in is ticked off, and an overdue guide says it may be out
   const db = houseDb();
   await openAt(page, db, '/house');
   await page.getByRole('group', { name: 'House' }).getByRole('button', { name: 'Guides' }).click();
-  await expect(page.getByRole('region', { name: 'Settling in: 1 of 2 still to do' })).toBeVisible();
-  await page
-    .getByRole('region', { name: /Settling in/ })
-    .getByRole('button', { name: 'Done' })
-    .click();
+  // One row in the list, as the prototype: it says how many are left and opens the tick list.
+  await page.getByRole('button', { name: /Settling in: your first two weeks.*1 of 2 still to do/ }).click();
+  const list = page.getByRole('dialog', { name: 'Settling in: your first two weeks' });
+  await expect(list).toContainText('1 of 2 to go. Tick each one as you sort it.');
+  await list.getByRole('button', { name: 'Set your usual week: not yet' }).click();
   expect(db.calls.find((c) => c.method === 'POST' && c.path === 'guide_ticks')?.body).toMatchObject({
     guide_id: 'g-meals',
   });
+  await list.getByRole('button', { name: 'Close' }).click();
   await page.getByRole('button', { name: /Doors and the night phone/ }).click();
   await expect(page.getByRole('dialog')).toContainText('Some of it may be out of date.');
   await expect(page.getByRole('dialog').getByRole('listitem')).toHaveText([
@@ -171,4 +172,28 @@ test('Today: the birthday, her laundry and live notices; opening a notice marks 
   await notices.getByRole('button', { name: /Hot water off/ }).click();
   await expect(page.getByRole('dialog')).toContainText('Between 7am and 11am.');
   await expect.poll(() => db.calls.some((c) => c.method === 'POST' && c.path === 'notice_reads')).toBe(true);
+});
+
+// Prototype, House care: under her own duties, the week's reception and kitchen rosters for
+// everyone to read. Published duties only; the night phone is not listed here.
+test('House care shows the week of reception and kitchen, a row a day, with who is on', async ({ page }) => {
+  const db = houseDb();
+  db.tables.assignments!.push({
+    id: 'd-draft',
+    duty_type_id: 't-rec',
+    person_id: 'p-bea',
+    on_date: '2027-03-06',
+    starts_at: '10:00:00',
+    ends_at: '11:00:00',
+    published_at: null,
+  });
+  await openAt(page, db, '/house');
+  await page.getByRole('group', { name: 'House' }).getByRole('button', { name: 'House care' }).click();
+  const reception = page.getByRole('region', { name: 'Reception' });
+  await expect(reception).toContainText('Wed 3Ana Test 10:00');
+  await expect(reception).toContainText('Thu 4Cleo Test 14:00');
+  await expect(reception).toContainText('Sat 6Nobody on it');
+  await expect(reception.getByText('Nobody on it')).toHaveCount(5);
+  await expect(page.getByRole('region', { name: 'Kitchen' })).toContainText('Fri 5Ana Test 16:00');
+  await expect(page.getByRole('region', { name: 'Night phone' })).toHaveCount(0);
 });
