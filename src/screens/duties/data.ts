@@ -27,7 +27,8 @@ export type Duty = {
   published_at: string | null;
   /** Birthday cake only: whose birthday, and whether she took it herself (migration 19). */
   about_person_id?: string | null;
-  self_arranged?: boolean;
+  /** The login that put this duty on. A cake she took herself has hers (take_cake). */
+  created_by?: string | null;
 };
 export type Person = { id: string; full_name: string; nickname: string | null; active: boolean };
 export type Account = { id: string; kind: string; person_id: string | null };
@@ -66,7 +67,7 @@ export type Message = {
 export const REQUEST_COLUMNS =
   'id, kind, status, subject, body, route_to, created_by, about_person_id, assignment_id, covered_by_person_id, owner, photo_path, created_at, closed_at';
 export const DUTY_COLUMNS =
-  'id, duty_type_id, person_id, on_date, starts_at, ends_at, published_at, about_person_id, self_arranged';
+  'id, duty_type_id, person_id, on_date, starts_at, ends_at, published_at, about_person_id, created_by';
 
 export type Chore = { id: string; person_id: string; title: string; starts_on: Day; ends_on: Day };
 

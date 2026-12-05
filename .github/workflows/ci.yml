@@ -79,6 +79,17 @@ jobs:
 
       # The "Fill staging" script must keep working as the schema changes. Run it twice on the
       # throwaway database (the second run checks it resets cleanly), with a test office account.
+      # The browser tests refuse a column the real database does not have (e2e/support/schema.json).
+      # The list must match the migrations: regenerate it here and fail if it changed.
+      - name: Browser tests know the real columns
+        run: |
+          sudo apt-get install -y -qq postgresql-client >/dev/null
+          url="$(supabase status -o env | sed -n 's/^DB_URL="\(.*\)"$/\1/p')"
+          scripts/schema/generate.sh "$url"
+          npx --yes prettier@3.10.1 --write e2e/support/schema.json >/dev/null
+          git diff --exit-code e2e/support/schema.json || {
+            echo "e2e/support/schema.json is out of date. Run scripts/schema/generate.sh and commit it."; exit 1; }
+
       - name: Fill staging script still runs
         run: |
           sudo apt-get install -y -qq postgresql-client >/dev/null

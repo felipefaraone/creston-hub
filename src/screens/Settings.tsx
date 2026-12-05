@@ -2,7 +2,7 @@ import { Loading } from '../components/Loading.tsx';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { ScreenProps } from './registry.ts';
-import { Button, fieldClass, Hint, Label, Note, Opt } from '../components/Controls.tsx';
+import { Button, fieldClass, Hint, Label, Note, SwitchRow } from '../components/Controls.tsx';
 import { Card, Row } from '../components/Row.tsx';
 import { Select } from '../components/Select.tsx';
 import { Icon } from '../components/Icon.tsx';
@@ -205,6 +205,19 @@ export function Settings({ client, me }: ScreenProps) {
   // Phone only: whether she has gone into a section.
   const [inside, setInside] = useState(false);
   const [photo, setPhoto] = useState(false);
+  // What this phone can do, read once: switching sections must not fetch it again (it made the
+  // section jump as the card popped in).
+  const [phone, setPhone] = useState<PushState | null>(null);
+  useEffect(() => {
+    let live = true;
+    pushState(client).then(
+      (s) => live && setPhone(s),
+      () => live && setPhone('unsupported'),
+    );
+    return () => {
+      live = false;
+    };
+  }, [client]);
 
   if (!mine) return <Loading eyebrow="Settings" title={me.fullName} failed={failed} reload={reload} />;
 
@@ -278,6 +291,8 @@ export function Settings({ client, me }: ScreenProps) {
                   onClick={() => {
                     setSection(k);
                     setInside(true);
+                    // On a phone the section replaces the list: start it at the top.
+                    if (!window.matchMedia('(min-width: 920px)').matches) window.scrollTo(0, 0);
                   }}
                 >
                   <span className="min-w-0 flex-1">
@@ -322,8 +337,9 @@ export function Settings({ client, me }: ScreenProps) {
                 client={client}
                 accountId={me.accountId}
                 mine={mine}
+                phone={phone}
+                setPhone={setPhone}
                 run={run}
-                busy={busy}
               />
             )}
             {section === 'college' && <College mine={mine} corridor={me.corridor} />}
@@ -501,25 +517,59 @@ const PHONE_WORDS: Record<PushState, string> = {
   off: 'This phone does not get your notifications yet.',
 };
 
-const stateOn =
-  'inline-flex min-h-tap-sm items-center justify-center rounded-control border border-ok-line bg-ok-bg px-[13px] text-t4 font-semibold whitespace-nowrap text-ok';
-
 function NotificationsPanel({
   client,
   accountId,
   mine,
+  phone,
+  setPhone,
   run,
-  busy,
 }: {
   client: SupabaseClient;
   accountId: string;
   mine: Mine;
+  phone: PushState | null;
+  setPhone: (s: PushState) => void;
   run: Run;
-  busy: boolean;
 }) {
+  // The switch moves the moment she taps it; if the save fails it goes back.
+  const [prefs, setPrefs] = useState(mine.prefs);
+  const flip = (kind: string, on: boolean) => {
+    setPrefs((p) => ({ ...p, [kind]: on }));
+    void run(
+      async () =>
+        must(
+          await client
+            .from('notification_prefs')
+            .upsert({ account_id: accountId, kind, enabled: on }, { onConflict: 'account_id,kind' }),
+        ),
+      on ? 'Switched on.' : 'Switched off.',
+    ).then((ok) => {
+      if (!ok) setPrefs((p) => ({ ...p, [kind]: !on }));
+    });
+  };
   return (
     <>
-      <ThisPhone client={client} />
+      <ThisPhone client={client} state={phone} setState={setPhone} />
+
+      <div className="mt-[18px]">
+        <Head>Your choice</Head>
+        <p className="m-0 mb-2 text-t4 leading-[1.5] text-mute">
+          Off means off. Nothing else about these reaches you.
+        </p>
+      </div>
+      <div role="group" aria-label="Your choice">
+        <Card>
+          {OPTIONAL.map(([kind, label]) => (
+            <SwitchRow
+              key={kind}
+              title={label}
+              on={prefs[kind] !== false}
+              onChange={(on) => flip(kind, on)}
+            />
+          ))}
+        </Card>
+      </div>
 
       <div className="mt-[18px]">
         <Head>Always on</Head>
@@ -530,71 +580,25 @@ function NotificationsPanel({
       <div role="group" aria-label="Always on">
         <Card>
           {ALWAYS.map((t) => (
-            <div
-              key={t}
-              className="flex min-h-row items-center gap-[13px] border-b border-line px-[15px] py-[13px] last:border-b-0"
-            >
-              <span className="min-w-0 flex-1 text-t4 font-medium">{t}</span>
-              <span className="flex w-act flex-none justify-end *:w-full max-tablet:w-auto">
-                <span className={stateOn}>On</span>
-              </span>
-            </div>
+            <SwitchRow key={t} title={t} on disabled />
           ))}
         </Card>
       </div>
-
-      <div className="mt-[18px]">
-        <Head>Your choice</Head>
-      </div>
-      <div role="group" aria-label="Your choice">
-        {OPTIONAL.map(([kind, label]) => {
-          const on = mine.prefs[kind] !== false;
-          return (
-            <Opt
-              key={kind}
-              on={on}
-              tail={on ? 'on' : 'off'}
-              onClick={() => {
-                if (busy) return;
-                void run(
-                  async () =>
-                    must(
-                      await client
-                        .from('notification_prefs')
-                        .upsert(
-                          { account_id: accountId, kind, enabled: !on },
-                          { onConflict: 'account_id,kind' },
-                        ),
-                    ),
-                  on ? 'Switched off.' : 'Switched on.',
-                );
-              }}
-            >
-              {label}
-            </Opt>
-          );
-        })}
-      </div>
-      <Hint>Off means off. Nothing else about these reaches you.</Hint>
     </>
   );
 }
 
-function ThisPhone({ client }: { client: SupabaseClient }) {
-  const [state, setState] = useState<PushState | null>(null);
+function ThisPhone({
+  client,
+  state,
+  setState,
+}: {
+  client: SupabaseClient;
+  state: PushState | null;
+  setState: (s: PushState) => void;
+}) {
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
-  useEffect(() => {
-    let live = true;
-    pushState(client).then(
-      (s) => live && setState(s),
-      () => live && setState('unsupported'),
-    );
-    return () => {
-      live = false;
-    };
-  }, [client]);
-  if (!state) return null;
   const flip = (fn: () => Promise<PushState>) => {
     setBusy(true);
     setFailed(false);
@@ -609,26 +613,28 @@ function ThisPhone({ client }: { client: SupabaseClient }) {
       },
     );
   };
+  // Drawn at full size while the phone is still being asked, so nothing below it moves.
   return (
     <div role="group" aria-label="This phone">
       <Head>This phone</Head>
       <div className="mt-2">
         <Card>
-          <Row
-            title={state === 'on' ? 'Notifications on' : 'Notifications'}
-            subtitle={failed ? 'That did not work. Check your connection and try again.' : PHONE_WORDS[state]}
-            action={
-              state === 'on' ? (
-                <Button kind="quiet" tiny disabled={busy} onClick={() => flip(() => turnPushOff(client))}>
-                  Turn off
-                </Button>
-              ) : state === 'off' ? (
-                <Button tiny disabled={busy} onClick={() => flip(() => turnPushOn(client))}>
-                  Turn on
-                </Button>
-              ) : undefined
-            }
-          />
+          {state === 'on' || state === 'off' ? (
+            <SwitchRow
+              title="Notifications on this phone"
+              subtitle={
+                failed ? 'That did not work. Check your connection and try again.' : PHONE_WORDS[state]
+              }
+              on={state === 'on'}
+              disabled={busy}
+              onChange={(on) => flip(() => (on ? turnPushOn(client) : turnPushOff(client)))}
+            />
+          ) : (
+            <Row
+              title="Notifications on this phone"
+              subtitle={state ? PHONE_WORDS[state] : 'Checking this phone.'}
+            />
+          )}
         </Card>
       </div>
     </div>

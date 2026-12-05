@@ -121,22 +121,61 @@ test('Escape closes an open dropdown, and the list never leaves the screen', asy
   await expect(list).toHaveCount(0);
 });
 
-test('she switches optional notifications; the always on ones have no switch', async ({ page }) => {
+test('every notification is a switch; the always on ones are switched on and cannot be changed', async ({
+  page,
+}) => {
   const db = profileDb();
   await openAt(page, db, '/settings');
   await openSection(page, /^Notifications/);
   const choice = page.getByRole('group', { name: 'Your choice' });
-  await expect(choice.getByRole('button', { name: /Every notice/ })).toHaveAttribute('aria-pressed', 'false');
-  await choice.getByRole('button', { name: /Someone else needs cover/ }).click();
+  await expect(choice.getByRole('switch', { name: /Every notice/ })).toHaveAttribute('aria-checked', 'false');
+  const cover = choice.getByRole('switch', { name: /Someone else needs cover/ });
+  await expect(cover).toHaveAttribute('aria-checked', 'true');
+  await cover.click();
+  // It moves at once, before the save comes back.
+  await expect(cover).toHaveAttribute('aria-checked', 'false');
   await expect(page.getByText('Switched off.')).toBeVisible();
   expect(db.calls.find((c) => c.method === 'POST' && c.path === 'notification_prefs')?.body).toEqual({
     account_id: RESIDENT.id,
     kind: 'cover_requested',
     enabled: false,
   });
-  const always = page.getByRole('group', { name: 'Always on' });
-  await expect(always.getByText('On', { exact: true })).toHaveCount(7);
-  await expect(always.getByRole('button')).toHaveCount(0);
+  // Tapping the words flips it too.
+  await choice.getByText('Every notice, not just the important ones').click();
+  await expect(choice.getByRole('switch', { name: /Every notice/ })).toHaveAttribute('aria-checked', 'true');
+  const always = page.getByRole('group', { name: 'Always on' }).getByRole('switch');
+  await expect(always).toHaveCount(7);
+  for (const s of await always.all()) {
+    await expect(s).toHaveAttribute('aria-checked', 'true');
+    await expect(s).toBeDisabled();
+  }
+});
+
+test('a switch that fails to save goes back', async ({ page }) => {
+  const db = profileDb();
+  db.refuse = (table) => (table === 'notification_prefs' ? 'Not allowed' : null);
+  await openAt(page, db, '/settings');
+  await openSection(page, /^Notifications/);
+  const cover = page
+    .getByRole('group', { name: 'Your choice' })
+    .getByRole('switch', { name: /Someone else needs cover/ });
+  await cover.click();
+  await expect(cover).toHaveAttribute('aria-checked', 'true');
+});
+
+test('changing section does not refetch this phone, so nothing jumps', async ({ page }) => {
+  const db = profileDb();
+  await openAt(page, db, '/settings');
+  await openSection(page, /^Notifications/);
+  await expect(page.getByRole('group', { name: 'This phone' })).toContainText('Notifications to phones');
+  const asked = db.calls.filter((c) => c.path === 'settings').length;
+  if (page.viewportSize()!.width < 920) await page.getByRole('button', { name: 'All settings' }).click();
+  await openSection(page, /^What we hold about you/);
+  if (page.viewportSize()!.width < 920) await page.getByRole('button', { name: 'All settings' }).click();
+  await openSection(page, /^Notifications/);
+  // The card is there straight away with its words, not drawn in later.
+  await expect(page.getByRole('group', { name: 'This phone' })).toContainText('Notifications to phones');
+  expect(db.calls.filter((c) => c.path === 'settings').length).toBe(asked);
 });
 
 // Push on this phone (M5). The real subscription needs a push service, so these check what she is
@@ -148,7 +187,7 @@ test('before push is set up she is told everything waits under the bell', async 
   await expect(page.getByRole('group', { name: 'This phone' })).toContainText(
     'Notifications to phones are not switched on yet.',
   );
-  await expect(page.getByRole('button', { name: 'Turn on' })).toHaveCount(0);
+  await expect(page.getByRole('switch', { name: 'Notifications on this phone' })).toHaveCount(0);
 });
 
 test('once push is set up she can turn it on for this phone', async ({ page }, info) => {
@@ -162,7 +201,9 @@ test('once push is set up she can turn it on for this phone', async ({ page }, i
   await expect(page.getByRole('group', { name: 'This phone' })).toContainText(
     'This phone does not get your notifications yet.',
   );
-  await expect(page.getByRole('button', { name: 'Turn on' })).toBeVisible();
+  const sw = page.getByRole('switch', { name: 'Notifications on this phone' });
+  await expect(sw).toBeVisible();
+  await expect(sw).toHaveAttribute('aria-checked', 'false');
 });
 
 test('on iPhone in a browser tab she is sent to add the app first', async ({ page }, info) => {

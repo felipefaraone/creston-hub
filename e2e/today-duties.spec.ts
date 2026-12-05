@@ -141,7 +141,7 @@ test('a cake she took herself says whose it is, and she gives it up without aski
       duty_type_id: 't-cake',
       person_id: ME,
       about_person_id: 'p-bea',
-      self_arranged: true,
+      created_by: RESIDENT.id,
       on_date: '2027-03-05',
       starts_at: null,
       ends_at: null,

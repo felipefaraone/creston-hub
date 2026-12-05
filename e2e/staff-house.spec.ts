@@ -264,7 +264,7 @@ test('the office puts on an event, picking the day and the time from dropdowns',
   await pick(page, /^Day:/, 'Wed 17 Mar');
   await pick(page, /^Starts:/, '19:30');
   await sheet.getByLabel('Where').fill('Common room');
-  await sheet.getByRole('button', { name: 'Ask who is coming' }).click();
+  await sheet.getByRole('switch', { name: 'Ask who is coming' }).click();
   await sheet.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByText('It is on. Residents see it in their diary.')).toBeVisible();
   expect(db.calls.find((c) => c.method === 'POST' && c.path === 'events')?.body).toMatchObject({
@@ -326,14 +326,14 @@ test('the committee posts to the board but cannot mark a notice important', asyn
   const db = staffDb();
   await openAs(page, db, COMMITTEE, '/board');
   await page.getByRole('button', { name: 'Post a notice' }).click();
-  await expect(page.getByRole('dialog').getByRole('button', { name: 'Important' })).toHaveCount(0);
+  await expect(page.getByRole('dialog').getByRole('switch', { name: 'Important' })).toHaveCount(0);
 });
 
 test('housekeeping posts notices from House care', async ({ page }) => {
   await openAs(page, staffDb(), KEEPER, '/house-care');
   await page.getByRole('group', { name: 'House care' }).getByRole('button', { name: 'Notices' }).click();
   await page.getByRole('button', { name: 'Post a notice' }).click();
-  await expect(page.getByRole('dialog').getByRole('button', { name: 'Important' })).toBeVisible();
+  await expect(page.getByRole('dialog').getByRole('switch', { name: 'Important' })).toBeVisible();
 });
 
 // Prototype `Overview`: five numbers, what is hers, what nobody has picked up, what nobody owns.

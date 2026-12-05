@@ -166,11 +166,56 @@ test('the bell counts what is new; opening one marks it read and goes where it p
   // In the corner on a computer; beside her avatar, the last thing in the bar, on a phone.
   expect(view.width - (at.x + at.width)).toBeLessThanOrEqual(view.width >= 920 ? 40 : 80);
   await bell.click();
+  if (view.width >= 920) {
+    // On a computer a panel drops from the bell (Felipe, 6 Dec); See all opens the page.
+    const panel = page.getByRole('dialog', { name: 'Latest notifications' });
+    await expect(panel).toContainText('Someone needs cover');
+    await expect(panel).toContainText('Roster published');
+    await page.keyboard.press('Escape');
+    await expect(panel).toHaveCount(0);
+    await bell.click();
+    await panel.getByRole('button', { name: 'See all' }).click();
+    await expect(page).toHaveURL(/\/notifications$/);
+  }
   await expect(page.getByRole('heading', { name: 'One thing to look at.' })).toBeVisible();
   await expect(page.getByRole('region', { name: 'Earlier' })).toContainText('Roster published');
   await page.getByRole('button', { name: /Someone needs cover/ }).click();
   await expect(page).toHaveURL(/\/today$/);
   expect(db.calls.find((c) => c.method === 'PATCH' && c.path === 'notifications')).toBeTruthy();
+});
+
+test('on a computer, a notification opened from the bell panel is marked read and goes where it points', async ({
+  page,
+}) => {
+  test.skip(page.viewportSize()!.width < 920, 'the panel is for computers');
+  const db = dutyDb({
+    notifications: [
+      {
+        id: 'n1',
+        kind: 'cover_requested',
+        title: 'Someone needs cover',
+        body: 'Reception, Thursday 4 March.',
+        link_path: '/today',
+        created_at: '2027-03-02T20:00:00Z',
+        read_at: null,
+      },
+    ],
+  });
+  await openAt(page, db, '/meals');
+  await page.getByRole('button', { name: 'Notifications, 1 new' }).locator('visible=true').click();
+  await page
+    .getByRole('dialog', { name: 'Latest notifications' })
+    .getByRole('button', { name: /Someone needs cover/ })
+    .click();
+  await expect(page).toHaveURL(/\/today$/);
+  await expect(page.getByRole('dialog', { name: 'Latest notifications' })).toHaveCount(0);
+  expect(db.calls.find((c) => c.method === 'PATCH' && c.path === 'notifications')).toBeTruthy();
+});
+
+test('the crest and name go home, to her first tab', async ({ page }) => {
+  await openAt(page, dutyDb(), '/meals');
+  await page.getByRole('button', { name: 'Creston Hub, home' }).locator('visible=true').click();
+  await expect(page).toHaveURL(/\/today$/);
 });
 
 // A 2 by 2 red PNG, invented.
