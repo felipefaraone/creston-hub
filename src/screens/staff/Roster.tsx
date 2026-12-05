@@ -127,7 +127,7 @@ export function WeekRoster({ client, keys }: { client: SupabaseClient; keys: Dut
                         onClick={() => cell.show({ type: t, day })}
                       >
                         {on.length === 0 ? (
-                          <span className="text-faint">add</span>
+                          <span className="text-faint">not filled</span>
                         ) : (
                           on.map((d) => (
                             <span key={d.id} className="mb-[6px] block last:mb-0">

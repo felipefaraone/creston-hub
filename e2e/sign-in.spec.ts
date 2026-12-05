@@ -88,7 +88,7 @@ test('the committee login is greeted as the House Committee', async ({ page }) =
   await page.getByRole('button', { name: 'Email me a code' }).click();
   await page.getByLabel('Code').fill('123456');
   await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page.getByRole('heading', { name: 'What the committee puts on.' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Socials and sport.' })).toBeVisible();
   await page.getByRole('button', { name: 'Account' }).locator('visible=true').click();
   await expect(page.getByRole('menu', { name: 'Account' }).getByText('House Committee')).toBeVisible();
 });

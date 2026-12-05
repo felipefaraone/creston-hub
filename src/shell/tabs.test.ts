@@ -11,7 +11,7 @@ describe('tabs per account kind', () => {
       resident: ['Today', 'Diary', 'Meals', 'House', 'Help'],
       housekeeping: ['Meals', 'Requests', 'House care', 'Calendar', 'Residents'],
       cook: ['Today', 'This week', 'Calendar'],
-      committee: ['Events', 'Board'],
+      committee: ['Events', 'Board', 'Google Calendar'],
       admin: ['Overview', 'Requests', 'Schedule', 'House'],
     });
   });

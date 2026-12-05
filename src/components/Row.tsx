@@ -23,6 +23,12 @@ type RowProps = {
   meta?: string;
   /** A button or status chip. Always rendered 124px wide. */
   action?: ReactNode;
+  /** Two or three buttons side by side, each 124px wide. On a phone they drop under the words. */
+  actions?: ReactNode[];
+  /** A small icon in the time column (.at with an icon). */
+  icon?: ReactNode;
+  /** Dimmed, for someone or something no longer current. */
+  faded?: boolean;
   /** Show a chevron to signal the row opens something. */
   chevron?: boolean;
   onClick?: () => void;
@@ -31,7 +37,21 @@ type RowProps = {
 const base =
   'flex w-full min-h-row items-start gap-[13px] border-0 border-b border-line bg-transparent px-[15px] py-[13px] text-left text-inherit last:border-b-0';
 
-export function Row({ title, subtitle, stripe, at, lead, meta, action, chevron, onClick }: RowProps) {
+export function Row({
+  title,
+  subtitle,
+  stripe,
+  at,
+  lead,
+  meta,
+  action,
+  actions,
+  icon,
+  faded,
+  chevron,
+  onClick,
+}: RowProps) {
+  const several = !!actions && actions.length > 1;
   const content = (
     <>
       {stripe && (
@@ -42,8 +62,13 @@ export function Row({ title, subtitle, stripe, at, lead, meta, action, chevron, 
         />
       )}
       {at && <span className="min-w-12 flex-none pt-px font-mono text-t4 font-semibold">{at}</span>}
+      {icon && (
+        <span aria-hidden className="flex min-w-12 flex-none self-center text-mute">
+          {icon}
+        </span>
+      )}
       {lead && <span className="flex-none self-center">{lead}</span>}
-      <span className="min-w-0 flex-1">
+      <span className={`min-w-0 flex-1 ${several ? 'max-tablet:basis-full' : ''}`}>
         <span data-row-title className="block truncate text-t3 font-semibold tracking-[-0.012em]">
           {title}
         </span>
@@ -70,19 +95,34 @@ export function Row({ title, subtitle, stripe, at, lead, meta, action, chevron, 
           {action}
         </span>
       )}
+      {actions?.map((a, i) => (
+        <span
+          key={i}
+          data-row-trail
+          data-row-action
+          className="flex w-act flex-none justify-end self-center *:w-full"
+        >
+          {a}
+        </span>
+      ))}
       {chevron && <Chevron />}
     </>
   );
 
   if (onClick) {
     return (
-      <button type="button" data-row className={`${base} hover:bg-wash`} onClick={onClick}>
+      <button
+        type="button"
+        data-row
+        className={`${base} hover:bg-wash ${faded ? 'opacity-45' : ''}`}
+        onClick={onClick}
+      >
         {content}
       </button>
     );
   }
   return (
-    <div data-row className={base}>
+    <div data-row className={`${base} ${several ? 'max-tablet:flex-wrap' : ''} ${faded ? 'opacity-45' : ''}`}>
       {content}
     </div>
   );

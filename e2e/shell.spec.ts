@@ -34,7 +34,7 @@ test('a tab whose screen does not exist yet is not shown (G3)', async ({ page })
   await signedIn(page, { id: RESIDENT.id, kind: 'committee', person: null });
   await page.goto('/');
   const nav = page.getByRole('navigation', { name: /Main|Tabs/ }).locator('visible=true');
-  await expect(nav.getByRole('button')).toHaveText([/Events/, /Board/]);
+  await expect(nav.getByRole('button')).toHaveText([/Events/, /Board/, /Google Calendar/]);
 });
 
 test('Sign out in the account menu returns to the sign in screen', async ({ page }) => {

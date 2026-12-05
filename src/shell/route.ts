@@ -25,3 +25,9 @@ export function usePath(): string {
   }, []);
   return path;
 }
+
+/** The part of the address after the tab, for links that open one segment or one thing on a
+    screen: /house/guides, /schedule/laundry, /requests/<id>. Read once, when the screen opens. */
+export function linkedPart(): string | null {
+  return window.location.pathname.replace(/^\/+|\/+$/g, '').split('/')[1] ?? null;
+}
