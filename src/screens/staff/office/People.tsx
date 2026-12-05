@@ -1,6 +1,16 @@
 import { useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { Button, Buttons, Chip, fieldClass, Hint, Label, Note, Seg } from '../../../components/Controls.tsx';
+import {
+  Button,
+  Buttons,
+  Chip,
+  Empty,
+  fieldClass,
+  Hint,
+  Label,
+  Note,
+  Seg,
+} from '../../../components/Controls.tsx';
 import { Card, Row } from '../../../components/Row.tsx';
 import { Group } from '../../../components/Group.tsx';
 import { Face } from '../../../components/Face.tsx';
@@ -85,7 +95,7 @@ export function PeopleAdmin({
       </div>
       <div className="mt-gin">
         {list.length === 0 ? (
-          <p className="m-0 text-t4 text-mute">Nobody here.</p>
+          <Empty>Nobody here.</Empty>
         ) : (
           <Card>
             {list.map((p) => (

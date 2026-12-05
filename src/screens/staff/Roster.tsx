@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { Button, Buttons, Chip, Hint, Label } from '../../components/Controls.tsx';
+import { Button, Buttons, Chip, Empty, Hint, Label } from '../../components/Controls.tsx';
 import { Card, Row } from '../../components/Row.tsx';
 import { Group } from '../../components/Group.tsx';
 import { Icon } from '../../components/Icon.tsx';
@@ -169,10 +169,10 @@ export function WeekRoster({ client, keys }: { client: SupabaseClient; keys: Dut
 
       <Group title="Cover">
         {covers.length === 0 ? (
-          <p className="m-0 text-t4 text-mute">
+          <Empty>
             No cover requests. When someone cannot do a duty it shows here, the house is asked, and you
             confirm whoever offers.
-          </p>
+          </Empty>
         ) : (
           <Card>
             {covers.map((r) => {

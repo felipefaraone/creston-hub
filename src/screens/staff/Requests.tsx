@@ -2,7 +2,17 @@ import { useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { ScreenProps } from '../registry.ts';
 import type { Me } from '../../auth/me.ts';
-import { Button, Buttons, Chip, fieldClass, Hint, Label, Seg, Title } from '../../components/Controls.tsx';
+import {
+  Button,
+  Buttons,
+  Chip,
+  Empty,
+  fieldClass,
+  Hint,
+  Label,
+  Seg,
+  Title,
+} from '../../components/Controls.tsx';
 import { Card, Row } from '../../components/Row.tsx';
 import { Sheet } from '../../components/Sheet.tsx';
 import { useSheet } from '../../components/useSheet.ts';
@@ -109,7 +119,7 @@ export function Requests({ client, me }: ScreenProps) {
       </div>
       <div className="mt-gin">
         {list.length === 0 ? (
-          <p className="m-0 text-t4 text-mute">Nothing here.</p>
+          <Empty>Nothing here.</Empty>
         ) : (
           <Card>
             {list.map((r) => (

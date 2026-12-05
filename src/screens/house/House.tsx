@@ -3,7 +3,7 @@ import { useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { ScreenProps } from '../registry.ts';
 import type { Me } from '../../auth/me.ts';
-import { Button, Buttons, fieldClass, Hint, Label, Seg, Title } from '../../components/Controls.tsx';
+import { Button, Buttons, Empty, fieldClass, Hint, Label, Seg, Title } from '../../components/Controls.tsx';
 import { Card, Row } from '../../components/Row.tsx';
 import { Group } from '../../components/Group.tsx';
 import { Sheet } from '../../components/Sheet.tsx';
@@ -168,7 +168,7 @@ function People({ h, me, onContact }: { h: HouseData; me: Me; onContact: (p: Per
       </Group>
       <Group title="Staff">
         {staff.length === 0 ? (
-          <p className="m-0 text-t4 text-mute">The office has not added staff yet.</p>
+          <Empty>The office has not added staff yet.</Empty>
         ) : (
           <Card>
             {staff.map((p) => (
@@ -434,7 +434,7 @@ function Guides({
       )}
       <Group title="How things work">
         {others.length === 0 ? (
-          <p className="m-0 text-t4 text-mute">No guides yet. The office adds them.</p>
+          <Empty>No guides yet. The office adds them.</Empty>
         ) : (
           <Card>
             {others.map((g) => (
@@ -520,7 +520,7 @@ function Birthdays({
   return (
     <Group title="Coming up">
       {list.length === 0 ? (
-        <p className="m-0 text-t4 text-mute">No birthdays on file yet.</p>
+        <Empty>No birthdays on file yet.</Empty>
       ) : (
         <Card>
           {list.map(({ p, on }) => {

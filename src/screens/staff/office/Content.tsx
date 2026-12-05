@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Me } from '../../../auth/me.ts';
-import { Button, Buttons, Chip, fieldClass, Hint, Label } from '../../../components/Controls.tsx';
+import { Button, Buttons, Chip, Empty, fieldClass, Hint, Label } from '../../../components/Controls.tsx';
 import { Card, Row } from '../../../components/Row.tsx';
 import { Group } from '../../../components/Group.tsx';
 import { Sheet } from '../../../components/Sheet.tsx';
@@ -50,7 +50,7 @@ export function GuidesAdmin({
       </Buttons>
       <Group title="Guides">
         {s.guides.length === 0 ? (
-          <p className="m-0 text-t4 text-mute">No guides yet.</p>
+          <Empty>No guides yet.</Empty>
         ) : (
           <Card>
             {s.guides.map((g) => (
@@ -220,7 +220,7 @@ export function EventsAdmin({
       <GoogleCalendar client={client} zone={s.zone} run={run} busy={busy} />
       <Group title="Coming up">
         {upcoming.length === 0 ? (
-          <p className="m-0 text-t4 text-mute">Nothing on yet.</p>
+          <Empty>Nothing on yet.</Empty>
         ) : (
           <Card>
             {upcoming.map((e) => (
