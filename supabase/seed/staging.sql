@@ -35,6 +35,13 @@ declare
   d date;
   hours text[] := array['10:00', '11:00', '17:00', '18:00'];
   pat uuid;
+  tag text;
+  want_kind text;
+  pool uuid[];
+  addr text;
+  acct uuid;
+  current_person uuid;
+  free_person uuid;
 begin
   -- Never on production.
   if coalesce((select value #>> '{}' from public.settings where key = 'night_phone.number'), '') <> '' then
@@ -76,7 +83,11 @@ begin
     ('de000000-0000-4000-8000-000000000202', 'Maeve Arden', true, null),
     ('de000000-0000-4000-8000-000000000203', 'Rita Lowe', true, null),
     ('de000000-0000-4000-8000-000000000204', 'Lena Moss', true, null),
-    ('de000000-0000-4000-8000-000000000205', 'Fr Tomas Reyes', true, null)
+    ('de000000-0000-4000-8000-000000000205', 'Fr Tomas Reyes', true, null),
+    -- Second testers' staff (Monica alongside Felipe).
+    ('de000000-0000-4000-8000-000000000206', 'Hope Kerr', true, null),
+    ('de000000-0000-4000-8000-000000000207', 'Kit Cooper', true, null),
+    ('de000000-0000-4000-8000-000000000208', 'June Ellis', true, null)
   on conflict (id) do update set full_name = excluded.full_name, active = true, deactivated_at = null;
 
   residents := array(select id from public.people where id::text like 'de000000-0000-4000-8000-0000000001%' order by id);
@@ -232,7 +243,10 @@ begin
   insert into public.room_checks (person_id, kind, checked_on, items, notes)
   values (residents[20], 'move_in', today - 20, '[]'::jsonb, null);
 
-  -- Test logins, tied to invented people.
+  -- Test logins, each tied to its own invented person. Every person has at most one login, so
+  -- each tester gets the next free invented people: Felipe and Monica can both test, side by side.
+  -- A login made by hand before this script existed (pointing at a person with no corridor,
+  -- duties or meals) is moved onto a free invented person. Only the tester's + addresses.
   if tester <> '' then
     if tester !~ '^[a-z0-9._%-]+@[a-z0-9.-]+\.[a-z]{2,}$' or position('+' in tester) > 0 then
       raise exception 'The tester email must be a plain address like name@example.com';
@@ -242,41 +256,55 @@ begin
     end if;
     local_part := split_part(tester, '@', 1);
     domain := split_part(tester, '@', 2);
-    insert into public.invitations (email, kind, person_id, invited_by)
-    select local_part || '+' || tag || '@' || domain, k::public.account_kind, p, inviter
-    from (values
-      ('resident', 'resident', residents[1]),
-      ('resident2', 'resident', residents[2]),
-      ('housekeeping', 'housekeeping', 'de000000-0000-4000-8000-000000000203'::uuid),
-      ('cook', 'cook', 'de000000-0000-4000-8000-000000000204'::uuid),
-      ('dean', 'admin', 'de000000-0000-4000-8000-000000000201'::uuid),
-      ('committee', 'committee', null::uuid)
-    ) as t(tag, k, p)
-    where not exists (select 1 from public.invitations i where i.email = local_part || '+' || tag || '@' || domain)
-      and not (k = 'committee' and (exists (select 1 from public.accounts where kind = 'committee')
-                                    or exists (select 1 from public.invitations where kind = 'committee' and accepted_at is null)));
-  end if;
-
-  -- Test logins made before this script existed (by hand, for the early walks) point at people
-  -- with no corridor, duties or meals. Move each one onto its invented person, so every test
-  -- login sees the invented house. Only the tester's own + addresses, only on staging.
-  if tester <> '' then
-    with want(addr, k, p) as (values
-      (local_part || '+resident@' || domain, 'resident', residents[1]),
-      (local_part || '+resident2@' || domain, 'resident', residents[2]),
-      (local_part || '+housekeeping@' || domain, 'housekeeping', 'de000000-0000-4000-8000-000000000203'::uuid),
-      (local_part || '+cook@' || domain, 'cook', 'de000000-0000-4000-8000-000000000204'::uuid),
-      (local_part || '+dean@' || domain, 'admin', 'de000000-0000-4000-8000-000000000201'::uuid)
-    ), moved as (
-      update public.accounts a set person_id = w.p
-      from want w, auth.users u
-      where u.id = a.id and lower(u.email) = w.addr and a.kind::text = w.k
-        and a.person_id is distinct from w.p
-        and not exists (select 1 from public.accounts o where o.person_id = w.p and o.id <> a.id)
-      returning a.id
-    )
-    update public.invitations i set person_id = w.p
-    from want w where lower(i.email) = w.addr and i.person_id is distinct from w.p;
+    for tag, want_kind, pool in
+      select * from (values
+        ('resident', 'resident', residents),
+        ('resident2', 'resident', residents),
+        ('housekeeping', 'housekeeping', array['de000000-0000-4000-8000-000000000203', 'de000000-0000-4000-8000-000000000206']::uuid[]),
+        ('cook', 'cook', array['de000000-0000-4000-8000-000000000204', 'de000000-0000-4000-8000-000000000207']::uuid[]),
+        ('dean', 'admin', array['de000000-0000-4000-8000-000000000201', 'de000000-0000-4000-8000-000000000208', 'de000000-0000-4000-8000-000000000202']::uuid[])
+      ) as t(tag, k, pool)
+    loop
+      addr := local_part || '+' || tag || '@' || domain;
+      select a.id, a.person_id into acct, current_person
+        from public.accounts a join auth.users u on u.id = a.id where lower(u.email) = addr;
+      if acct is null then
+        select i.person_id into current_person from public.invitations i
+          where lower(i.email) = addr and i.accepted_at is null;
+      end if;
+      -- Keep her invented person if she has one that nobody else holds.
+      if current_person is not null and current_person::text like 'de000000-%'
+         and not exists (select 1 from public.accounts o where o.person_id = current_person and o.id is distinct from acct)
+         and not exists (select 1 from public.invitations o where o.person_id = current_person
+                           and o.accepted_at is null and lower(o.email) <> addr) then
+        continue;
+      end if;
+      -- Otherwise the first invented person of the right kind that nobody holds or is invited as.
+      select x into free_person from unnest(pool) with ordinality as q(x, n)
+        where not exists (select 1 from public.accounts o where o.person_id = x)
+          and not exists (select 1 from public.invitations o where o.person_id = x
+                            and o.accepted_at is null and lower(o.email) <> addr)
+        order by n limit 1;
+      if free_person is null then
+        raise notice 'No free invented person for %: skipped', addr;
+        continue;
+      end if;
+      if acct is not null then
+        update public.accounts set person_id = free_person where id = acct;
+        update public.invitations set person_id = free_person where lower(email) = addr;
+      elsif exists (select 1 from public.invitations i where lower(i.email) = addr and i.accepted_at is null) then
+        update public.invitations set person_id = free_person where lower(email) = addr and accepted_at is null;
+      else
+        insert into public.invitations (email, kind, person_id, invited_by)
+        values (addr, want_kind::public.account_kind, free_person, inviter);
+      end if;
+    end loop;
+    -- One shared House Committee login for the whole house (003 §1): only the first tester gets it.
+    if not exists (select 1 from public.accounts where kind = 'committee')
+       and not exists (select 1 from public.invitations where kind = 'committee' and accepted_at is null) then
+      insert into public.invitations (email, kind, person_id, invited_by)
+      values (local_part || '+committee@' || domain, 'committee', null, inviter);
+    end if;
   end if;
 
   raise notice 'Staging filled for %', today;
