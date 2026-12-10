@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { icsText } from './ics.ts';
+import { fileName, googleLink, icsText } from './ics.ts';
 
 describe('calendar file', () => {
   it('holds each item with UTC times, escaped text and a one hour default length', () => {
@@ -29,5 +29,27 @@ describe('calendar file', () => {
     );
     expect(t).toContain('DTSTART;VALUE=DATE:20270410');
     expect(t).toContain('DTEND;VALUE=DATE:20270411');
+  });
+});
+
+describe('fileName and googleLink', () => {
+  it('names the file after the event, without characters that break on a computer', () => {
+    expect(fileName("Mum's night: dinner & drinks")).toBe('Mum s night dinner drinks');
+    expect(fileName('  ')).toBe('Creston event');
+  });
+  it('fills in Google Calendar for a timed and an all day event', () => {
+    const timed = new URL(
+      googleLink({
+        uid: 'x',
+        title: 'Sunday Mass',
+        start: new Date('2026-12-13T07:00:00Z'),
+        location: 'Chapel',
+      }),
+    );
+    expect(timed.hostname).toBe('calendar.google.com');
+    expect(timed.searchParams.get('dates')).toBe('20261213T070000Z/20261213T080000Z');
+    expect(timed.searchParams.get('location')).toBe('Chapel');
+    const allDay = new URL(googleLink({ uid: 'y', title: 'Formal', start: new Date(), day: '2026-12-31' }));
+    expect(allDay.searchParams.get('dates')).toBe('20261231/20270101');
   });
 });

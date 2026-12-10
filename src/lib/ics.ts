@@ -50,6 +50,30 @@ export function icsText(items: CalItem[], now: Date = new Date()): string {
   return `${lines.join('\r\n')}\r\n`;
 }
 
+/** A file name people recognise in Downloads: the event's own title, without characters that
+    break on Windows or macOS. */
+export function fileName(title: string): string {
+  const clean = title
+    .replace(/[\\/:*?"<>|#&']/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 60);
+  return clean || 'Creston event';
+}
+
+/** Google Calendar's own "new event" page, filled in. One event only; nothing leaves the phone
+    until she presses Save there. */
+export function googleLink(it: CalItem): string {
+  const end = it.end ?? new Date(it.start.getTime() + 60 * 60 * 1000);
+  const dates = it.day
+    ? `${it.day.replace(/-/g, '')}/${nextDay(it.day).replace(/-/g, '')}`
+    : `${stamp(it.start)}/${stamp(end)}`;
+  const q = new URLSearchParams({ action: 'TEMPLATE', text: it.title, dates });
+  if (it.location) q.set('location', it.location);
+  if (it.details) q.set('details', it.details);
+  return `https://calendar.google.com/calendar/render?${q.toString()}`;
+}
+
 export function downloadIcs(name: string, items: CalItem[]) {
   const url = URL.createObjectURL(new Blob([icsText(items)], { type: 'text/calendar' }));
   const a = document.createElement('a');

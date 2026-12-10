@@ -12,7 +12,7 @@ import { useSheet } from '../../components/useSheet.ts';
 import { Icon } from '../../components/Icon.tsx';
 import { addMonths, clockWords, longDate, MONTHS, monthCells, monthOf, niceDay } from '../../lib/dates.ts';
 import { dayIn, wallTime, type Day } from '../../lib/meals.ts';
-import { downloadIcs, type CalItem } from '../../lib/ics.ts';
+import { downloadIcs, fileName, googleLink, type CalItem } from '../../lib/ics.ts';
 import { useRun } from '../resident/useRun.ts';
 import {
   called,
@@ -239,7 +239,7 @@ export function Diary({ client, me }: ScreenProps) {
         });
       }
     }
-    downloadIcs('creston-my-diary', cal);
+    downloadIcs('Creston Hub diary', cal);
   };
   // The programme as an email to herself: her own mail app opens with the dates already in it.
   const mailto = `mailto:?subject=${encodeURIComponent("Creston: what's on")}&body=${encodeURIComponent(
@@ -483,6 +483,15 @@ function EventSheet({
   const answer = h.rsvps.find((r) => r.event_id === e.id)?.response;
   const day = dayIn(new Date(e.starts_at), h.zone);
   const past = day < h.today;
+  const item: CalItem = {
+    uid: e.id,
+    title: e.title,
+    start: new Date(e.starts_at),
+    end: e.ends_at ? new Date(e.ends_at) : null,
+    location: e.location,
+    details: e.details,
+    day: e.all_day ? day : null,
+  };
   const say = (response: 'yes' | 'no') =>
     void run(
       async () => {
@@ -522,24 +531,11 @@ function EventSheet({
         </Buttons>
       )}
       <Buttons className="mt-3">
-        <Button
-          kind="ghost"
-          tiny
-          onClick={() =>
-            downloadIcs(`creston-${e.id.slice(0, 8)}`, [
-              {
-                uid: e.id,
-                title: e.title,
-                start: new Date(e.starts_at),
-                end: e.ends_at ? new Date(e.ends_at) : null,
-                location: e.location,
-                details: e.details,
-                day: e.all_day ? day : null,
-              },
-            ])
-          }
-        >
-          Add to my calendar
+        <Button kind="ghost" tiny onClick={() => window.open(googleLink(item), '_blank', 'noopener')}>
+          Add to Google Calendar
+        </Button>
+        <Button kind="ghost" tiny onClick={() => downloadIcs(fileName(e.title), [item])}>
+          Add to Apple or Outlook
         </Button>
       </Buttons>
     </>

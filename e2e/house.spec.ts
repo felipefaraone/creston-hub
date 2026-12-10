@@ -138,6 +138,19 @@ test('Diary: she says she is going, and can take her diary to her own calendar',
     .click();
   await page.getByRole('dialog').getByRole('button', { name: "I'm going" }).click();
   await expect(page.getByText('You are going. It is in your diary.')).toBeVisible();
+  // One event to her calendar: Google opens its own page filled in; anything else gets a file named
+  // after the event.
+  const sheet = page.getByRole('dialog');
+  await page.context().route('https://calendar.google.com/**', (r) => r.fulfill({ body: 'Google' }));
+  const google = page.waitForEvent('popup');
+  await sheet.getByRole('button', { name: 'Add to Google Calendar' }).click();
+  const tab = await google;
+  await tab.waitForURL(/calendar\.google\.com/);
+  expect(new URL(tab.url()).searchParams.get('text')).toBe('Formal dinner');
+  await tab.close();
+  const one = page.waitForEvent('download');
+  await sheet.getByRole('button', { name: 'Add to Apple or Outlook' }).click();
+  expect((await one).suggestedFilename()).toBe('Formal dinner.ics');
   expect(db.calls.find((c) => c.method === 'POST' && c.path === 'rsvps')?.body).toMatchObject({
     event_id: 'e-formal',
     response: 'yes',
@@ -149,7 +162,7 @@ test('Diary: she says she is going, and can take her diary to her own calendar',
   ).toContainText('Going');
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: /Add my diary to my calendar/ }).click();
-  expect((await download).suggestedFilename()).toBe('creston-my-diary.ics');
+  expect((await download).suggestedFilename()).toBe('Creston Hub diary.ics');
   await expect(page.getByText('Downloaded. Open it and your phone will add everything.')).toBeVisible();
 });
 
