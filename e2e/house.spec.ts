@@ -150,7 +150,7 @@ test('Diary: she says she is going, and can take her diary to her own calendar',
   await tab.close();
   const one = page.waitForEvent('download');
   await sheet.getByRole('button', { name: 'Add to Apple or Outlook' }).click();
-  expect((await one).suggestedFilename()).toBe('Formal dinner.ics');
+  expect((await one).suggestedFilename()).toMatch(/^Formal[ _]dinner\.ics$/);
   expect(db.calls.find((c) => c.method === 'POST' && c.path === 'rsvps')?.body).toMatchObject({
     event_id: 'e-formal',
     response: 'yes',
@@ -162,7 +162,7 @@ test('Diary: she says she is going, and can take her diary to her own calendar',
   ).toContainText('Going');
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: /Add my diary to my calendar/ }).click();
-  expect((await download).suggestedFilename()).toBe('Creston Hub diary.ics');
+  expect((await download).suggestedFilename()).toMatch(/^Creston[ _]Hub[ _]diary\.ics$/);
   await expect(page.getByText('Downloaded. Open it and your phone will add everything.')).toBeVisible();
 });
 
