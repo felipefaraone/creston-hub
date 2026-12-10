@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fileName, googleLink, icsText } from './ics.ts';
+import { fileName, googleLink, icsText, outlookLink } from './ics.ts';
 
 describe('calendar file', () => {
   it('holds each item with UTC times, escaped text and a one hour default length', () => {
@@ -51,5 +51,27 @@ describe('fileName and googleLink', () => {
     expect(timed.searchParams.get('location')).toBe('Chapel');
     const allDay = new URL(googleLink({ uid: 'y', title: 'Formal', start: new Date(), day: '2026-12-31' }));
     expect(allDay.searchParams.get('dates')).toBe('20261231/20270101');
+  });
+});
+
+describe('outlookLink', () => {
+  it('fills in Outlook for a university or work account and for Outlook.com', () => {
+    const it1 = {
+      uid: 'x',
+      title: 'Sunday Mass',
+      start: new Date('2026-12-13T07:00:00Z'),
+      location: 'Chapel',
+    };
+    const work = new URL(outlookLink(it1, 'office'));
+    expect(work.hostname).toBe('outlook.office.com');
+    expect(work.searchParams.get('subject')).toBe('Sunday Mass');
+    expect(work.searchParams.get('startdt')).toBe('2026-12-13T07:00:00.000Z');
+    expect(work.searchParams.get('enddt')).toBe('2026-12-13T08:00:00.000Z');
+    expect(new URL(outlookLink(it1, 'live')).hostname).toBe('outlook.live.com');
+    const allDay = new URL(
+      outlookLink({ uid: 'y', title: 'Formal', start: new Date(), day: '2026-12-31' }, 'live'),
+    );
+    expect(allDay.searchParams.get('allday')).toBe('true');
+    expect(allDay.searchParams.get('enddt')).toBe('2027-01-01');
   });
 });

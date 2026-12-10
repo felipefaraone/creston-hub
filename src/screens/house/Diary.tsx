@@ -12,7 +12,7 @@ import { useSheet } from '../../components/useSheet.ts';
 import { Icon } from '../../components/Icon.tsx';
 import { addMonths, clockWords, longDate, MONTHS, monthCells, monthOf, niceDay } from '../../lib/dates.ts';
 import { dayIn, wallTime, type Day } from '../../lib/meals.ts';
-import { downloadIcs, fileName, googleLink, type CalItem } from '../../lib/ics.ts';
+import { downloadIcs, fileName, googleLink, outlookLink, type CalItem } from '../../lib/ics.ts';
 import { useRun } from '../resident/useRun.ts';
 import {
   called,
@@ -483,6 +483,10 @@ function EventSheet({
   const answer = h.rsvps.find((r) => r.event_id === e.id)?.response;
   const day = dayIn(new Date(e.starts_at), h.zone);
   const past = day < h.today;
+  // Google and Outlook open their own new event page, filled in, so nothing is downloaded.
+  // Apple has no such page: the file opens straight in Calendar on an iPhone or iPad.
+  const [pick, setPick] = useState(false);
+  const open = (url: string) => void window.open(url, '_blank', 'noopener');
   const item: CalItem = {
     uid: e.id,
     title: e.title,
@@ -531,13 +535,24 @@ function EventSheet({
         </Buttons>
       )}
       <Buttons className="mt-3">
-        <Button kind="ghost" tiny onClick={() => window.open(googleLink(item), '_blank', 'noopener')}>
-          Add to Google Calendar
-        </Button>
-        <Button kind="ghost" tiny onClick={() => downloadIcs(fileName(e.title), [item])}>
-          Add to Apple or Outlook
+        <Button kind="ghost" tiny aria-expanded={pick} onClick={() => setPick(!pick)}>
+          Add to my calendar
         </Button>
       </Buttons>
+      {pick && (
+        <div role="group" aria-label="Which calendar?" className="mt-2 flex flex-col gap-2">
+          {[
+            { label: 'Google Calendar', go: () => open(googleLink(item)) },
+            { label: 'Outlook, university or work', go: () => open(outlookLink(item, 'office')) },
+            { label: 'Outlook.com', go: () => open(outlookLink(item, 'live')) },
+            { label: 'Apple Calendar or other', go: () => downloadIcs(fileName(e.title), [item]) },
+          ].map((c) => (
+            <Button key={c.label} kind="quiet" className="justify-start" onClick={c.go}>
+              {c.label}
+            </Button>
+          ))}
+        </div>
+      )}
     </>
   );
 }

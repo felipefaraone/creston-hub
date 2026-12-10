@@ -74,6 +74,25 @@ export function googleLink(it: CalItem): string {
   return `https://calendar.google.com/calendar/render?${q.toString()}`;
 }
 
+/** Outlook's own "new event" page, filled in: `office` for a work or university account
+    (Microsoft 365), `live` for an Outlook.com account. One event only. */
+export function outlookLink(it: CalItem, host: 'office' | 'live'): string {
+  const end = it.end ?? new Date(it.start.getTime() + 60 * 60 * 1000);
+  const q = new URLSearchParams({ path: '/calendar/action/compose', rru: 'addevent', subject: it.title });
+  if (it.day) {
+    q.set('startdt', it.day);
+    q.set('enddt', nextDay(it.day));
+    q.set('allday', 'true');
+  } else {
+    q.set('startdt', it.start.toISOString());
+    q.set('enddt', end.toISOString());
+  }
+  if (it.location) q.set('location', it.location);
+  if (it.details) q.set('body', it.details);
+  const base = host === 'office' ? 'https://outlook.office.com' : 'https://outlook.live.com';
+  return `${base}/calendar/0/deeplink/compose?${q.toString()}`;
+}
+
 export function downloadIcs(name: string, items: CalItem[]) {
   const url = URL.createObjectURL(new Blob([icsText(items)], { type: 'text/calendar' }));
   const a = document.createElement('a');

@@ -142,14 +142,16 @@ test('Diary: she says she is going, and can take her diary to her own calendar',
   // after the event.
   const sheet = page.getByRole('dialog');
   await page.context().route('https://calendar.google.com/**', (r) => r.fulfill({ body: 'Google' }));
+  await sheet.getByRole('button', { name: 'Add to my calendar' }).click();
+  const choices = sheet.getByRole('group', { name: 'Which calendar?' });
   const google = page.waitForEvent('popup');
-  await sheet.getByRole('button', { name: 'Add to Google Calendar' }).click();
+  await choices.getByRole('button', { name: 'Google Calendar' }).click();
   const tab = await google;
   await tab.waitForURL(/calendar\.google\.com/);
   expect(new URL(tab.url()).searchParams.get('text')).toBe('Formal dinner');
   await tab.close();
   const one = page.waitForEvent('download');
-  await sheet.getByRole('button', { name: 'Add to Apple or Outlook' }).click();
+  await choices.getByRole('button', { name: 'Apple Calendar or other' }).click();
   expect((await one).suggestedFilename()).toMatch(/^Formal[ _]dinner\.ics$/);
   expect(db.calls.find((c) => c.method === 'POST' && c.path === 'rsvps')?.body).toMatchObject({
     event_id: 'e-formal',
