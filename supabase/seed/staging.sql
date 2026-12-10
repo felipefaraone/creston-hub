@@ -87,7 +87,14 @@ begin
     -- Second testers' staff (Monica alongside Felipe).
     ('de000000-0000-4000-8000-000000000206', 'Hope Kerr', true, null),
     ('de000000-0000-4000-8000-000000000207', 'Kit Cooper', true, null),
-    ('de000000-0000-4000-8000-000000000208', 'June Ellis', true, null)
+    ('de000000-0000-4000-8000-000000000208', 'June Ellis', true, null),
+    -- Third and fourth testers' staff (the dean, and one spare).
+    ('de000000-0000-4000-8000-000000000209', 'Ivy Marsh', true, null),
+    ('de000000-0000-4000-8000-000000000210', 'Ruth Calder', true, null),
+    ('de000000-0000-4000-8000-000000000211', 'Tessa Grove', true, null),
+    ('de000000-0000-4000-8000-000000000212', 'Wren Hollis', true, null),
+    ('de000000-0000-4000-8000-000000000213', 'Nina Faulk', true, null),
+    ('de000000-0000-4000-8000-000000000214', 'Opal Reid', true, null)
   on conflict (id) do update set full_name = excluded.full_name, active = true, deactivated_at = null;
 
   residents := array(select id from public.people where id::text like 'de000000-0000-4000-8000-0000000001%' order by id);
@@ -260,9 +267,9 @@ begin
       select * from (values
         ('resident', 'resident', residents),
         ('resident2', 'resident', residents),
-        ('housekeeping', 'housekeeping', array['de000000-0000-4000-8000-000000000203', 'de000000-0000-4000-8000-000000000206']::uuid[]),
-        ('cook', 'cook', array['de000000-0000-4000-8000-000000000204', 'de000000-0000-4000-8000-000000000207']::uuid[]),
-        ('dean', 'admin', array['de000000-0000-4000-8000-000000000201', 'de000000-0000-4000-8000-000000000208', 'de000000-0000-4000-8000-000000000202']::uuid[])
+        ('housekeeping', 'housekeeping', array['de000000-0000-4000-8000-000000000203', 'de000000-0000-4000-8000-000000000206', 'de000000-0000-4000-8000-000000000209', 'de000000-0000-4000-8000-000000000212']::uuid[]),
+        ('cook', 'cook', array['de000000-0000-4000-8000-000000000204', 'de000000-0000-4000-8000-000000000207', 'de000000-0000-4000-8000-000000000210', 'de000000-0000-4000-8000-000000000213']::uuid[]),
+        ('dean', 'admin', array['de000000-0000-4000-8000-000000000201', 'de000000-0000-4000-8000-000000000208', 'de000000-0000-4000-8000-000000000211', 'de000000-0000-4000-8000-000000000214']::uuid[])
       ) as t(tag, k, pool)
     loop
       addr := local_part || '+' || tag || '@' || domain;
