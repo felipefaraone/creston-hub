@@ -13,7 +13,9 @@ export function Table({
   children: ReactNode;
 }) {
   return (
-    <div className="overflow-x-auto rounded-card border border-rule bg-paper">
+    // Office tables may scroll sideways on a phone: the office works on a computer [A] (change
+    // record 007, R6). Marked so the copy check lets them be.
+    <div data-free className="overflow-x-auto rounded-card border border-rule bg-paper">
       <table
         aria-label={label}
         className="w-full min-w-[540px] border-collapse [&_td]:border-b [&_td]:border-line [&_td]:px-[15px] [&_td]:py-3 [&_td]:align-top [&_td]:text-t4 [&_tr:last-child_td]:border-b-0"

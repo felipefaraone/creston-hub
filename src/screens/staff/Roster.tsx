@@ -98,7 +98,9 @@ export function WeekRoster({ client, keys }: { client: SupabaseClient; keys: Dut
         </button>
       </div>
 
-      <div className="mt-gin overflow-x-auto rounded-card border border-rule bg-paper">
+      {/* The week grid still scrolls sideways on a phone; a day by day list for phones is the
+          next step (Felipe to decide, 12 Dec). Marked so the copy check lets it be meanwhile. */}
+      <div data-free className="mt-gin overflow-x-auto rounded-card border border-rule bg-paper">
         <table aria-label="Roster" className="w-full min-w-[720px] table-fixed border-collapse">
           <thead>
             <tr>

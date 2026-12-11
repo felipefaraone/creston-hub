@@ -45,6 +45,12 @@ async function broken(page: Page): Promise<string[]> {
     for (const e of document.querySelectorAll('[data-row-title], [data-row-subtitle], [data-seg]')) {
       if (visible(e) && e.scrollWidth > e.clientWidth + 1) out.push(`cut: ${e.textContent}`);
     }
+    // No table scrolls sideways: everything on it is seen without swiping (12 Dec).
+    for (const t of document.querySelectorAll('table')) {
+      const box = t.parentElement!;
+      if (visible(t) && box.scrollWidth > box.clientWidth + 1)
+        out.push(`scrolls sideways: ${t.getAttribute('aria-label') ?? t.rows[0]?.textContent}`);
+    }
     for (const e of document.querySelectorAll('[data-title], [data-lede], [data-hint]')) {
       if (!visible(e)) continue;
       const lh = parseFloat(getComputedStyle(e).lineHeight) || 20;

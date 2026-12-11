@@ -77,7 +77,7 @@ export function CookWeek({ client }: ScreenProps) {
       <Title
         eyebrow="This week"
         title="What is coming."
-        lede="So you can order and prep ahead. Numbers firm up as each day closes."
+        lede="For ordering ahead. Firm once each day closes."
       />
       <WeekCounts data={data} />
       <Group title="Guests this week">

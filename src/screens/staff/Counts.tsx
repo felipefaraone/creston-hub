@@ -64,52 +64,60 @@ export function CountBoxes({ data, day }: { data: KitchenData; day: Day }) {
   );
 }
 
-/** Numbers for the seven days ahead, for shopping and prep. */
+/** Numbers for the seven days ahead, for shopping and prep. Four columns that fit any phone
+    without scrolling sideways (12 Dec): packed lunches and late dinners sit under their meal's
+    number instead of in columns of their own. */
 export function WeekCounts({ data, onDay }: { data: KitchenData; onDay?: (d: Day) => void }) {
   const days = Array.from({ length: KITCHEN_DAYS }, (_, i) => addDays(data.today, i));
+  const extra = (n: number, word: string) =>
+    n > 0 ? (
+      <span className="block font-sans text-t5 font-normal whitespace-nowrap text-mute">{`+${n} ${word}`}</span>
+    ) : null;
   return (
-    <div className="mt-gin overflow-x-auto rounded-card border border-rule bg-paper">
-      <table className="w-full min-w-[540px] border-collapse">
+    <div className="mt-gin overflow-hidden rounded-card border border-rule bg-paper">
+      <table className="w-full table-fixed border-collapse">
         <thead>
           <tr>
-            <th className={`${th} ${pad} text-left`}>Day</th>
-            <th className={`${th} ${pad} text-right`}>Breakfast</th>
-            <th className={`${th} ${pad} text-right`}>Lunch</th>
-            <th className={`${th} ${pad} text-right`}>Packed</th>
+            <th className={`${th} ${pad} w-[30%] text-left`}>Day</th>
+            <th className={`${th} ${padMeal} text-right`}>Breakfast</th>
+            <th className={`${th} ${padMeal} text-right`}>Lunch</th>
             <th className={`${th} ${pad} text-right`}>Dinner</th>
-            <th className={`${th} ${pad} text-right`}>Late dinner</th>
           </tr>
         </thead>
         <tbody>
           {days.map((d) => {
             const c = countDay(data, d);
+            const when = (
+              <>
+                <span className="text-t4 font-medium">{shortWeekday(d)}</span>{' '}
+                <span className="font-mono text-t5 text-mute">{shortDate(d)}</span>
+              </>
+            );
             return (
               <tr key={d} data-day={d} className={d === data.today ? 'bg-wash' : undefined}>
-                <td className={`${td} ${pad}`}>
+                <td className={`${td} ${pad} whitespace-nowrap`}>
                   {onDay ? (
                     <button
                       type="button"
-                      className="border-0 bg-transparent p-0 text-left"
+                      className="border-0 bg-transparent p-0 text-left underline-offset-3 hover:underline"
                       onClick={() => onDay(d)}
                       aria-label={`Names for ${niceDay(d)}`}
                     >
-                      <span className="block text-t4 font-medium underline underline-offset-3">
-                        {shortWeekday(d)}
-                      </span>
-                      <span className="block font-mono text-t5 text-mute">{shortDate(d)}</span>
+                      {when}
                     </button>
                   ) : (
-                    <>
-                      <span className="block text-t4 font-medium">{shortWeekday(d)}</span>
-                      <span className="block font-mono text-t5 text-mute">{shortDate(d)}</span>
-                    </>
+                    when
                   )}
                 </td>
-                <td className={`${td} ${pad} ${num}`}>{c.breakfast.normal + c.breakfast.guests}</td>
-                <td className={`${td} ${pad} ${num}`}>{c.lunch.normal + c.lunch.guests}</td>
-                <td className={`${td} ${pad} ${num}`}>{c.lunch.alt}</td>
-                <td className={`${td} ${pad} ${num}`}>{c.dinner.normal + c.dinner.guests}</td>
-                <td className={`${td} ${pad} ${num}`}>{c.dinner.alt}</td>
+                <td className={`${td} ${padMeal} ${num}`}>{c.breakfast.normal + c.breakfast.guests}</td>
+                <td className={`${td} ${padMeal} ${num}`}>
+                  {c.lunch.normal + c.lunch.guests}
+                  {extra(c.lunch.alt, 'packed')}
+                </td>
+                <td className={`${td} ${pad} ${num}`}>
+                  {c.dinner.normal + c.dinner.guests}
+                  {extra(c.dinner.alt, 'late')}
+                </td>
               </tr>
             );
           })}
