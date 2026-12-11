@@ -279,7 +279,7 @@ test('the office puts one named person on a birthday cake, and can take her off'
   const db = staffDb();
   await openAs(page, db, OFFICE, '/schedule/events');
   const missing = page.getByRole('region', { name: 'Birthdays with nobody on the cake' });
-  await expect(missing).toContainText('Nobody has the cake');
+  await expect(missing).toContainText('No cake yet');
   const who = (await missing.getByRole('button').first().getAttribute('aria-label'))!;
   const birthdayGirl = who.replace(/^Cake for /, '').replace(/:.*$/, '');
   await missing.getByRole('button').first().click();
@@ -317,7 +317,7 @@ test('the office reads the laundry list but cannot free a slot (housekeeping doe
   ];
   await openAs(page, db, OFFICE, '/schedule/laundry');
   const today = page.getByRole('region', { name: 'Today' });
-  await expect(today).toContainText('Washer, Bea Test');
+  await expect(today).toContainText('Bea TestWasher, until 11am');
   await expect(today.getByRole('button')).toHaveCount(0);
 });
 
@@ -354,7 +354,7 @@ test('the office overview has the five numbers and the three lists, each row ope
   );
   await expect(page.getByRole('region', { name: 'Not taken yet' })).toContainText('Cover for Reception');
   const look = page.getByRole('region', { name: 'Nobody owns these, so somebody should look' });
-  await expect(look).toContainText('Night phone, Wed 3 MarNobody on it');
+  await expect(look).toContainText('Night phoneWed 3 Mar, nobody on it');
   await expect(look).toContainText('1 not signed in');
   await expect(look).toContainText('Doors and the night phoneReview due');
   await look.getByRole('button', { name: /Doors and the night phone/ }).click();
@@ -551,7 +551,7 @@ test('housekeeping frees a laundry slot from House care', async ({ page }) => {
   await openAs(page, db, KEEPER, '/house-care');
   await page.getByRole('group', { name: 'House care' }).getByRole('button', { name: 'Laundry' }).click();
   const today = page.getByRole('region', { name: 'Today' });
-  await expect(today).toContainText('Washer, Bea Test');
+  await expect(today).toContainText('Bea TestWasher, until 11am');
   await today.getByRole('button', { name: 'Free the washer slot of Bea Test' }).click();
   const confirm = page.getByRole('dialog');
   await expect(confirm).toContainText('The app does not tell her, so let her know.');

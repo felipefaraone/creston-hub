@@ -24,6 +24,10 @@ function db(): FakeDb {
 }
 
 async function open(page: Page, account: object, path: string) {
+  // Phones are checked at 375px, the narrowest iPhone in use (SE and mini), so copy that fits
+  // has room to spare on a larger iPhone, where Safari draws text a little wider.
+  const size = page.viewportSize()!;
+  if (size.width < 700) await page.setViewportSize({ width: 375, height: size.height });
   await openedFromHomeScreen(page);
   await page.clock.setFixedTime(NOW);
   await signedIn(page, account);

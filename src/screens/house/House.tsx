@@ -185,9 +185,7 @@ function People({
             stripe={corridor ? CORRIDOR[corridor.colour] : undefined}
             lead={myTutor ? <Face name={myTutor.full_name} path={myTutor.photo_path} /> : undefined}
             title={myTutor ? myTutor.full_name : 'No tutor yet'}
-            subtitle={
-              corridor ? `Your tutor and fire warden, ${corridor.name}` : 'Your tutor and fire warden'
-            }
+            subtitle={corridor ? `Your tutor, ${corridor.name}` : 'Your tutor and fire warden'}
             chevron={!!myTutor}
             onClick={myTutor ? () => onContact(myTutor) : undefined}
           />

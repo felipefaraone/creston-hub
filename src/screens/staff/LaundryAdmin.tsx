@@ -83,8 +83,8 @@ export function LaundryAdmin({
                 <Row
                   key={b.id}
                   at={b.starts_at.slice(0, 5)}
-                  title={`${b.machine === 'washer' ? 'Washer' : 'Dryer'}, ${who(b)}`}
-                  subtitle={`Until ${clockWords(b.ends_at.slice(0, 5))}.`}
+                  title={who(b)}
+                  subtitle={`${b.machine === 'washer' ? 'Washer' : 'Dryer'}, until ${clockWords(b.ends_at.slice(0, 5))}`}
                   action={
                     !canFree ? undefined : (
                       <button

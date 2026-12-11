@@ -99,7 +99,7 @@ export function Cakes({
                 stripe="var(--color-red)"
                 at={ddmm(b.on)}
                 title={b.p.full_name}
-                subtitle="Nobody has the cake"
+                subtitle="No cake yet"
                 action={
                   <Select
                     shape="state"

@@ -399,7 +399,7 @@ export function Diary({ client, me }: ScreenProps) {
                       stripe={answers.get(e.id) === 'yes' ? 'var(--color-green)' : 'transparent'}
                       at={eventDay(e).slice(8)}
                       title={e.title}
-                      subtitle={[`${when(e, h.zone)}${runsTo(e)}`, e.location].filter(Boolean).join(' · ')}
+                      subtitle={`${when(e, h.zone)}${runsTo(e)}`}
                       action={stand(e)}
                       onClick={() => sheet.show(e.id)}
                     />

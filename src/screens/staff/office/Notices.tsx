@@ -49,7 +49,7 @@ export function NoticesAdmin({
     const a = s.accounts.find((x) => x.id === n.created_by);
     return a?.kind === 'committee'
       ? 'House Committee'
-      : (s.people.find((p) => p.id === a?.person_id)?.full_name ?? 'The office');
+      : (s.people.find((p) => p.id === a?.person_id)?.full_name.split(' ')[0] ?? 'The office');
   };
   return (
     <>
@@ -63,7 +63,7 @@ export function NoticesAdmin({
               key={n.id}
               stripe={n.important ? 'var(--color-green)' : undefined}
               title={n.title}
-              subtitle={`${by(n)} · ${whenWords(n.published_at, s.zone, now)}${n.important ? ' · important' : ''}`}
+              subtitle={`${n.important ? 'Important · ' : ''}${by(n)} · ${whenWords(n.published_at, s.zone, now)}`}
               meta={`until ${niceDay(lastDayBefore(n.expires_at, s.zone))}`}
               actions={
                 mine(n)

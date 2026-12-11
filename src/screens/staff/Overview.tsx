@@ -175,8 +175,8 @@ export function Overview({ client, me }: ScreenProps) {
             <Row
               key={`${name}${d}`}
               stripe="var(--color-warn)"
-              title={`${name}, ${niceDay(d)}`}
-              subtitle="Nobody on it"
+              title={name}
+              subtitle={`${niceDay(d)}, nobody on it`}
               action={<State>Fill it</State>}
               onClick={() => navigate('/schedule')}
             />

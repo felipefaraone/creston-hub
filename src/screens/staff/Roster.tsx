@@ -181,10 +181,11 @@ export function WeekRoster({ client, keys }: { client: SupabaseClient; keys: Dut
                 <Row
                   key={r.id}
                   title={r.subject.replace(/^Cover for /, '')}
-                  subtitle={`${duty ? fullName(personOf(h, duty.person_id)) : 'She'} asked. ${
+                  free
+                  subtitle={`${duty ? fullName(personOf(h, duty.person_id)).split(' ')[0] : 'She'} asked. ${
                     r.covered_by_person_id
-                      ? `${fullName(personOf(h, r.covered_by_person_id))} offered.`
-                      : 'Nobody has offered yet.'
+                      ? `${fullName(personOf(h, r.covered_by_person_id)).split(' ')[0]} offered.`
+                      : 'No offer yet.'
                   }`}
                   chevron
                   onClick={() => navigate('/requests')}

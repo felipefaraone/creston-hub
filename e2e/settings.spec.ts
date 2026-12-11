@@ -217,7 +217,7 @@ test('on iPhone in a browser tab she is sent to add the app first', async ({ pag
   await page.goto('/settings');
   await openSection(page, /^Notifications/);
   await expect(page.getByRole('group', { name: 'This phone' })).toContainText(
-    'add Creston Hub to your home screen',
+    'Add the app to your home screen first.',
   );
 });
 

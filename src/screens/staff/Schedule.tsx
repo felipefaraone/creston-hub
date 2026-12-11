@@ -17,7 +17,7 @@ const PARTS: { value: Part; label: string }[] = [
   { value: 'laundry', label: 'Laundry' },
 ];
 const HEADS: Record<Part, [string, string]> = {
-  rosters: ['Reception and the night phone.', 'Tap a day to change it.'],
+  rosters: ['Who is on duty.', 'Reception and the night phone.'],
   events: ['What is on.', 'Events, answers and birthday cakes.'],
   laundry: ['Who has the machines.', 'Residents book their own.'],
 };
