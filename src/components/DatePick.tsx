@@ -7,8 +7,17 @@ import { addDays, type Day } from '../lib/meals.ts';
    "Fri 20 Feb"; a time is one of the half hours of the day. Ranges of days (away) keep the month
    calendar, as the prototype does. */
 
-const label = (d: Day, today: Day) =>
-  d.slice(0, 4) === today.slice(0, 4) ? niceDay(d) : `${niceDay(d)} ${d.slice(0, 4)}`;
+/** "Today", "Tomorrow", "Yesterday", then "Fri 20 Feb" (with the year when it is not this one). */
+export const dayLabel = (d: Day, today: Day) =>
+  d === today
+    ? 'Today'
+    : d === addDays(today, 1)
+      ? 'Tomorrow'
+      : d === addDays(today, -1)
+        ? 'Yesterday'
+        : d.slice(0, 4) === today.slice(0, 4)
+          ? niceDay(d)
+          : `${niceDay(d)} ${d.slice(0, 4)}`;
 
 export function DatePick({
   label: name = 'Day',
@@ -16,6 +25,7 @@ export function DatePick({
   today,
   min,
   days = 120,
+  back,
   none,
   onPick,
 }: {
@@ -27,12 +37,16 @@ export function DatePick({
   min?: Day;
   /** How many days ahead are offered. */
   days?: number;
+  /** Instead, this many days up to today, newest first (for something that has happened). */
+  back?: number;
   /** Words for "no date", when leaving it empty is allowed. */
   none?: string;
   onPick: (d: Day | null) => void;
 }) {
   const from = min ?? today;
-  const list: Day[] = Array.from({ length: days }, (_, i) => addDays(from, i));
+  const list: Day[] = back
+    ? Array.from({ length: back }, (_, i) => addDays(today, -i))
+    : Array.from({ length: days }, (_, i) => addDays(from, i));
   if (value && !list.includes(value)) list.unshift(value);
   return (
     <Select
@@ -41,7 +55,7 @@ export function DatePick({
       placeholder={none ?? 'Pick a day'}
       options={[
         ...(none ? [{ value: '', label: none }] : []),
-        ...list.map((d) => ({ value: d, label: label(d, today) })),
+        ...list.map((d) => ({ value: d, label: dayLabel(d, today) })),
       ]}
       onChange={(v) => onPick(v ? (v as Day) : null)}
     />

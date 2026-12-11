@@ -58,7 +58,7 @@ export function freshDb(extra: Partial<Record<string, Record<string, unknown>[]>
     return [{ starts_date: '2027-03-03', starts_meal: 'lunch' }];
   };
   // As ask_for_guest does: the request and the counted guest together (migration 16).
-  db.rpc.ask_for_guest = ({ on_date, meal, guest_name }) => {
+  db.rpc.ask_for_guest = ({ on_date, meal, guest_name, diet }) => {
     const id = `req-${db.tables.requests!.length + 1}`;
     db.tables.requests!.push({ id, kind: 'guest', route_to: 'housekeeping', status: 'open' });
     db.tables.guest_meals!.push({
@@ -69,6 +69,7 @@ export function freshDb(extra: Partial<Record<string, Record<string, unknown>[]>
       meal,
       guests: 1,
       guest_names: guest_name,
+      diet: diet ?? null,
       status: 'requested',
     });
     return id;

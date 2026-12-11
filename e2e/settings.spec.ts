@@ -129,7 +129,7 @@ test('every notification is a switch; the always on ones are switched on and can
   await openSection(page, /^Notifications/);
   const choice = page.getByRole('group', { name: 'Your choice' });
   await expect(choice.getByRole('switch', { name: /Every notice/ })).toHaveAttribute('aria-checked', 'false');
-  const cover = choice.getByRole('switch', { name: /Someone else needs cover/ });
+  const cover = choice.getByRole('switch', { name: /Someone needs cover/ });
   await expect(cover).toHaveAttribute('aria-checked', 'true');
   await cover.click();
   // It moves at once, before the save comes back.
@@ -141,7 +141,7 @@ test('every notification is a switch; the always on ones are switched on and can
     enabled: false,
   });
   // Tapping the words flips it too.
-  await choice.getByText('Every notice, not just the important ones').click();
+  await choice.getByText('Every notice', { exact: true }).click();
   await expect(choice.getByRole('switch', { name: /Every notice/ })).toHaveAttribute('aria-checked', 'true');
   const always = page.getByRole('group', { name: 'Always on' }).getByRole('switch');
   await expect(always).toHaveCount(7);
@@ -158,7 +158,7 @@ test('a switch that fails to save goes back', async ({ page }) => {
   await openSection(page, /^Notifications/);
   const cover = page
     .getByRole('group', { name: 'Your choice' })
-    .getByRole('switch', { name: /Someone else needs cover/ });
+    .getByRole('switch', { name: /Someone needs cover/ });
   await cover.click();
   await expect(cover).toHaveAttribute('aria-checked', 'true');
 });
@@ -171,10 +171,10 @@ test('changing section does not refetch this phone, so nothing jumps', async ({ 
   await expect(card).not.toContainText('Checking this phone.');
   const words = await card.innerText();
   const asked = db.calls.filter((c) => c.path === 'settings').length;
-  if (page.viewportSize()!.width < 920) await page.getByRole('button', { name: 'All settings' }).click();
+  // On a computer the other section replaces it, then it comes back; on a phone sections open in
+  // place, so Notifications stays open while another opens under it.
   await openSection(page, /^What we hold about you/);
-  if (page.viewportSize()!.width < 920) await page.getByRole('button', { name: 'All settings' }).click();
-  await openSection(page, /^Notifications/);
+  if (page.viewportSize()!.width >= 920) await openSection(page, /^Notifications/);
   // The card is there straight away with the same words, not drawn in later.
   expect(await card.innerText()).toBe(words);
   expect(db.calls.filter((c) => c.path === 'settings').length).toBe(asked);
@@ -187,7 +187,7 @@ test('before push is set up she is told everything waits under the bell', async 
   await openAt(page, profileDb(), '/settings');
   await openSection(page, /^Notifications/);
   await expect(page.getByRole('group', { name: 'This phone' })).toContainText(
-    'Notifications to phones are not switched on yet.',
+    'Not switched on yet. See the bell.',
   );
   await expect(page.getByRole('switch', { name: 'Notifications on this phone' })).toHaveCount(0);
 });
@@ -201,7 +201,7 @@ test('once push is set up she can turn it on for this phone', async ({ page }, i
   await openAt(page, db, '/settings');
   await openSection(page, /^Notifications/);
   await expect(page.getByRole('group', { name: 'This phone' })).toContainText(
-    'This phone does not get your notifications yet.',
+    'This phone does not get them.',
   );
   const sw = page.getByRole('switch', { name: 'Notifications on this phone' });
   await expect(sw).toBeVisible();
@@ -281,7 +281,7 @@ test('she crops a photo and sends it to the office; the house sees nothing until
   expect(uploads[0]).toMatch(new RegExp(`/profile-photos/${ME}/[0-9a-f-]{36}\\.jpg$`));
   const asked = db.calls.find((c) => c.path === 'rpc/submit_my_photo')?.body as { path: string };
   expect(uploads[0]!.endsWith(asked.path)).toBe(true);
-  await expect(page.getByText('Your photo is waiting for the office.')).toBeVisible();
+  await expect(page.getByText('Your photo is with the office.')).toBeVisible();
   await page.getByRole('button', { name: 'Change your photo' }).click();
   await expect(page.getByRole('dialog').getByRole('button', { name: 'Remove photo' })).toBeVisible();
 });

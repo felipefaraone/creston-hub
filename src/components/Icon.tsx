@@ -69,6 +69,19 @@ const PATHS = {
   tool: <path d="M14.5 6a3.6 3.6 0 0 0 4.8 4.7l-8 8a2.3 2.3 0 0 1-3.3-3.3l8-8z" />,
   chev: <path d="M9 5l7 7-7 7" />,
   chevl: <path d="M15 5l-7 7 7 7" />,
+  chevd: <path d="M5 9l7 7 7-7" />,
+  link: (
+    <g>
+      <path d="M14 4h6v6M20 4l-9 9" />
+      <path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" />
+    </g>
+  ),
+  clock: (
+    <g>
+      <circle cx="12" cy="12" r="8" />
+      <path d="M12 8v4l3 2" />
+    </g>
+  ),
   plus: <path d="M12 5v14M5 12h14" />,
   minus: <path d="M5 12h14" />,
   close: <path d="M6 6l12 12M18 6L6 18" />,

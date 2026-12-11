@@ -23,15 +23,22 @@ import type { Guide, Person } from '../../house/houseData.ts';
    Room and mobile are private details (doc 05 §3): only the office and housekeeping see them. */
 
 type Run = (w: () => Promise<unknown>, done?: string) => Promise<boolean>;
-type View = 'residents' | 'team' | 'rules' | 'guides' | 'notices' | 'settling';
+/* Four parts so the control fits a phone (11 Dec): People (residents, then staff and roles),
+   Notices, Guides (with the settling in list) and Rules. */
+type View = 'people' | 'notices' | 'guides' | 'rules';
 const VIEWS: { value: View; label: string }[] = [
-  { value: 'residents', label: 'Residents' },
-  { value: 'team', label: 'Staff and roles' },
-  { value: 'rules', label: 'House rules' },
-  { value: 'guides', label: 'Guides' },
+  { value: 'people', label: 'People' },
   { value: 'notices', label: 'Notices' },
-  { value: 'settling', label: 'Settling in' },
+  { value: 'guides', label: 'Guides' },
+  { value: 'rules', label: 'Rules' },
 ];
+/** Older links still land in the right part. */
+const OLD: Record<string, View> = {
+  residents: 'people',
+  team: 'people',
+  settling: 'guides',
+  post: 'notices',
+};
 
 export function OfficeHouse({ client, me }: ScreenProps) {
   const { data: s, failed, reload } = useStaff(client);
@@ -39,7 +46,7 @@ export function OfficeHouse({ client, me }: ScreenProps) {
   // /house/guides and the like open that segment; /house/post opens Notices with the form up.
   const [link] = useState(linkedPart);
   const [view, setView] = useState<View>(
-    link === 'post' ? 'notices' : (VIEWS.find((v) => v.value === link)?.value ?? 'residents'),
+    VIEWS.find((v) => v.value === link)?.value ?? (link ? OLD[link] : undefined) ?? 'people',
   );
   useEffect(() => {
     if (link) navigate('/house', { replace: true });
@@ -69,19 +76,27 @@ export function OfficeHouse({ client, me }: ScreenProps) {
               ? 'One guide needs a look.'
               : `${stale} guides need a look.`
         }
-        lede="Who lives here, what they can read, and what is on the board."
+        lede="People, the board, guides and rules."
       />
       <div className="mt-gin">
         <Seg label="House" value={view} onChange={setView} options={VIEWS} />
       </div>
-      {view === 'residents' && <Residents client={client} s={s} run={run} busy={busy} />}
-      {view === 'team' && <Team client={client} s={s} run={run} busy={busy} />}
+      {view === 'people' && (
+        <>
+          <Residents client={client} s={s} run={run} busy={busy} />
+          <Team client={client} s={s} run={run} busy={busy} />
+        </>
+      )}
       {view === 'rules' && <HouseRules client={client} s={s} run={run} busy={busy} />}
-      {view === 'guides' && <GuidesAdmin client={client} s={s} run={run} busy={busy} />}
+      {view === 'guides' && (
+        <>
+          <GuidesAdmin client={client} s={s} run={run} busy={busy} />
+          <Settling client={client} s={s} run={run} busy={busy} />
+        </>
+      )}
       {view === 'notices' && (
         <NoticesAdmin client={client} me={me} s={s} run={run} busy={busy} first={link === 'post'} />
       )}
-      {view === 'settling' && <Settling client={client} s={s} run={run} busy={busy} />}
     </>
   );
 }
@@ -178,10 +193,7 @@ function Residents({ client, s, run, busy }: Shared) {
             </tr>
           )}
         </Table>
-        <Hint>
-          Marking someone as left signs her out everywhere and takes her off every future duty the same day.
-          It is the one control that makes an open app safe.
-        </Hint>
+        <Hint>Marking someone as left signs her out at once.</Hint>
       </Group>
       <Sheet open={invite.open} title="Admit a resident" onClose={invite.close}>
         {invite.subject && (
@@ -237,10 +249,7 @@ function Team({ client, s, run, busy }: Shared) {
             );
           })}
         </Card>
-        <Hint>
-          Change who holds a role and every screen a resident sees follows the same day. Tap a name below, or
-          a resident under Residents, to give or take a role.
-        </Hint>
+        <Hint>Tap a name to give or take a role.</Hint>
       </Group>
       <Group title="The team">
         <Table label="The team" head={['Name', 'Login and roles', 'Email', 'Status']}>
@@ -253,9 +262,7 @@ function Team({ client, s, run, busy }: Shared) {
             </tr>
           ))}
         </Table>
-        {!committee && (
-          <Hint>The House Committee login has not been invited yet. Add someone, House Committee.</Hint>
-        )}
+        {!committee && <Hint>No committee login yet. Invite one above.</Hint>}
       </Group>
       <Sheet open={invite.open} title="Add someone to the team" onClose={invite.close}>
         {invite.subject && (
@@ -314,10 +321,7 @@ function Settling({ client, s, run, busy }: Shared) {
             </div>
           )}
         </Card>
-        <Hint>
-          Every resident sees this list under House, Guides, and ticks each step as she sorts it. Change it
-          once and the next intake looks after itself.
-        </Hint>
+        <Hint>Residents tick these off under House, Guides.</Hint>
       </Group>
       {steps.length > 0 && (
         <Group title="How the current intake is going">

@@ -22,7 +22,9 @@ import { useSay } from '../components/say.ts';
 /* Settings, ported from prototype v4.2 `Profile` ("A settings page, so it behaves like one: a
    short list of rows that each open one thing"). Her photo and name on top; under it Your details,
    Notifications, Set by the college and What we hold about you. On a computer the list sits beside
-   the open section; on a phone the list opens a section and "All settings" goes back.
+   the open section; on a phone each row opens its section in place, under it (Felipe, 11 Dec:
+   a page per section felt like leaving), and several can be open at once so nothing above the
+   row she tapped ever moves.
 
    Rules (003 §5): full name and email are the college record and the login, so read only; she sets
    what people call her, her mobile (an Australian mobile) and her birthday (day and month only,
@@ -38,6 +40,7 @@ type Mine = {
   birthday_month: number | null;
   email: string | null;
   mobile: string | null;
+  share_contact: boolean;
   room: string | null;
   tutor: string | null;
   tutorLabel: string;
@@ -46,19 +49,19 @@ type Mine = {
 };
 
 const OPTIONAL: [string, string][] = [
-  ['cover_requested', 'Someone else needs cover'],
-  ['diary_reminder', 'Something in your diary is tomorrow'],
-  ['notice', 'Every notice, not just the important ones'],
+  ['cover_requested', 'Someone needs cover'],
+  ['diary_reminder', 'Your diary, the day before'],
+  ['notice', 'Every notice'],
 ];
 
 const ALWAYS = [
-  'The roster is published or your duty moves',
+  'Roster published or duty moved',
   'Your duty is tomorrow',
-  'Cover for your duty is confirmed',
-  'Housekeeping changed one of your meals',
+  'Your cover is confirmed',
+  'Housekeeping changed a meal',
   'A reply to something you asked',
   'An important notice',
-  'A meal is about to close and you have not marked it',
+  'A meal closes, not marked',
 ];
 
 const MONTHS = [
@@ -107,7 +110,11 @@ async function loadMine(client: SupabaseClient, personId: string | null, account
           .limit(5)
       : none,
     personId
-      ? client.from('person_details').select('email, mobile, room').eq('person_id', personId).maybeSingle()
+      ? client
+          .from('person_details')
+          .select('email, mobile, room, share_contact')
+          .eq('person_id', personId)
+          .maybeSingle()
       : none,
     personId ? client.from('person_diets').select('diet').eq('person_id', personId) : none,
     client.from('notification_prefs').select('kind, enabled').eq('account_id', accountId),
@@ -157,6 +164,7 @@ async function loadMine(client: SupabaseClient, personId: string | null, account
     birthday_month: pd.birthday_month ?? null,
     email: dd.email ?? null,
     mobile: dd.mobile ?? null,
+    share_contact: dd.share_contact ?? false,
     room: dd.room ?? null,
     tutor,
     tutorLabel: role?.label ?? 'Resident tutor',
@@ -202,8 +210,9 @@ export function Settings({ client, me }: ScreenProps) {
   const person = me.personId;
   const resident = me.kind === 'resident';
   const [section, setSection] = useState<Section>(person ? 'details' : 'notifications');
-  // Phone only: whether she has gone into a section.
-  const [inside, setInside] = useState(false);
+  // Phone only: the sections she has opened in place.
+  const [opened, setOpened] = useState<Section[]>([]);
+  const wide = useWide();
   const [photo, setPhoto] = useState(false);
   // What this phone can do, read once: switching sections must not fetch it again (it made the
   // section jump as the card popped in).
@@ -234,6 +243,33 @@ export function Settings({ client, me }: ScreenProps) {
   ];
   const title = items.find(([k]) => k === section)?.[1] ?? '';
   const shown = mine.waiting_photo ?? mine.photo_path;
+  const body = (k: Section) => (
+    <>
+      {k === 'details' && person && (
+        <Details
+          key={`${mine.nickname}|${mine.mobile}|${mine.birthday_day}|${mine.birthday_month}`}
+          client={client}
+          personId={person}
+          name={me.fullName}
+          mine={mine}
+          run={run}
+          busy={busy}
+        />
+      )}
+      {k === 'notifications' && (
+        <NotificationsPanel
+          client={client}
+          accountId={me.accountId}
+          mine={mine}
+          phone={phone}
+          setPhone={setPhone}
+          run={run}
+        />
+      )}
+      {k === 'college' && <College mine={mine} corridor={me.corridor} />}
+      {k === 'holding' && <Holding resident={resident} />}
+    </>
+  );
   const under = resident ? (me.corridor?.name ?? KIND_LABEL.resident) : KIND_LABEL[me.kind];
 
   return (
@@ -263,89 +299,68 @@ export function Settings({ client, me }: ScreenProps) {
           <p className="m-0 mt-[5px] text-t4 text-body">{under}</p>
         </span>
       </div>
-      {mine.waiting_photo && (
-        <Note tone="wait">
-          Your photo is waiting for the office. Until they have looked at it, nothing changes for the house.
-        </Note>
-      )}
+      {mine.waiting_photo && <Note tone="wait">Your photo is with the office.</Note>}
       {mine.refused_photo && (
-        <Note tone="no">
-          That photo was not approved. A clear, recent photo of your face, on your own. Try again whenever you
-          like.
-        </Note>
+        <Note tone="no">That photo was not approved. Try a clear one of your face.</Note>
       )}
 
       <div className="mt-gin block items-start gap-[26px] desktop:grid desktop:grid-cols-[272px_1fr]">
-        <nav aria-label="Settings" className={inside ? 'hidden desktop:block' : ''}>
+        <nav aria-label="Settings">
           <Card>
             {items.map(([k, t, s]) => {
-              const on = section === k;
+              const on = wide ? section === k : opened.includes(k);
               return (
-                <button
-                  key={k}
-                  type="button"
-                  aria-current={on ? 'true' : undefined}
-                  className={`flex min-h-row w-full items-center gap-[13px] border-0 border-b border-line px-[15px] py-[13px] text-left last:border-b-0 ${
-                    on ? 'desktop:bg-green-soft' : 'bg-transparent hover:bg-wash'
-                  }`}
-                  onClick={() => {
-                    setSection(k);
-                    setInside(true);
-                    // On a phone the section replaces the list: start it at the top.
-                    if (!window.matchMedia('(min-width: 920px)').matches) window.scrollTo(0, 0);
-                  }}
-                >
-                  <span className="min-w-0 flex-1">
-                    <span
-                      className={`block truncate text-t3 font-semibold tracking-[-0.012em] ${on ? 'desktop:text-green' : ''}`}
-                    >
-                      {t}
+                <div key={k} className="border-b border-line last:border-b-0">
+                  <button
+                    type="button"
+                    aria-current={wide && on ? 'true' : undefined}
+                    aria-expanded={wide ? undefined : on}
+                    className={`flex min-h-row w-full items-center gap-[13px] border-0 px-[15px] py-[13px] text-left ${
+                      wide && on ? 'bg-green-soft' : 'bg-transparent hover:bg-wash'
+                    }`}
+                    onClick={() =>
+                      wide
+                        ? setSection(k)
+                        : setOpened((o) => (o.includes(k) ? o.filter((x) => x !== k) : [...o, k]))
+                    }
+                  >
+                    <span className="min-w-0 flex-1">
+                      <span
+                        data-row-title
+                        className={`block truncate text-t3 font-semibold tracking-[-0.012em] ${wide && on ? 'text-green' : ''}`}
+                      >
+                        {t}
+                      </span>
+                      <span
+                        data-row-subtitle
+                        className="mt-[3px] block truncate text-t4 leading-[1.45] text-mute"
+                      >
+                        {s}
+                      </span>
                     </span>
-                    <span className="mt-[3px] block text-t4 leading-[1.45] text-mute">{s}</span>
-                  </span>
-                  <span aria-hidden className="flex-none text-mute">
-                    <Icon n="chev" size={15} />
-                  </span>
-                </button>
+                    <span
+                      aria-hidden
+                      className={`flex-none text-mute transition-transform duration-150 ${!wide && on ? 'rotate-90' : ''}`}
+                    >
+                      <Icon n="chev" size={15} />
+                    </span>
+                  </button>
+                  {!wide && on && (
+                    <div role="region" aria-label={t} className="border-t border-line px-[15px] pt-1 pb-4">
+                      {body(k)}
+                    </div>
+                  )}
+                </div>
               );
             })}
           </Card>
         </nav>
-        <section aria-label={title} className={inside ? '' : 'hidden desktop:block'}>
-          <button
-            type="button"
-            className="flex min-h-tap items-center gap-2 border-0 bg-transparent py-[6px] text-t4 font-semibold text-body desktop:hidden"
-            onClick={() => setInside(false)}
-          >
-            <Icon n="chevl" size={15} /> All settings
-          </button>
-          <div className="rounded-card border border-rule bg-paper px-[15px] py-4">
+        {wide && (
+          <section aria-label={title} className="rounded-card border border-rule bg-paper px-[15px] py-4">
             <h2 className="m-0 mb-3 text-t2 font-semibold tracking-[-0.022em]">{title}</h2>
-            {section === 'details' && person && (
-              <Details
-                key={`${mine.nickname}|${mine.mobile}|${mine.birthday_day}|${mine.birthday_month}`}
-                client={client}
-                personId={person}
-                name={me.fullName}
-                mine={mine}
-                run={run}
-                busy={busy}
-              />
-            )}
-            {section === 'notifications' && (
-              <NotificationsPanel
-                client={client}
-                accountId={me.accountId}
-                mine={mine}
-                phone={phone}
-                setPhone={setPhone}
-                run={run}
-              />
-            )}
-            {section === 'college' && <College mine={mine} corridor={me.corridor} />}
-            {section === 'holding' && <Holding resident={resident} />}
-          </div>
-        </section>
+            {body(section)}
+          </section>
+        )}
       </div>
 
       {person && (
@@ -401,6 +416,7 @@ function Details({
   };
   const [f, setF] = useState(was);
   const [tried, setTried] = useState(false);
+  const [share, setShare] = useState(mine.share_contact);
   const set = (k: keyof typeof f, v: string) => setF((x) => ({ ...x, [k]: v }));
   const mobileOk = !f.mobile.trim() || auMobile(f.mobile) !== null;
   const birthdayOk = !!f.day === !!f.month;
@@ -411,7 +427,7 @@ function Details({
     <>
       <Label htmlFor="st-name">Full name</Label>
       <input id="st-name" className={readOnly} value={name} readOnly />
-      <Hint>From your college record. The office can change it.</Hint>
+      <Hint>The office can change it.</Hint>
 
       <Label htmlFor="st-nick">What people call you</Label>
       <input
@@ -425,7 +441,7 @@ function Details({
 
       <Label htmlFor="st-email">Email</Label>
       <input id="st-email" className={readOnly} value={mine.email ?? 'Not on file'} readOnly />
-      <Hint>This is how you sign in. The office can change it.</Hint>
+      <Hint>You sign in with this.</Hint>
 
       <Label htmlFor="st-mobile">Mobile</Label>
       <input
@@ -440,8 +456,30 @@ function Details({
       {tried && !mobileOk ? (
         <FieldError>An Australian mobile, ten digits starting with 04.</FieldError>
       ) : (
-        <Hint>Only the office and housekeeping see this.</Hint>
+        <Hint>{share ? 'The house can see it.' : 'Only the office and housekeeping see it.'}</Hint>
       )}
+      <div className="mt-3">
+        <Card>
+          <SwitchRow
+            title="Share my contact details"
+            subtitle="Email and mobile, with the house"
+            on={share}
+            onChange={(on) => {
+              setShare(on);
+              void run(
+                async () =>
+                  must(
+                    await client
+                      .from('person_details')
+                      .update({ share_contact: on })
+                      .eq('person_id', personId),
+                  ),
+                on ? 'The house can see them now.' : 'Hidden from the house.',
+              ).then((ok) => !ok && setShare(!on));
+            }}
+          />
+        </Card>
+      </div>
 
       <Label>Birthday</Label>
       <div className="grid grid-cols-2 gap-3">
@@ -472,7 +510,7 @@ function Details({
         />
       </div>
       {tried && !birthdayOk && <FieldError>Pick a day and a month.</FieldError>}
-      <Hint>Day and month only. We never hold the year.</Hint>
+      <Hint>Day and month only, never the year.</Hint>
 
       <div className="mt-[18px] flex flex-wrap items-center gap-2">
         <Button
@@ -508,13 +546,12 @@ function Details({
 }
 
 const PHONE_WORDS: Record<PushState, string> = {
-  unsupported: 'This browser cannot show notifications. Everything still waits under the bell.',
-  'install-first':
-    'On iPhone and iPad, add Creston Hub to your home screen first, then turn notifications on from there.',
-  'not-set-up': 'Notifications to phones are not switched on yet. Everything waits under the bell.',
-  blocked: "Notifications are blocked in this phone's settings. Allow them for Creston Hub there.",
-  on: 'This phone gets your notifications.',
-  off: 'This phone does not get your notifications yet.',
+  unsupported: 'Not on this browser. See the bell.',
+  'install-first': 'Add the app to your home screen first.',
+  'not-set-up': 'Not switched on yet. See the bell.',
+  blocked: "Blocked in this phone's settings.",
+  on: 'This phone gets them.',
+  off: 'This phone does not get them.',
 };
 
 function NotificationsPanel({
@@ -554,8 +591,8 @@ function NotificationsPanel({
 
       <div className="mt-[18px]">
         <Head>Your choice</Head>
-        <p className="m-0 mb-2 text-t4 leading-[1.5] text-mute">
-          Off means off. Nothing else about these reaches you.
+        <p data-hint className="m-0 mb-2 text-t4 leading-[1.5] text-mute">
+          Off means off.
         </p>
       </div>
       <div role="group" aria-label="Your choice">
@@ -573,8 +610,8 @@ function NotificationsPanel({
 
       <div className="mt-[18px]">
         <Head>Always on</Head>
-        <p className="m-0 mb-2 text-t4 leading-[1.5] text-mute">
-          Things that need you or change your day. These cannot be turned off.
+        <p data-hint className="m-0 mb-2 text-t4 leading-[1.5] text-mute">
+          These change your day, so they stay on.
         </p>
       </div>
       <div role="group" aria-label="Always on">
@@ -622,9 +659,7 @@ function ThisPhone({
           {state === 'on' || state === 'off' ? (
             <SwitchRow
               title="Notifications on this phone"
-              subtitle={
-                failed ? 'That did not work. Check your connection and try again.' : PHONE_WORDS[state]
-              }
+              subtitle={failed ? 'That did not work. Try again.' : PHONE_WORDS[state]}
               on={state === 'on'}
               disabled={busy}
               onChange={(on) => flip(() => (on ? turnPushOn(client) : turnPushOff(client)))}
@@ -645,22 +680,24 @@ function College({ mine, corridor }: { mine: Mine; corridor: { name: string; col
   const place = [mine.room ? `Room ${mine.room}` : null, corridor?.name].filter(Boolean).join(', ');
   return (
     <>
-      <p className="m-0 text-t4 text-body">These are the college's to change, not yours. Ask the office.</p>
+      <p data-hint className="m-0 text-t4 text-body">
+        The office changes these.
+      </p>
       <div className="mt-gin">
         <Card>
-          <Row title={place || 'No room recorded'} subtitle="To move rooms, talk to the office." />
+          <Row title={place || 'No room recorded'} subtitle="To move rooms, ask the office" />
           <Row
             title={
               mine.diets.length > 0
                 ? mine.diets.map((d) => DIETS.find(([k]) => k === d)?.[1] ?? d).join(', ')
                 : 'No dietary code recorded'
             }
-            subtitle="The kitchen sees this next to your name. We never record why."
+            subtitle="The kitchen sees it, never why"
           />
           <Row
             stripe={corridor ? `var(--color-${corridor.colour})` : undefined}
             title={mine.tutor ?? 'Nobody assigned yet'}
-            subtitle={`Your ${mine.tutorLabel.toLowerCase()}, and fire warden for your corridor.`}
+            subtitle="Your tutor and fire warden"
           />
         </Card>
       </div>
@@ -679,14 +716,14 @@ function Holding({ resident }: { resident: boolean }) {
         Creston Hub holds your name, email and mobile, your birthday (day and month, never the year) and your
         photo once the office has approved it
         {resident
-          ? ', your corridor and room, your duties, your meals and away dates, the names of guests you bring, your laundry bookings, the requests you send and the events you answer.'
+          ? ', your corridor and room, your duties, your meals and away dates, the names and any dietary code of guests you bring, your laundry bookings, the requests you send and the events you answer.'
           : ', the requests you handle and the notices you post.'}{' '}
         It is used to run the daily life of the college and nothing else.
       </p>
       <p className={`${p} mt-3`}>
         {resident
-          ? 'The house sees your name, corridor, photo, birthday and duties. The kitchen, housekeeping and the office see your meals. Only the office and housekeeping see your room, email and mobile.'
-          : 'The house sees your name, role and photo. Only the office and housekeeping see your email and mobile.'}{' '}
+          ? 'The house sees your name, corridor, photo, birthday and duties. The kitchen, housekeeping and the office see your meals. Only the office and housekeeping see your room, and your email and mobile unless you choose to show them to the house.'
+          : 'The house sees your name, role and photo. Only the office and housekeeping see your email and mobile, unless you choose to show them to the house.'}{' '}
         We keep this while you are at Creston and for twelve months after you leave.
       </p>
       <p className={`${p} mt-3`}>
@@ -850,4 +887,17 @@ function PhotoSheets({
       )}
     </Sheet>
   );
+}
+
+/** True on a computer (920px and wider), following the window as it is resized. */
+function useWide(): boolean {
+  const q = '(min-width: 920px)';
+  const [wide, setWide] = useState(() => window.matchMedia(q).matches);
+  useEffect(() => {
+    const m = window.matchMedia(q);
+    const on = () => setWide(m.matches);
+    m.addEventListener('change', on);
+    return () => m.removeEventListener('change', on);
+  }, []);
+  return wide;
 }

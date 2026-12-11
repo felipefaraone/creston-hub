@@ -16,13 +16,20 @@ test('People shows her resident tutor and the staff', async ({ page }) => {
 test('Who to ask: the UNSW portal is a link out, and staff are messaged in the app', async ({ page }) => {
   const db = houseDb();
   await openAt(page, db, '/house');
-  await page.getByRole('group', { name: 'House' }).getByRole('button', { name: 'Who to ask' }).click();
-  const portal = page.getByRole('link', { name: 'UNSW portal' });
-  await expect(portal).toHaveAttribute('href', 'https://unsw.caseiq.app/portal');
-  await expect(portal).toHaveAttribute('target', '_blank');
-  await page.getByRole('button', { name: /The car, a formal matter/ }).click();
+  // Who to ask is part of People now (11 Dec): four parts fit a phone.
+  const opened: string[] = [];
+  await page.exposeFunction('noteOpen', (u: string) => opened.push(u));
+  await page.evaluate(() => {
+    window.open = ((u: string) => {
+      void (window as unknown as { noteOpen: (u: string) => void }).noteOpen(u);
+      return null;
+    }) as typeof window.open;
+  });
+  await page.getByRole('button', { name: /Sexual misconduct/ }).click();
+  expect(opened).toEqual(['https://unsw.caseiq.app/portal']);
+  await page.getByRole('button', { name: /The car, formal matters/ }).click();
   const sheet = page.getByRole('dialog');
-  await sheet.getByLabel('Your message, for Dee').fill('Could I take the car on Friday?');
+  await sheet.getByLabel('Message Dee in the app').fill('Could I take the car on Friday?');
   await sheet.getByRole('button', { name: 'Send' }).click();
   await expect(page.getByText('Sent to the office, for Dee.')).toBeVisible();
   expect(db.calls.find((c) => c.method === 'POST' && c.path === 'requests')?.body).toMatchObject({
@@ -41,16 +48,13 @@ test('Who to ask: the UNSW portal is a link out, and staff are messaged in the a
 test('Who to ask: how she is goes to the dean in person, never through the app', async ({ page }) => {
   const db = houseDb();
   await openAt(page, db, '/house');
-  await page.getByRole('group', { name: 'House' }).getByRole('button', { name: 'Who to ask' }).click();
-  const row = page
-    .getByText('Anything about how you are')
-    .locator('xpath=ancestor::*[contains(@class,"border-b") or self::li][1]');
-  await expect(
-    page.getByText('Talk to the dean, Dee Dean, in person. Nothing about it goes through this app.'),
-  ).toBeVisible();
+  const row = page.locator('[data-row]', { hasText: 'How you are' });
+  await expect(row).toContainText('Talk to Dee Dean in person');
+  // A plain row: nothing to tap, nothing to send.
+  await expect(row).not.toHaveJSProperty('tagName', 'BUTTON');
   await expect(row.getByRole('button')).toHaveCount(0);
   await expect(row.getByRole('link')).toHaveCount(0);
-  await expect(page.getByRole('link', { name: 'Call 000' })).toHaveAttribute('href', 'tel:000');
+  await expect(page.getByRole('button', { name: /An emergency.*call 000/ })).toBeVisible();
 });
 
 test('Guides: settling in is ticked off, and an overdue guide says it may be out of date', async ({
@@ -60,9 +64,9 @@ test('Guides: settling in is ticked off, and an overdue guide says it may be out
   await openAt(page, db, '/house');
   await page.getByRole('group', { name: 'House' }).getByRole('button', { name: 'Guides' }).click();
   // One row in the list, as the prototype: it says how many are left and opens the tick list.
-  await page.getByRole('button', { name: /Settling in: your first two weeks.*1 of 2 still to do/ }).click();
-  const list = page.getByRole('dialog', { name: 'Settling in: your first two weeks' });
-  await expect(list).toContainText('1 of 2 to go. Tick each one as you sort it.');
+  await page.getByRole('button', { name: /Settling in.*Your first two weeks: 1 to go/ }).click();
+  const list = page.getByRole('dialog', { name: 'Settling in' });
+  await expect(list).toContainText('1 of 2 to go. Tick each as you go.');
   await list.getByRole('button', { name: 'Set your usual week: not yet' }).click();
   expect(db.calls.find((c) => c.method === 'POST' && c.path === 'guide_ticks')?.body).toMatchObject({
     guide_id: 'g-meals',
@@ -120,11 +124,11 @@ test('Laundry: taken slots show who has them; she books a run of slots', async (
 test('Birthdays: she takes a cake, one person per cake', async ({ page }) => {
   const db = houseDb();
   await openAt(page, db, '/house');
-  await page.getByRole('group', { name: 'House' }).getByRole('button', { name: 'Birthdays' }).click();
-  const cleo = page.getByRole('region', { name: 'Coming up' });
+  // Birthdays are part of People now (11 Dec).
+  const cleo = page.getByRole('region', { name: 'Birthdays' });
   await cleo.getByRole('button', { name: "I'll do the cake" }).last().click();
   await page.getByRole('button', { name: "I'll do it" }).click();
-  await expect(page.getByText('You have the cake.').first()).toBeVisible();
+  await expect(page.getByText('You have the cake').first()).toBeVisible();
   expect(db.calls.find((c) => c.path === 'rpc/take_cake')?.body).toEqual({ birthday_person: 'p-cleo' });
 });
 
@@ -165,7 +169,7 @@ test('Diary: she says she is going, and can take her diary to her own calendar',
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: /Add my diary to my calendar/ }).click();
   expect((await download).suggestedFilename()).toMatch(/^Creston[ _]Hub[ _]diary\.ics$/);
-  await expect(page.getByText('Downloaded. Open it and your phone will add everything.')).toBeVisible();
+  await expect(page.getByText('Downloaded. Open it to add everything.')).toBeVisible();
 });
 
 // Prototype `Events`: the legend under the calendar, the programme by month, what she booked,
@@ -186,23 +190,17 @@ test('Diary has the legend, the programme month by month with Open or Going, and
   ];
   await openAt(page, db, '/diary');
   await expect(page.getByRole('group', { name: 'Diary' }).getByRole('button')).toHaveText([
-    'This month',
-    'The whole programme',
+    'My calendar',
+    "What's on",
   ]);
   const legend = page.getByLabel('What the dots mean');
-  await expect(legend).toContainText('a duty you were given');
-  await expect(legend).toContainText('something you booked');
-  await expect(legend).toContainText('an event you are going to');
-  await expect(legend).toContainText('a birthday');
+  await expect(legend).toHaveText('DutyBookingGoingBirthday');
   const booked = page.getByRole('region', { name: 'Booked by you' });
   await expect(booked).toContainText('Washer');
   await expect(booked).toContainText('Thu 4 Mar');
   const mail = page.getByRole('link', { name: /Email the programme to myself/ });
   expect(decodeURIComponent((await mail.getAttribute('href'))!)).toContain('Formal dinner - Fri 5 Mar');
-  await page
-    .getByRole('group', { name: 'Diary' })
-    .getByRole('button', { name: 'The whole programme' })
-    .click();
+  await page.getByRole('group', { name: 'Diary' }).getByRole('button', { name: "What's on" }).click();
   const march = page.getByRole('region', { name: 'March' });
   await expect(march.getByRole('button', { name: /Formal dinner/ })).toContainText('Open');
   await booked.getByRole('button', { name: /Washer/ }).click();
@@ -238,7 +236,7 @@ test('Today: the birthday, her laundry and live notices; opening a notice marks 
 
 // Prototype, House care: under her own duties, the week's reception and kitchen rosters for
 // everyone to read. Published duties only; the night phone is not listed here.
-test('House care shows the week of reception and kitchen, a row a day, with who is on', async ({ page }) => {
+test('Rosters shows the week of reception and kitchen, a row a day, with who is on', async ({ page }) => {
   const db = houseDb();
   db.tables.assignments!.push({
     id: 'd-draft',
@@ -250,7 +248,7 @@ test('House care shows the week of reception and kitchen, a row a day, with who 
     published_at: null,
   });
   await openAt(page, db, '/house');
-  await page.getByRole('group', { name: 'House' }).getByRole('button', { name: 'House care' }).click();
+  await page.getByRole('group', { name: 'House' }).getByRole('button', { name: 'Rosters' }).click();
   const reception = page.getByRole('region', { name: 'Reception' });
   await expect(reception).toContainText('Wed 3Ana Test 10:00');
   await expect(reception).toContainText('Thu 4Cleo Test 14:00');

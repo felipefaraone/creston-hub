@@ -327,9 +327,7 @@ export function EventsAdmin({
               })}
             </Table>
           )}
-          <Hint>
-            The count is who has said yes. Events from the committee's Google Calendar are read only.
-          </Hint>
+          <Hint>Google Calendar events are read only.</Hint>
         </Group>
       ) : (
         <Group title="Coming up">
@@ -356,7 +354,7 @@ export function EventsAdmin({
               ))}
             </Card>
           )}
-          <Hint>Everything you post says House Committee on it, and the office sees it too.</Hint>
+          <Hint>Posted as House Committee.</Hint>
         </Group>
       )}
       <Sheet
@@ -381,6 +379,8 @@ export function EventsAdmin({
     </>
   );
 }
+
+const LINK_LABELS = ['More information', 'Book a place', 'Pay here', 'Sign up'];
 
 function EventEditor({
   client,
@@ -408,7 +408,15 @@ function EventEditor({
   const [location, setLocation] = useState(e?.location ?? '');
   const [details, setDetails] = useState(e?.details ?? '');
   const [rsvp, setRsvp] = useState(e?.rsvp_required ?? false);
+  // What to do beyond turning up (change record 007): a page elsewhere to book or pay (nothing is
+  // paid in the app, hard boundary 2), a reply-by date and who to ask.
+  const [url, setUrl] = useState(e?.more_url ?? '');
+  const [urlLabel, setUrlLabel] = useState(e?.more_label ?? LINK_LABELS[0]!);
+  const [replyBy, setReplyBy] = useState<Day | null>(e?.reply_by ?? null);
+  const [organiser, setOrganiser] = useState(e?.organiser_id ?? '');
+  const urlOk = !url.trim() || /^https:\/\/\S+$/.test(url.trim());
   const timesOk = isTime(start) && (!end.trim() || (isTime(end) && end > start));
+  const people = s.people.filter((p) => p.active).sort((a, b) => a.full_name.localeCompare(b.full_name));
   return (
     <>
       <Label htmlFor="e-title">Title</Label>
@@ -456,11 +464,60 @@ function EventEditor({
         value={details}
         onChange={(x) => setDetails(x.target.value)}
       />
+      <Label htmlFor="e-url">Link to book, pay or read more</Label>
+      <input
+        id="e-url"
+        className={`${fieldClass} ${urlOk ? '' : 'border-red bg-no-bg'}`}
+        inputMode="url"
+        maxLength={500}
+        value={url}
+        placeholder="https://"
+        onChange={(x) => setUrl(x.target.value)}
+      />
+      {urlOk ? <Hint>Optional. Nothing is paid in the app.</Hint> : <Hint>It must start with https://</Hint>}
+      {url.trim() && (
+        <>
+          <Label>The link says</Label>
+          <Select
+            label="The link says"
+            value={urlLabel}
+            options={LINK_LABELS.map((l) => ({ value: l, label: l }))}
+            onChange={setUrlLabel}
+          />
+        </>
+      )}
+      <div className="grid grid-cols-2 gap-2">
+        <div>
+          <Label>Reply by</Label>
+          <DatePick
+            label="Reply by"
+            value={replyBy}
+            today={s.today}
+            min={s.today}
+            days={300}
+            none="No date"
+            onPick={setReplyBy}
+          />
+        </div>
+        <div>
+          <Label>Who to ask</Label>
+          <Select
+            label="Who to ask"
+            value={organiser}
+            placeholder="Nobody"
+            options={[
+              { value: '', label: 'Nobody' },
+              ...people.map((p) => ({ value: p.id, label: p.full_name })),
+            ]}
+            onChange={setOrganiser}
+          />
+        </div>
+      </div>
       <div className="mt-4">
         <Card>
           <SwitchRow
             title="Ask who is coming"
-            subtitle="Residents say yes or no in their diary."
+            subtitle="Yes or no, in their diary"
             on={rsvp}
             onChange={setRsvp}
           />
@@ -468,7 +525,7 @@ function EventEditor({
       </div>
       <Buttons className="mt-4">
         <Button
-          disabled={!title.trim() || !timesOk || busy}
+          disabled={!title.trim() || !timesOk || !urlOk || busy}
           onClick={() =>
             void run(
               async () => {
@@ -479,6 +536,10 @@ function EventEditor({
                   location: location.trim() || null,
                   details: details.trim() || null,
                   rsvp_required: rsvp,
+                  more_url: url.trim() || null,
+                  more_label: url.trim() ? urlLabel : null,
+                  reply_by: replyBy,
+                  organiser_id: organiser || null,
                 };
                 must(
                   e
@@ -486,7 +547,7 @@ function EventEditor({
                     : await client.from('events').insert({ ...row, created_by: me.accountId }),
                 );
               },
-              e ? 'Saved.' : 'It is on. Residents see it in their diary.',
+              e ? 'Saved.' : 'It is in every diary.',
             ).then((ok) => ok && onDone())
           }
         >
@@ -524,10 +585,10 @@ const DAYS_BEFORE = [
   { value: '2', label: '2 days before' },
 ];
 const MEALS: [string, string, string][] = [
-  ['meal.breakfast.closes', 'Breakfast', 'So the kitchen knows how many to set for.'],
-  ['meal.packed_lunch.closes', 'Packed lunch', 'Early enough for the kitchen to make it.'],
-  ['meal.lunch.closes', 'Lunch', 'Lunch in the dining room.'],
-  ['meal.dinner.closes', 'Dinner', 'Dinner and late dinner close together.'],
+  ['meal.breakfast.closes', 'Breakfast', 'Set for the count'],
+  ['meal.packed_lunch.closes', 'Packed lunch', 'Time to make it'],
+  ['meal.lunch.closes', 'Lunch', 'In the dining room'],
+  ['meal.dinner.closes', 'Dinner', 'And late dinner'],
 ];
 const NIGHT_PHONE: Rule = {
   key: 'night_phone.number',
@@ -597,8 +658,8 @@ export function HouseRules({
             );
           })}
           <Row
-            title="Reminder before a meal closes"
-            subtitle="Only for a resident with nothing marked and no usual week."
+            title="Meal reminder"
+            subtitle="If nothing is marked"
             action={
               <Select
                 shape="state"
@@ -615,15 +676,13 @@ export function HouseRules({
             }
           />
         </Card>
-        <Hint>
-          Set them here and the whole app follows: what residents read, the locks and the reminders.
-        </Hint>
+        <Hint>The whole app follows these.</Hint>
       </Group>
       <Group title="Guests at a meal">
         <Card>
           <Row
-            title="Notice for a guest"
-            subtitle="How far ahead a resident books a friend in."
+            title="Guest notice"
+            subtitle="Days ahead to ask"
             action={
               <Select
                 shape="state"
@@ -649,7 +708,7 @@ export function HouseRules({
         <Card>
           <Row
             title="Duty reminder"
-            subtitle="The evening before a duty or a diary event."
+            subtitle="The evening before"
             action={
               <TimePick
                 shape="state"
@@ -666,8 +725,8 @@ export function HouseRules({
       <Group title="Laundry">
         <Card>
           <Row
-            title="Machines can be booked"
-            subtitle="The first and the last half hour of the day."
+            title="Booking hours"
+            subtitle="First and last slot"
             actions={[
               <TimePick
                 key="o"
@@ -689,8 +748,8 @@ export function HouseRules({
             ]}
           />
           <Row
-            title="How far ahead she can book"
-            subtitle="Days from today."
+            title="Book ahead"
+            subtitle="Days from today"
             action={
               <Select
                 shape="state"
@@ -703,8 +762,8 @@ export function HouseRules({
             }
           />
           <Row
-            title="Bookings per resident"
-            subtitle="So nobody books the whole week."
+            title="Bookings each"
+            subtitle="A fair share"
             action={
               <Select
                 shape="state"
@@ -724,11 +783,7 @@ export function HouseRules({
         <Card>
           <Row
             title={phone || 'No number set'}
-            subtitle={
-              phone
-                ? 'Residents ring this after the doors close.'
-                : 'Residents see who is on, with no Call button.'
-            }
+            subtitle={phone ? 'Rung after the doors close' : 'No Call button until set'}
             action={
               <Button kind="quiet" tiny onClick={() => edit.show(NIGHT_PHONE)}>
                 Change

@@ -17,15 +17,9 @@ const PARTS: { value: Part; label: string }[] = [
   { value: 'laundry', label: 'Laundry' },
 ];
 const HEADS: Record<Part, [string, string]> = {
-  rosters: [
-    'Reception and the night phone.',
-    "Tap any cell to change it. The kitchen roster is housekeeping's.",
-  ],
-  events: ['What is on.', 'Events residents see, who has said yes, and who has each birthday cake.'],
-  laundry: [
-    'Who has the machines.',
-    'Residents book their own. Housekeeping frees a slot when a machine is out of order.',
-  ],
+  rosters: ['Reception and the night phone.', 'Tap a day to change it.'],
+  events: ['What is on.', 'Events, answers and birthday cakes.'],
+  laundry: ['Who has the machines.', 'Residents book their own.'],
 };
 
 export function Schedule(props: ScreenProps) {
@@ -67,12 +61,12 @@ export function HouseCare(props: ScreenProps) {
         }
         lede={
           view === 'kitchen'
-            ? 'Residents who help with dinner. Write it a month or two ahead, then publish.'
+            ? 'Write it ahead, then publish.'
             : view === 'chores'
-              ? 'Each resident keeps one area. Change it here and she sees it on Today.'
+              ? 'One area each. She sees it on Today.'
               : view === 'laundry'
-                ? 'Free a slot when a machine is out of order or a booking is in the way.'
-                : 'Hot water off, a change to dinner, anything the house should know.'
+                ? 'Free a slot if a machine is out.'
+                : 'Anything the house should know.'
         }
       />
       <div className="mt-gin">
@@ -81,7 +75,7 @@ export function HouseCare(props: ScreenProps) {
           value={view}
           onChange={setView}
           options={[
-            { value: 'kitchen', label: 'Kitchen roster' },
+            { value: 'kitchen', label: 'Kitchen' },
             { value: 'chores', label: 'Chores' },
             { value: 'laundry', label: 'Laundry' },
             { value: 'notices', label: 'Notices' },

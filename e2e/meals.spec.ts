@@ -12,9 +12,7 @@ const window = (page: Page) => page.getByRole('dialog');
 test('the week shows today and the next six days, with her usual meals', async ({ page }) => {
   await open(page, freshDb());
   await expect(page.getByRole('heading', { name: 'Two meals still open today.' })).toBeVisible();
-  await expect(
-    page.getByText('Lunch and dinner close at 9am on the day. Breakfast and a packed lunch close at 8pm'),
-  ).toBeVisible();
+  await expect(page.getByText('Not marked means not eating.')).toBeVisible();
   await expect(dayRows(page)).toHaveCount(7);
   await expect(dayRows(page).first()).toHaveAttribute('aria-current', 'date');
   await expect(dayRows(page).first()).toContainText('Wed');
@@ -157,9 +155,7 @@ test('away: she picks the first and last day, then says she is back', async ({ p
   await expect(window(page).locator('[data-day="2027-03-02"]')).toBeDisabled();
   await window(page).locator('[data-day="2027-03-10"]').click();
   await window(page).locator('[data-day="2027-03-12"]').click();
-  await expect(
-    window(page).getByText('Wed 10 Mar to Fri 12 Mar. Meals cleared, kitchen told.'),
-  ).toBeVisible();
+  await expect(window(page).getByText('Wed 10 Mar to Fri 12 Mar. Meals cleared.')).toBeVisible();
   await window(page).getByRole('button', { name: 'I will be away' }).click();
   expect(db.calls.find((c) => c.path === 'rpc/set_away')?.body).toEqual({
     starts_on: '2027-03-10',
@@ -179,25 +175,36 @@ test('bring a friend: today is too late, tomorrow works, and a waiting guest can
   const db = freshDb();
   await open(page, db);
   await page.getByRole('button', { name: /Bring a friend to a meal/ }).click();
-  await expect(window(page).getByText('Housekeeping confirms and tells you how to pay.')).toBeVisible();
+  await expect(window(page).getByText('Counted once you send. Housekeeping confirms.')).toBeVisible();
   await expect(window(page).getByText(/\$/)).toHaveCount(0);
-  const days = window(page).getByRole('group', { name: 'Which day' });
-  await expect(days.getByRole('button', { name: 'Wed 3' })).toBeDisabled();
+  // The first day she can pick is the first one with enough notice: today is not offered.
+  await expect(window(page).getByText("A day's notice, so from Thu 4 Mar.")).toBeVisible();
+  await window(page).getByRole('button', { name: 'Which day' }).click();
+  await expect(page.getByRole('option', { name: 'Today' })).toHaveCount(0);
+  await page.getByRole('option', { name: 'Tomorrow' }).click();
   await window(page).getByLabel("Your friend's name").fill('Maria Test');
-  await days.getByRole('button', { name: 'Thu 4' }).click();
   await window(page)
     .getByRole('group', { name: 'Which meal' })
     .getByRole('button', { name: 'Lunch' })
     .click();
+  // A guest can have a dietary code too, and a note for housekeeping (change record 007).
+  await window(page).getByRole('button', { name: 'Dietary need' }).click();
+  await page.getByRole('option', { name: 'Gluten free' }).click();
+  await window(page).getByLabel('For housekeeping (optional)').fill('Coming from the library');
   await window(page).getByRole('button', { name: 'Add her to the count' }).click();
-  await expect(page.getByRole('status')).toHaveText('Maria Test is on the count. Housekeeping has it.');
+  await expect(page.getByRole('status')).toHaveText('Maria Test is on the count.');
   expect(db.calls.find((c) => c.path === 'rpc/ask_for_guest')?.body).toEqual({
     on_date: '2027-03-04',
     meal: 'lunch',
     guest_name: 'Maria Test',
+    diet: 'gluten_free',
+    note: 'Coming from the library',
   });
   // One call only: no separate writes to requests or guests from the screen (fresh review M1).
   expect(db.calls.filter((c) => c.method === 'POST' && !c.path.startsWith('rpc/'))).toEqual([]);
+  // What she just added is marked for a moment, so she sees where it went (11 Dec).
+  await expect(page.locator('[data-row].just-added')).toContainText('Maria Test at lunch');
+  await expect(page.getByText('Thu 4 Mar. Waiting. Gluten free')).toBeVisible();
   db.tables.guest_meals![0]!.status = 'requested';
   await page.reload();
   await expect(page.getByText('Maria Test at lunch')).toBeVisible();
@@ -265,9 +272,7 @@ test('before her first usual week, the window says what setting one means', asyn
   await open(page, freshDb({ meal_patterns: [] }));
   await page.getByRole('button', { name: 'My usual week' }).click();
   await dayRows(page).first().click();
-  await expect(
-    window(page).getByText('Once your usual week is set, it is your answer, so meal reminders stop.'),
-  ).toBeVisible();
+  await expect(window(page).getByText('Once it is set, meal reminders stop.')).toBeVisible();
 });
 
 // Prototype, Meals, Shortcuts: the third row. It opens the question in Help, already on screen.

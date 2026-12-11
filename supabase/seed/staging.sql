@@ -104,6 +104,14 @@ begin
   select id, (100 + row_number() over (order by id))::text from unnest(residents) id
   on conflict (person_id) do update set room = excluded.room;
 
+  -- The three tutors share invented contact details with the house (change record 007).
+  insert into public.person_details (person_id, email, mobile, share_contact)
+  select residents[g], 'tutor' || g || '@example.test', '+614000001' || lpad(g::text, 2, '0'), true
+  from generate_series(1, 3) g
+  on conflict (person_id) do update
+    set email = coalesce(public.person_details.email, excluded.email),
+        mobile = excluded.mobile, share_contact = true;
+
   delete from public.person_diets where person_id = any(residents);
   insert into public.person_diets (person_id, diet) values
     (residents[2], 'gluten_free'), (residents[6], 'halal'), (residents[11], 'no_meat');
@@ -192,8 +200,8 @@ begin
   -- A guest tomorrow at dinner, confirmed.
   insert into public.requests (id, kind, status, created_by, route_to, subject, created_at) values
     ('de000000-0000-4000-8000-0000000e0001', 'guest', 'open', null, 'housekeeping', 'Guest for dinner', now() - interval '2 days');
-  insert into public.guest_meals (request_id, host_person_id, on_date, meal, guests, guest_names, status)
-  values ('de000000-0000-4000-8000-0000000e0001', residents[3], today + 1, 'dinner', 1, 'Test Visitor', 'confirmed');
+  insert into public.guest_meals (request_id, host_person_id, on_date, meal, guests, guest_names, diet, status)
+  values ('de000000-0000-4000-8000-0000000e0001', residents[3], today + 1, 'dinner', 1, 'Test Visitor', 'gluten_free', 'confirmed');
 
   -- Requests in the inboxes.
   insert into public.requests (id, kind, status, created_by, route_to, subject, body, created_at) values
@@ -213,6 +221,13 @@ begin
       ((today + 9) + time '19:30') at time zone tz, null, true, 'app', false),
     ('de000000-0000-4000-8000-0000000f0005', 'Retreat day', null, 'Off site',
       (today + 20)::timestamp at time zone tz, null, true, 'app', true);
+  -- The retreat needs more than a yes: a place to book and pay (outside the app), a date to reply
+  -- by and someone to ask (change record 007).
+  update public.events
+     set details = E'Bus leaves the front gate at 8am, back by 5pm.\nBring a jumper and a water bottle.',
+         more_url = 'https://example.test/retreat', more_label = 'Book a place',
+         reply_by = today + 14, organiser_id = 'de000000-0000-4000-8000-000000000201'
+   where id = 'de000000-0000-4000-8000-0000000f0005';
   insert into public.rsvps (event_id, person_id, response)
   select 'de000000-0000-4000-8000-0000000f0001', residents[g], case when g % 4 = 0 then 'no' else 'yes' end::public.rsvp_response
   from generate_series(1, 12) g;

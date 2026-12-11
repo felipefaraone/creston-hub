@@ -15,7 +15,7 @@ test('her duty today leads the headline and her day; the night phone and later d
   const day = page.getByRole('region', { name: 'Your day' });
   await expect(day.locator('[data-row-title]').first()).toHaveText('Reception');
   await expect(day.getByText('10am to 11am')).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Tonight' })).toContainText('Bea Test is on the night phone');
+  await expect(page.getByRole('region', { name: 'Tonight' })).toContainText('Night phone: Bea Test');
   const later = page.getByRole('region', { name: 'Later this week' });
   await expect(later).toContainText('Kitchen shift');
   await expect(later).toContainText('Fri 5 Mar');

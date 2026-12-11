@@ -67,11 +67,7 @@ export function GoogleCalendar({
       <Card>
         <Row
           title={status.linked ? 'Linked' : 'Not linked'}
-          subtitle={
-            status.linked
-              ? result
-              : 'Link the committee calendar and its events reach the diary by themselves.'
-          }
+          subtitle={status.linked ? result : 'Its events reach the diary by themselves'}
         />
       </Card>
       <Buttons className="mt-2">

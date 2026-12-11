@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { useSay } from '../../components/say.ts';
+import { watchForNew } from '../../components/flash.ts';
 import { refusalWords, type MealsData } from './mealsData.ts';
 
 /** Runs a write, then reloads, and stays busy until the screen shows what the database holds,
@@ -11,6 +12,8 @@ export function useRun(reload: () => Promise<boolean>, words: (error: unknown) =
   const run = async (write: () => Promise<unknown>, done?: string): Promise<boolean> => {
     if (busy) return false;
     setBusy(true);
+    // Whatever row this adds to the screen is marked for a moment (flash.ts).
+    const shown = watchForNew();
     let ok = false;
     try {
       await write();
@@ -20,6 +23,7 @@ export function useRun(reload: () => Promise<boolean>, words: (error: unknown) =
     }
     const fresh = await reload();
     setBusy(false);
+    shown(ok);
     if (ok && done) say(fresh ? done : `${done} Could not refresh: check your internet.`);
     else if (ok && !fresh) say('Saved. Could not refresh: check your internet.');
     return ok;

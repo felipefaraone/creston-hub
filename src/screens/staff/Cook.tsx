@@ -1,3 +1,4 @@
+import { DIET_LABEL } from '../../lib/diets.ts';
 import { useState } from 'react';
 import type { ScreenProps } from '../registry.ts';
 import { Card, Row } from '../../components/Row.tsx';
@@ -73,7 +74,8 @@ export function CookToday({ client }: ScreenProps) {
 export function CookWeek({ client }: ScreenProps) {
   const { data, failed, reload } = useKitchenData(client, false);
   if (!data) return <Loading eyebrow="This week" failed={failed} reload={reload} />;
-  const host = (id: string) => data.residents.find((r) => r.id === id)?.full_name ?? 'a resident';
+  const host = (id: string) =>
+    data.residents.find((r) => r.id === id)?.full_name.split(' ')[0] ?? 'a resident';
   return (
     <>
       <Title
@@ -92,8 +94,8 @@ export function CookWeek({ client }: ScreenProps) {
             {data.guests.map((g) => (
               <Row
                 key={g.id}
-                title={g.guest_names ?? 'Guest'}
-                subtitle={`Guest of ${host(g.host_person_id)}, ${g.meal} on ${niceDay(g.on_date)}`}
+                title={`${g.guest_names ?? 'Guest'}, with ${host(g.host_person_id)}`}
+                subtitle={`${niceDay(g.on_date)}, ${g.meal}${g.diet ? `, ${DIET_LABEL[g.diet]}` : ''}`}
                 action={
                   <span className="inline-flex min-h-tap-sm items-center justify-center rounded-control border border-ok-line bg-ok-bg px-[13px] text-t4 font-semibold whitespace-nowrap text-ok">
                     Counted

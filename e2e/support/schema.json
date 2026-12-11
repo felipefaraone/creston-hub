@@ -11,6 +11,10 @@
     "external_uid",
     "id",
     "location",
+    "more_label",
+    "more_url",
+    "organiser_id",
+    "reply_by",
     "rsvp_required",
     "source",
     "starts_at",
@@ -87,6 +91,7 @@
   ],
   "guest_meals": [
     "created_at",
+    "diet",
     "guest_names",
     "guests",
     "host_person_id",
@@ -137,7 +142,7 @@
     "person_id",
     "variant"
   ],
-  "person_details": ["email", "mobile", "person_id", "room", "under18", "updated_at"],
+  "person_details": ["email", "mobile", "person_id", "room", "share_contact", "under18", "updated_at"],
   "laundry_bookings": ["created_at", "ends_at", "id", "machine", "on_date", "person_id", "starts_at"],
   "request_messages": ["author", "body", "created_at", "id", "request_id"],
   "meal_pattern_slots": ["meal", "pattern_id", "variant", "weekday"],

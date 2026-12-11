@@ -257,6 +257,7 @@ export function NamesTable({
                   <span className="block text-t4 font-medium">{g.guest_names ?? 'Guest'}</span>
                   <span className="block font-mono text-t5 text-mute">
                     Guest of {host(g.host_person_id)?.full_name.split(' ')[0] ?? 'a resident'}
+                    {g.diet ? `, ${DIET_LABEL[g.diet]}` : ''}
                   </span>
                 </td>
                 {MEALS.map((m) => (

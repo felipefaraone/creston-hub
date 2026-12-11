@@ -74,8 +74,12 @@ test('Help: she asks to use the car, and it goes to the office with her times', 
   await expect(page.getByRole('heading', { name: 'What do you need?' })).toBeVisible();
   await page.getByRole('button', { name: /Can I use the car/ }).click();
   const sheet = page.getByRole('dialog');
-  await sheet.getByRole('group', { name: 'From' }).getByRole('button', { name: '09:00' }).click();
-  await sheet.getByRole('group', { name: 'Back by' }).getByRole('button', { name: '11:00' }).click();
+  // Day and times are the app's own dropdowns now, as everywhere else (11 Dec).
+  await expect(sheet.getByRole('button', { name: 'Which day' })).toContainText('Tomorrow');
+  await sheet.getByRole('button', { name: 'From' }).click();
+  await page.getByRole('option', { name: '09:00', exact: true }).click();
+  await sheet.getByRole('button', { name: 'Back by' }).click();
+  await page.getByRole('option', { name: '11:00', exact: true }).click();
   await sheet.getByLabel('What for').fill('Retreat supplies');
   await sheet.getByRole('button', { name: 'Ask' }).click();
   await expect(page.getByText('Asked. You will hear back in Help.')).toBeVisible();
@@ -236,7 +240,8 @@ test('Help: a broken report can carry a photo, sent as a plain JPEG from her own
   await openAt(page, db, '/help');
   await page.getByRole('button', { name: /Something is broken/ }).click();
   const sheet = page.getByRole('dialog');
-  await sheet.getByRole('group', { name: 'Where' }).getByRole('button', { name: 'Laundry' }).click();
+  await sheet.getByRole('button', { name: 'Where' }).click();
+  await page.getByRole('option', { name: 'Laundry' }).click();
   await sheet.getByLabel('What is wrong').fill('The dryer stopped');
   await sheet
     .getByLabel('Add a photo')

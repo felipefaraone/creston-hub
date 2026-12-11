@@ -30,14 +30,8 @@ import {
    a change for that day, else the usual week, else not eating. People who have left are never
    counted. A guest counts from the moment she is asked for, unless housekeeping declines (G7). */
 
-export type Diet = 'gluten_free' | 'no_beef' | 'no_meat' | 'no_pork' | 'halal';
-export const DIET_LABEL: Record<Diet, string> = {
-  gluten_free: 'Gluten free',
-  no_beef: 'No beef',
-  no_meat: 'No meat',
-  no_pork: 'No pork',
-  halal: 'Halal',
-};
+import type { Diet } from '../../lib/diets.ts';
+export { DIET_LABEL, type Diet } from '../../lib/diets.ts';
 
 export type Resident = { id: string; full_name: string; nickname: string | null; diets: Diet[] };
 export type KitchenGuest = Guest & { host_person_id: string; guests: number };
@@ -80,7 +74,7 @@ export async function loadKitchen(client: SupabaseClient, withAbsences: boolean)
     client.from('person_diets').select('person_id, diet'),
     client
       .from('guest_meals')
-      .select('id, request_id, host_person_id, on_date, meal, guests, guest_names, status')
+      .select('id, request_id, host_person_id, on_date, meal, guests, guest_names, diet, status')
       .gte('on_date', today)
       .lte('on_date', last)
       .in('status', ['requested', 'confirmed'])

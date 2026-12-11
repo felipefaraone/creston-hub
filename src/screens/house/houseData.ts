@@ -62,7 +62,15 @@ export type HouseEvent = {
   rsvp_required: boolean;
   source: string;
   created_by: string | null;
+  /** A page elsewhere to book, pay or read more; nothing is paid in the app (change record 007). */
+  more_url?: string | null;
+  more_label?: string | null;
+  reply_by?: string | null;
+  /** Who to ask about it. */
+  organiser_id?: string | null;
 };
+/** Someone's email and mobile, shown only because she chose to share them. */
+export type SharedContact = { person_id: string; email: string | null; mobile: string | null };
 export type Rsvp = { event_id: string; person_id: string; response: 'yes' | 'no' };
 export type Assignment = {
   id: string;
@@ -98,6 +106,7 @@ export type HouseData = {
   types: DutyType[];
   chores: Chore[];
   away: { starts_on: Day; ends_on: Day }[];
+  contacts: SharedContact[];
 };
 
 const ok = <T>(q: { data: unknown; error: unknown }): T => {
@@ -139,6 +148,7 @@ export async function loadHouseData(client: SupabaseClient, personId: string | n
     types,
     chores,
     away,
+    contacts,
   ] = await Promise.all([
     client
       .from('people')
@@ -165,7 +175,9 @@ export async function loadHouseData(client: SupabaseClient, personId: string | n
     client.from('notice_reads').select('notice_id'),
     client
       .from('events')
-      .select('id, title, details, location, starts_at, ends_at, all_day, rsvp_required, source, created_by')
+      .select(
+        'id, title, details, location, starts_at, ends_at, all_day, rsvp_required, source, created_by, more_url, more_label, reply_by, organiser_id',
+      )
       .gte('starts_at', `${addDays(monthStart, -7)}T00:00:00Z`)
       .order('starts_at'),
     client.from('rsvps').select('event_id, person_id, response').eq('person_id', own),
@@ -179,6 +191,12 @@ export async function loadHouseData(client: SupabaseClient, personId: string | n
     client.from('duty_types').select('id, key, name'),
     client.from('chores').select('person_id, title, starts_on, ends_on').gte('ends_on', today),
     client.from('absences').select('starts_on, ends_on').eq('person_id', own).gte('ends_on', monthStart),
+    // Email and mobile of people who chose to share them (change record 007). Never in the way:
+    // if it fails, the house shows no contacts rather than no screen.
+    Promise.resolve(client.rpc('house_contacts')).then(
+      (q) => (q.error ? [] : ((q.data ?? []) as SharedContact[])),
+      () => [] as SharedContact[],
+    ),
   ]);
   const now = Date.now();
   return {
@@ -204,6 +222,7 @@ export async function loadHouseData(client: SupabaseClient, personId: string | n
     types: ok(types),
     chores: ok(chores),
     away: ok(away),
+    contacts,
   };
 }
 

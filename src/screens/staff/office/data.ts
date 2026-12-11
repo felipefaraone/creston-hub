@@ -103,7 +103,9 @@ export async function loadStaff(client: SupabaseClient): Promise<StaffData> {
       .order('published_at', { ascending: false }),
     client
       .from('events')
-      .select('id, title, details, location, starts_at, ends_at, all_day, rsvp_required, source, created_by')
+      .select(
+        'id, title, details, location, starts_at, ends_at, all_day, rsvp_required, source, created_by, more_url, more_label, reply_by, organiser_id',
+      )
       .gte('starts_at', new Date(Date.now() - 7 * 86400000).toISOString())
       .order('starts_at'),
     client.from('rsvps').select('event_id, person_id, response'),

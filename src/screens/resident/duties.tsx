@@ -259,12 +259,8 @@ export function NightPhone({ h }: { h: House }) {
     <Group title="Tonight">
       <Card>
         <Row
-          title={
-            night
-              ? `${fullName(personOf(h, night.person_id))} is on the night phone`
-              : 'Nobody is on the night phone yet'
-          }
-          subtitle="After the doors close, ring the night phone, never reception."
+          title={night ? `Night phone: ${fullName(personOf(h, night.person_id))}` : 'Night phone: nobody yet'}
+          subtitle="Locked out? Ring this, never a room."
           action={
             h.nightPhone ? (
               <a

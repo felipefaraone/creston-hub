@@ -9,7 +9,7 @@ import { Card, Row } from '../../components/Row.tsx';
 import { Group } from '../../components/Group.tsx';
 import { Sheet } from '../../components/Sheet.tsx';
 import { useSheet } from '../../components/useSheet.ts';
-import { longDate, niceDay } from '../../lib/dates.ts';
+import { niceDay } from '../../lib/dates.ts';
 import { linkedPart, navigate } from '../../shell/route.ts';
 import { useRun } from '../resident/useRun.ts';
 import { useNow } from '../resident/mealsData.ts';
@@ -31,21 +31,23 @@ import { Laundry } from './Laundry.tsx';
 import { GuideBody } from './GuideBody.tsx';
 import { Face } from '../../components/Face.tsx';
 
-/* Resident House (prototype `House`): People, Who to ask, Guides, House care, Laundry, Birthdays.
-   Who to ask (H11) shows names and roles and lets her message staff in the app; no staff mobile is
-   shown in v1 (doc 05 §3, decision H12). Misconduct and gendered violence go to the UNSW portal,
-   and nothing about it is stored or counted here (hard boundary 1). */
+/* Resident House (prototype `House`). Four parts, so the control fits a phone (11 Dec): People
+   (her tutor, who to ask, staff, tutors, birthdays), Guides, Rosters (the week's reception and
+   kitchen) and Laundry. Who to ask (H11) names people and lets her message staff in the app.
+   Email and mobile show only for someone who chose to share them (change record 007; doc 05 §3).
+   Misconduct and gendered violence go to the UNSW portal, and nothing about it is stored or
+   counted here (hard boundary 1). */
 
-type View = 'people' | 'ask' | 'guides' | 'care' | 'laundry' | 'birthdays';
+type View = 'people' | 'guides' | 'rosters' | 'laundry';
 
 const HEADS: Record<View, string> = {
-  people: 'Who everyone is.',
-  ask: 'Who to ask for what.',
-  guides: 'How things work here.',
-  care: 'Your part in keeping the house.',
+  people: 'Who is who.',
+  guides: 'How things work.',
+  rosters: 'Who is on this week.',
   laundry: 'Book a machine.',
-  birthdays: 'Birthdays.',
 };
+/** Older links (Diary, notifications) still land somewhere sensible. */
+const OLD: Record<string, View> = { ask: 'people', birthdays: 'people', care: 'rosters' };
 
 const UNSW_PORTAL = 'https://unsw.caseiq.app/portal';
 
@@ -62,7 +64,8 @@ export function House({ client, me }: ScreenProps) {
   // /house/laundry and the like open that segment (Diary, Booked by you).
   const [link] = useState(linkedPart);
   const [view, setView] = useState<View>(
-    (['people', 'ask', 'guides', 'care', 'laundry', 'birthdays'] as View[]).find((v) => v === link) ??
+    (['people', 'guides', 'rosters', 'laundry'] as View[]).find((v) => v === link) ??
+      (link ? OLD[link] : undefined) ??
       'people',
   );
   useEffect(() => {
@@ -96,25 +99,28 @@ export function House({ client, me }: ScreenProps) {
           onChange={setView}
           options={[
             { value: 'people', label: 'People' },
-            { value: 'ask', label: 'Who to ask' },
             { value: 'guides', label: 'Guides' },
-            { value: 'care', label: 'House care' },
+            { value: 'rosters', label: 'Rosters' },
             { value: 'laundry', label: 'Laundry' },
-            { value: 'birthdays', label: 'Birthdays' },
           ]}
         />
       </div>
 
-      {view === 'people' && <People h={h} me={me} onContact={contact.show} />}
-      {view === 'ask' && <WhoToAsk h={h} me={me} onContact={contact.show} />}
+      {view === 'people' && (
+        <>
+          <People h={h} me={me} onContact={contact.show} part="yours" />
+          <WhoToAsk h={h} me={me} onContact={contact.show} />
+          <People h={h} me={me} onContact={contact.show} part="everyone" />
+          <Birthdays h={h} me={me} client={client} run={run} busy={busy} />
+        </>
+      )}
       {view === 'guides' && (
         <Guides h={h} me={me} client={client} run={run} busy={busy} onOpen={guide.show} />
       )}
-      {view === 'care' && <Care h={h} me={me} />}
+      {view === 'rosters' && <Care h={h} me={me} />}
       {view === 'laundry' && me.personId && (
         <Laundry client={client} h={h} personId={me.personId} now={now} busy={busy} run={run} />
       )}
-      {view === 'birthdays' && <Birthdays h={h} me={me} client={client} run={run} busy={busy} />}
 
       <Sheet
         open={contact.open}
@@ -152,7 +158,17 @@ function roleLine(h: HouseData, p: Person): string {
   return labels.join(' · ');
 }
 
-function People({ h, me, onContact }: { h: HouseData; me: Me; onContact: (p: Person) => void }) {
+function People({
+  h,
+  me,
+  onContact,
+  part,
+}: {
+  h: HouseData;
+  me: Me;
+  onContact: (p: Person) => void;
+  part: 'yours' | 'everyone';
+}) {
   const mine = personOf(h, me.personId);
   const corridor = h.corridors.find((c) => c.id === mine?.corridor_id);
   const tutors = holders(h, 'tutor');
@@ -160,21 +176,27 @@ function People({ h, me, onContact }: { h: HouseData; me: Me; onContact: (p: Per
   const staff = h.people
     .filter((p) => p.active && ['admin', 'housekeeping', 'cook'].includes(staffKind(h, p.id) ?? ''))
     .sort((a, b) => a.full_name.localeCompare(b.full_name));
-  return (
-    <>
+  if (part === 'yours') {
+    if (me.kind !== 'resident') return null;
+    return (
       <Group title="Yours">
         <Card>
           <Row
             stripe={corridor ? CORRIDOR[corridor.colour] : undefined}
             lead={myTutor ? <Face name={myTutor.full_name} path={myTutor.photo_path} /> : undefined}
-            title={myTutor ? myTutor.full_name : 'No resident tutor assigned'}
-            subtitle="Your resident tutor and fire warden. Find her on your corridor."
+            title={myTutor ? myTutor.full_name : 'No tutor yet'}
+            subtitle={
+              corridor ? `Your tutor and fire warden, ${corridor.name}` : 'Your tutor and fire warden'
+            }
             chevron={!!myTutor}
             onClick={myTutor ? () => onContact(myTutor) : undefined}
           />
-          {corridor && <Row title={corridor.name} subtitle="Your corridor." />}
         </Card>
       </Group>
+    );
+  }
+  return (
+    <>
       <Group title="Staff">
         {staff.length === 0 ? (
           <Empty>The office has not added staff yet.</Empty>
@@ -204,7 +226,7 @@ function People({ h, me, onContact }: { h: HouseData; me: Me; onContact: (p: Per
                 lead={
                   t ? <Face name={t.full_name} path={t.photo_path} colour={CORRIDOR[c.colour]} /> : undefined
                 }
-                title={t ? t.full_name : 'Not assigned'}
+                title={t ? t.full_name : 'Nobody yet'}
                 subtitle={c.name}
                 chevron={!!t}
                 onClick={t ? () => onContact(t) : undefined}
@@ -228,83 +250,64 @@ function WhoToAsk({ h, me, onContact }: { h: HouseData; me: Me; onContact: (p: P
   );
   const keeper = h.people.find((p) => p.active && staffKind(h, p.id) === 'housekeeping');
   const rows: [string, string, Person | undefined | 'events'][] = [
-    ['A meal, a guest, something in the kitchen', 'Housekeeping', keeper],
-    ['A duty, a swap, the roster', 'The office', office],
-    ['Fees, your room, moving in or out', 'The office', office],
-    ['The car, a formal matter, anything about the college', 'The dean', dean],
-    ['An event, sport, the house fund', 'House Committee', 'events'],
-    ['Study, your corridor, a fire drill', 'Your resident tutor', tutor],
+    ['Meals, guests, the kitchen', 'Housekeeping', keeper],
+    ['Duties, swaps, rosters', 'The office', office],
+    ['Fees, your room, moving', 'The office', office],
+    ['The car, formal matters', 'The dean', dean],
+    ['Events, sport, house fund', 'House Committee', 'events'],
+    ['Study, corridor, fire drills', 'Your tutor', tutor],
   ];
-  const state =
-    'inline-flex min-h-tap-sm w-full items-center justify-center rounded-control border border-rule bg-paper px-[13px] text-t4 font-semibold text-body';
+  const go = (href: string) => () => void window.open(href, href.startsWith('http') ? '_blank' : '_self');
   return (
-    <>
-      <Group title="Day to day">
-        <Card>
+    <Group title="Who to ask">
+      <Card>
+        <Row
+          icon={<Icon n="phone" size={16} />}
+          title="An emergency"
+          subtitle="Police, fire, ambulance: call 000"
+          chevron
+          onClick={go('tel:000')}
+        />
+        <Row
+          icon={<Icon n="phone" size={16} />}
+          title="Locked out at night"
+          subtitle="Ring the night phone, never a room"
+          chevron={!!night}
+          onClick={night ? go(`tel:${night.replace(/\s/g, '')}`) : undefined}
+        />
+        {/* Hard boundary 1: how she is never goes through the app. No message, no form, no
+            record: the dean's name and where to find her, nothing to tap. */}
+        <Row
+          icon={<Icon n="hand" size={16} />}
+          title="How you are"
+          subtitle={dean ? `Talk to ${dean.full_name} in person` : 'Talk to the dean in person'}
+        />
+        <Row
+          icon={<Icon n="link" size={16} />}
+          title="Sexual misconduct"
+          subtitle="Or gendered violence: UNSW portal"
+          chevron
+          onClick={go(UNSW_PORTAL)}
+        />
+        <Row
+          icon={<Icon n="tool" size={16} />}
+          title="Something is broken"
+          subtitle="Goes to housekeeping"
+          chevron
+          onClick={() => navigate('/help/broken')}
+        />
+        {rows.map(([t, who, p]) => (
           <Row
-            title="Something is broken"
-            subtitle="Goes to housekeeping. You see every reply in Help."
-            action={
-              <button type="button" className={state} onClick={() => navigate('/help/broken')}>
-                Report it
-              </button>
-            }
+            key={t}
+            icon={<Icon n="chat" size={16} />}
+            title={t}
+            subtitle={p && p !== 'events' ? `${who}, ${p.full_name}` : who}
+            chevron={!!p}
+            onClick={p === 'events' ? () => navigate('/diary') : p ? () => onContact(p) : undefined}
           />
-          <Row
-            title="Locked out after the doors close"
-            subtitle="Ring the resident on night duty. Never reception, never another room."
-            action={
-              night ? (
-                <a className={state} href={`tel:${night.replace(/\s/g, '')}`}>
-                  Call
-                </a>
-              ) : undefined
-            }
-          />
-          {/* Hard boundary 1: how she is never goes through the app. No message, no form, no
-              record: the dean's name and where to find her, nothing to tap. */}
-          <Row
-            title="Anything about how you are"
-            subtitle={
-              dean
-                ? `Talk to the dean, ${dean.full_name}, in person. Nothing about it goes through this app.`
-                : 'Talk to the dean in person. Nothing about it goes through this app.'
-            }
-          />
-          <Row
-            title="An emergency"
-            subtitle="Police, fire or ambulance. Call 000 straight away."
-            action={
-              <a className={state} href="tel:000">
-                Call 000
-              </a>
-            }
-          />
-          <Row
-            title="Sexual misconduct or gendered violence"
-            subtitle="Goes to UNSW, not this app. Anonymous if you want. Nothing is recorded here."
-            action={
-              <a className={state} href={UNSW_PORTAL} target="_blank" rel="noopener noreferrer">
-                UNSW portal
-              </a>
-            }
-          />
-        </Card>
-      </Group>
-      <Group title="Everything else">
-        <Card>
-          {rows.map(([t, who, p]) => (
-            <Row
-              key={t}
-              title={t}
-              subtitle={p && p !== 'events' ? `${who}, ${p.full_name}` : who}
-              chevron={!!p}
-              onClick={p === 'events' ? () => navigate('/diary') : p ? () => onContact(p) : undefined}
-            />
-          ))}
-        </Card>
-      </Group>
-    </>
+        ))}
+      </Card>
+    </Group>
   );
 }
 
@@ -331,28 +334,70 @@ function Contact({
   // Messages in the app go to an inbox, never to a person: the office's (both admins read it) or
   // housekeeping's. Tutors and the cook have none, so the sheet says where to find them instead.
   const inbox = kind === 'housekeeping' ? 'housekeeping' : kind === 'admin' ? 'the office' : null;
+  const shared = h.contacts.find((c) => c.person_id === person.id);
+  const corridor = h.corridors.find((c) => c.id === person.corridor_id);
+  const tel = shared?.mobile?.replace(/\s/g, '');
   return (
     <>
-      <p className="m-0 font-mono text-t5 text-mute">{roleLine(h, person) || 'Resident tutor'}</p>
+      <div className="flex items-center gap-3">
+        <Face name={person.full_name} path={person.photo_path} size={56} />
+        <div className="min-w-0">
+          <p className="m-0 truncate text-t4 font-semibold text-body">{roleLine(h, person) || 'Resident'}</p>
+          {corridor && <p className="m-0 truncate font-mono text-t5 text-mute">{corridor.name}</p>}
+        </div>
+      </div>
+      {shared && (shared.email || tel) && (
+        <div className="mt-4">
+          <Card>
+            {shared.email && (
+              <Row
+                icon={<Icon n="mail" size={16} />}
+                title="Email"
+                subtitle={shared.email}
+                chevron
+                onClick={() => void window.open(`mailto:${shared.email}`, '_self')}
+              />
+            )}
+            {tel && (
+              <Row
+                icon={<Icon n="phone" size={16} />}
+                title="Call"
+                subtitle={shared.mobile!}
+                chevron
+                onClick={() => void window.open(`tel:${tel}`, '_self')}
+              />
+            )}
+            {tel && (
+              <Row
+                icon={<Icon n="chat" size={16} />}
+                title="Text"
+                subtitle={shared.mobile!}
+                chevron
+                onClick={() => void window.open(`sms:${tel}`, '_self')}
+              />
+            )}
+          </Card>
+        </div>
+      )}
       {!inbox ? (
-        <p className="mt-3 mb-0 text-t4 leading-[1.5] text-body">
-          {first} has no messages in the app. Find {kind === 'cook' ? 'her in the kitchen' : 'her in person'},
-          or use Help for anything the office or housekeeping should know.
-        </p>
+        !shared && (
+          <p className="mt-4 mb-0 text-t4 text-body">
+            Find {first} {kind === 'cook' ? 'in the kitchen' : 'in person'}.
+          </p>
+        )
       ) : (
         <>
-          <Label htmlFor="to-staff">Your message, for {first}</Label>
+          <Label htmlFor="to-staff">Message {first} in the app</Label>
           <textarea
             id="to-staff"
             className={fieldClass}
-            rows={4}
+            rows={3}
             maxLength={2000}
             value={text}
             onChange={(e) => setText(e.target.value)}
           />
           <Hint>
-            It goes to {inbox}, marked for {first}, with your name on it. The reply comes back to you in Help.
-            Anything about how you are: talk to the dean in person, not here.
+            Goes to {inbox}, for {first}. Replies come to Help.
           </Hint>
           <Buttons className="mt-4">
             <Button
@@ -402,9 +447,7 @@ function Guides({
   const left = settling.filter((g) => !done.has(g.id)).length;
   const others = h.guides.filter((g) => !g.settling_task);
   const fresh = (g: Guide) =>
-    g.review_due_on < h.today
-      ? 'Due for review, may be out of date'
-      : `Updated ${niceDay(dayOf(g.updated_at, h.zone))}`;
+    g.review_due_on < h.today ? 'May be out of date' : `Updated ${niceDay(dayOf(g.updated_at, h.zone))}`;
   const [list, setList] = useState(false);
   const toggle = (g: Guide) =>
     void run(async () => {
@@ -423,9 +466,8 @@ function Guides({
           <Card>
             {showSettling && (
               <Row
-                title="Settling in: your first two weeks"
-                subtitle={left === 0 ? 'All done' : `${left} of ${settling.length} still to do`}
-                meta={left > 0 ? `${left} left` : undefined}
+                title="Settling in"
+                subtitle={left === 0 ? 'All done' : `Your first two weeks: ${left} to go`}
                 chevron
                 onClick={() => setList(true)}
               />
@@ -443,11 +485,11 @@ function Guides({
         )}
       </Group>
       {/* The settling in list (prototype `SettlingIn`): tick each one here; nothing on Today (003 §5). */}
-      <Sheet open={list} title="Settling in: your first two weeks" onClose={() => setList(false)}>
+      <Sheet open={list} title="Settling in" onClose={() => setList(false)}>
         <p className="m-0 mb-3 text-t4 text-body">
           {left === 0
             ? 'All done. Welcome home.'
-            : `${left} of ${settling.length} to go. Tick each one as you sort it.`}
+            : `${left} of ${settling.length} to go. Tick each as you go.`}
         </p>
         {settling.map((g) => {
           const ticked = done.has(g.id);
@@ -495,7 +537,7 @@ function Guides({
             </div>
           );
         })}
-        <Hint>Updated by the office. Ask your resident tutor if anything here is unclear.</Hint>
+        <Hint>Unsure about one? Ask your tutor.</Hint>
       </Sheet>
     </>
   );
@@ -521,19 +563,17 @@ function Care({ h, me }: { h: HouseData; me: Me }) {
   // The week's rosters, for everyone to read (prototype, House care; doc 05 §4: rosters are open
   // to the house). Published duties only. The night phone is on Today, not here.
   const rosters: [string, string, string][] = [
-    ['reception', 'Reception', 'An hour at the front desk, the same day and time every week.'],
-    [
-      'kitchen_shift',
-      'Kitchen',
-      'Help in the kitchen for dinner. Housekeeping writes this roster a month or two ahead.',
-    ],
+    ['reception', 'Reception', 'An hour at the front desk.'],
+    ['kitchen_shift', 'Kitchen', 'Helping with dinner.'],
   ];
   return (
     <>
       {yours()}
       {rosters.map(([key, title, about]) => (
         <Group key={key} title={title}>
-          <p className="m-0 mb-2 py-[2px] text-t4 text-mute">{about}</p>
+          <p data-hint className="m-0 mb-2 py-[2px] text-t4 text-mute">
+            {about}
+          </p>
           <Card>
             {week.map((d) => {
               const on = h.assignments
@@ -582,23 +622,16 @@ function Care({ h, me }: { h: HouseData; me: Me }) {
                 ? `Reception, ${niceDay(reception.on_date)}${reception.starts_at ? ` at ${reception.starts_at.slice(0, 5)}` : ''}`
                 : 'No reception slot yet'
             }
-            subtitle={
-              reception
-                ? 'The same hour every week for the term.'
-                : 'The office sets it at the start of term.'
-            }
+            subtitle={reception ? 'The same hour every week' : 'The office sets it each term'}
           />
-          <Row
-            title={chore ? chore.title : 'No chore yet'}
-            subtitle="Your chore for the term. No set day, just keep it in order."
-          />
+          <Row title={chore ? chore.title : 'No chore yet'} subtitle="Yours for the term, any day" />
           <Row
             title={
               kitchen
                 ? `Kitchen, ${niceDay(kitchen.on_date)}${kitchen.starts_at ? ` at ${kitchen.starts_at.slice(0, 5)}` : ''}`
                 : 'No kitchen shift coming up'
             }
-            subtitle="Housekeeping writes the kitchen roster a month or two ahead."
+            subtitle="Housekeeping writes it ahead"
           />
         </Card>
       </Group>
@@ -626,7 +659,7 @@ function Birthdays({
     .map((p) => ({ p, on: nextBirthday(p, h.today)! }))
     .sort((a, b) => a.on.localeCompare(b.on));
   return (
-    <Group title="Coming up">
+    <Group title="Birthdays">
       {list.length === 0 ? (
         <Empty>No birthdays on file yet.</Empty>
       ) : (
@@ -643,12 +676,12 @@ function Birthdays({
                   title={p.full_name}
                   subtitle={
                     self
-                      ? 'Your birthday. Someone else does your cake.'
+                      ? 'Your birthday'
                       : cake
                         ? mineCake
-                          ? 'You have the cake.'
-                          : `${called(personOf(h, cake.person_id))} has the cake.`
-                        : 'Nobody is on the cake yet.'
+                          ? 'You have the cake'
+                          : `${called(personOf(h, cake.person_id))} has the cake`
+                        : 'No cake yet'
                   }
                   action={
                     me.kind !== 'resident' || self ? undefined : mineCake &&
@@ -676,8 +709,7 @@ function Birthdays({
                 />
                 {asking === p.id && (
                   <div className="border-b border-line bg-wash px-[15px] py-3 text-t4">
-                    You would be the one person responsible for {called(p)}'s cake on {longDate(on)}. It goes
-                    on your Today that morning.
+                    Just you, for {called(p)} on {niceDay(on)}. It shows on your Today.
                     <Buttons className="mt-3">
                       <Button
                         tiny
@@ -702,7 +734,7 @@ function Birthdays({
           })}
         </Card>
       )}
-      <Hint>One person per cake, so it never falls between two people.</Hint>
+      <Hint>One person per cake.</Hint>
     </Group>
   );
 }

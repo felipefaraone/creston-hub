@@ -149,3 +149,34 @@
     display: none !important;
   }
 }
+
+/* What just appeared because of her tap (components/flash.ts): a soft green halo that fades. */
+@keyframes just-added {
+  from {
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--color-green) 22%, transparent);
+    background-color: color-mix(in srgb, var(--color-green) 7%, transparent);
+  }
+  to {
+    box-shadow: 0 0 0 4px transparent;
+    background-color: transparent;
+  }
+}
+@layer components {
+  .just-added {
+    animation: just-added 1.6s ease-out both;
+    border-radius: var(--radius-chip);
+  }
+  [data-row].just-added {
+    border-radius: 0;
+    box-shadow: none;
+    animation-name: just-added-row;
+  }
+}
+@keyframes just-added-row {
+  from {
+    background-color: color-mix(in srgb, var(--color-green) 12%, transparent);
+  }
+  to {
+    background-color: transparent;
+  }
+}

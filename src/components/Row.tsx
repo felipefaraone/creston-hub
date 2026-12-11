@@ -5,8 +5,8 @@ import type { ReactNode } from 'react';
    optional mono meta, then one trailing element (an action, or a chevron).
 
    Rules from change record 003, section 6:
-   - Title and subtitle stay on one line on desktop; the subtitle may take two lines on a phone.
-     Copy is shortened rather than wrapped.
+   - Title and subtitle stay on one line on every screen, phones included (Felipe, 11 Dec 2026).
+     Copy is shortened rather than wrapped; the copy check in e2e fails on any row it cuts.
    - Every trailing element is vertically centred.
    - Every small button or status chip in a row is 124px wide (the action slot enforces it). */
 
@@ -31,6 +31,8 @@ type RowProps = {
   faded?: boolean;
   /** Show a chevron to signal the row opens something. */
   chevron?: boolean;
+  /** The title is words someone typed (a request, a notice), not the app's: it may be cut. */
+  free?: boolean;
   onClick?: () => void;
 };
 
@@ -49,6 +51,7 @@ export function Row({
   icon,
   faded,
   chevron,
+  free,
   onClick,
 }: RowProps) {
   const several = !!actions && actions.length > 1;
@@ -69,14 +72,15 @@ export function Row({
       )}
       {lead && <span className="flex-none self-center">{lead}</span>}
       <span className={`min-w-0 flex-1 ${several ? 'max-tablet:basis-full' : ''}`}>
-        <span data-row-title className="block truncate text-t3 font-semibold tracking-[-0.012em]">
+        <span
+          data-row-title
+          data-free={free || undefined}
+          className="block truncate text-t3 font-semibold tracking-[-0.012em]"
+        >
           {title}
         </span>
         {subtitle && (
-          <span
-            data-row-subtitle
-            className="mt-[3px] block truncate text-t4 leading-[1.45] text-mute max-tablet:line-clamp-2 max-tablet:whitespace-normal"
-          >
+          <span data-row-subtitle className="mt-[3px] block truncate text-t4 leading-[1.45] text-mute">
             {subtitle}
           </span>
         )}

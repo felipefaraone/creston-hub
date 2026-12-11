@@ -90,9 +90,7 @@ export function InviteForm({
         onChange={(e) => setEmail(e.target.value)}
       />
       <Hint>
-        {committee
-          ? 'One shared login for the committee. Hand it over to the new committee each year.'
-          : 'She signs in with this email and a code, no password. Nothing is sent until she opens the app.'}
+        {committee ? 'One shared login. Hand it on each year.' : 'She signs in with a code sent here.'}
       </Hint>
       <Buttons className="mt-4">
         <Button

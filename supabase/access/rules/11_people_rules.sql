@@ -40,10 +40,10 @@ select is(pg_temp.attempt('20000000-0000-4000-8000-000000000001',
   'allowed', 'A resident can change her mobile');
 select is(pg_temp.error_as('20000000-0000-4000-8000-000000000001',
   $$update public.person_details set room = 'T9' where person_id = '10000000-0000-4000-8000-000000000001'$$),
-  'Only your mobile can be changed here', 'A resident cannot change her own room');
+  'Only your mobile and whether you share it can be changed here', 'A resident cannot change her own room');
 select is(pg_temp.error_as('20000000-0000-4000-8000-000000000001',
   $$update public.person_details set under18 = true where person_id = '10000000-0000-4000-8000-000000000001'$$),
-  'Only your mobile can be changed here', 'A resident cannot change her own under 18 flag');
+  'Only your mobile and whether you share it can be changed here', 'A resident cannot change her own under 18 flag');
 select is(pg_temp.count_as('20000000-0000-4000-8000-000000000001',
   $$select count(*) from public.person_details where room is not null$$), 1::bigint,
   'A resident sees only her own room number');

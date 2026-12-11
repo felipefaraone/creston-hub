@@ -49,11 +49,7 @@ export function StaffEvents({ client, me }: ScreenProps) {
 export function CommitteeEvents(props: ScreenProps) {
   return (
     <>
-      <Title
-        eyebrow="House Committee"
-        title="Socials and sport."
-        lede="Put on an event and it goes in every resident's diary. They say yes in the app, so no more Google Forms."
-      />
+      <Title eyebrow="House Committee" title="Socials and sport." lede="Every event goes in every diary." />
       <StaffEvents {...props} />
     </>
   );
@@ -64,11 +60,7 @@ export function CommitteeBoard({ client, me }: ScreenProps) {
   if (!s) return <Loading eyebrow="House Committee" failed={failed} reload={reload} />;
   return (
     <>
-      <Title
-        eyebrow="House Committee"
-        title="The board."
-        lede="Replaces the paper noticeboard. Every notice has a date to come down, so nothing goes stale."
-      />
+      <Title eyebrow="House Committee" title="The board." lede="Every notice comes down on its date." />
       <NoticesAdmin client={client} me={me} s={s} run={run} busy={busy} title="Up now" />
     </>
   );
@@ -85,25 +77,13 @@ export function CommitteeCalendar({ client }: ScreenProps) {
       <Title
         eyebrow="House Committee"
         title="Keep using Google Calendar."
-        lede="If the committee already plans in Google Calendar, keep doing that. Connect it once and every event lands in residents' diaries by itself."
+        lede="Connect it once; events flow in."
       />
       <Group title="How it works">
         <Card>
-          <Row
-            at="1"
-            title="You paste the calendar's secret address"
-            subtitle="Google Calendar, Settings, your calendar, Integrate calendar, Secret address in iCal format."
-          />
-          <Row
-            at="2"
-            title="Events appear in the app"
-            subtitle="Each one shows in residents' diaries. Events marked private in Google stay out."
-          />
-          <Row
-            at="3"
-            title="It stays in step"
-            subtitle="The app checks Google every hour. Edit or delete in Google and the diary follows. The app never writes back."
-          />
+          <Row at="1" title="Paste its secret address" subtitle="Settings, Integrate calendar, iCal" />
+          <Row at="2" title="Events appear in the app" subtitle="Private events stay out" />
+          <Row at="3" title="It stays in step" subtitle="Checked hourly, never written back" />
         </Card>
       </Group>
       <GoogleCalendar client={client} zone={s.zone} run={run} busy={busy} />

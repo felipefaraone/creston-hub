@@ -34,7 +34,8 @@ export function Buttons({ children, className = '' }: { children: ReactNode; cla
   return <div className={`flex flex-wrap items-center gap-2 ${className}`}>{children}</div>;
 }
 
-/** A segmented control: one choice of a few, all visible. */
+/** A segmented control: one choice of two to four, all visible, never scrolling sideways. More
+    than four, or labels too long for a phone, means the screen needs fewer parts (11 Dec). */
 export function Seg<T extends string>({
   label,
   options,
@@ -47,11 +48,7 @@ export function Seg<T extends string>({
   onChange: (v: T) => void;
 }) {
   return (
-    <div
-      role="group"
-      aria-label={label}
-      className="flex gap-[2px] overflow-x-auto rounded-box bg-line p-[3px]"
-    >
+    <div role="group" aria-label={label} className="flex gap-[2px] rounded-box bg-line p-[3px]">
       {options.map((o) => {
         const on = o.value === value;
         return (
@@ -59,7 +56,8 @@ export function Seg<T extends string>({
             key={o.value}
             type="button"
             aria-pressed={on}
-            className={`min-h-[38px] flex-1 rounded-chip border-0 px-[14px] text-t4 whitespace-nowrap ${
+            data-seg
+            className={`min-h-[38px] min-w-0 flex-1 truncate rounded-chip border-0 px-2 text-t4 whitespace-nowrap ${
               on ? 'bg-paper font-semibold text-ink shadow-segment' : 'bg-transparent font-medium text-body'
             }`}
             onClick={() => onChange(o.value)}
@@ -138,10 +136,17 @@ export function Title({ eyebrow, title, lede }: { eyebrow: string; title: string
     <>
       <div className="font-mono text-t6 font-medium tracking-[0.1em] text-mute uppercase">{eyebrow}</div>
       {/* On a computer the bell sits in the top right corner of the page; the headline stops short of it. */}
-      <h1 className="mt-2 mb-[5px] text-t1 leading-[1.13] font-semibold tracking-[-0.032em] desktop:pr-[60px]">
+      <h1
+        data-title
+        className="mt-2 mb-[5px] text-t1 leading-[1.13] font-semibold tracking-[-0.032em] desktop:pr-[60px]"
+      >
         {title}
       </h1>
-      {lede && <p className="m-0 text-t4 text-body">{lede}</p>}
+      {lede && (
+        <p data-lede className="m-0 text-t4 text-body">
+          {lede}
+        </p>
+      )}
     </>
   );
 }
@@ -204,8 +209,14 @@ export function SwitchRow({
       onClick={disabled ? undefined : () => onChange?.(!on)}
     >
       <span className="min-w-0 flex-1">
-        <span className="block text-t4 font-medium">{title}</span>
-        {subtitle && <span className="mt-[3px] block text-t4 leading-[1.45] text-mute">{subtitle}</span>}
+        <span data-row-title className="block truncate text-t4 font-medium">
+          {title}
+        </span>
+        {subtitle && (
+          <span data-row-subtitle className="mt-[3px] block truncate text-t4 leading-[1.45] text-mute">
+            {subtitle}
+          </span>
+        )}
       </span>
       <span onClick={(e) => e.stopPropagation()} className="flex flex-none">
         <Switch on={on} label={title} disabled={disabled} onChange={onChange} />
@@ -242,7 +253,11 @@ export function Empty({ children }: { children: ReactNode }) {
 
 /** A hint under a field or a group of options. */
 export function Hint({ children }: { children: ReactNode }) {
-  return <p className="mt-[7px] mb-0 text-t4 leading-[1.5] text-mute">{children}</p>;
+  return (
+    <p data-hint className="mt-[7px] mb-0 text-t4 leading-[1.5] text-mute">
+      {children}
+    </p>
+  );
 }
 
 /** A field label. */

@@ -40,16 +40,15 @@ async function pick(page: Page, dropdown: string | RegExp, option: string) {
 const segment = (page: Page, name: string) =>
   page.getByRole('group', { name: 'House' }).getByRole('button', { name, exact: true }).click();
 
-// Prototype `StaffHouse`: Residents, Staff and roles, House rules, Guides, Notices, Settling in.
-test('House has the six segments of the prototype, opening on the residents table', async ({ page }) => {
+// The prototype's six parts (`StaffHouse`) folded into four that fit a phone (11 Dec): People
+// (residents, then staff and roles), Notices, Guides (with settling in) and Rules.
+test('House has four parts, opening on the residents table', async ({ page }) => {
   await openAs(page, staffDb(), OFFICE, '/house');
   await expect(page.getByRole('group', { name: 'House' }).getByRole('button')).toHaveText([
-    'Residents',
-    'Staff and roles',
-    'House rules',
-    'Guides',
+    'People',
     'Notices',
-    'Settling in',
+    'Guides',
+    'Rules',
   ]);
   const table = page.getByRole('table', { name: 'Residents' });
   await expect(table.getByRole('columnheader')).toHaveText([
@@ -86,7 +85,7 @@ test('Admit someone invites a resident; Add someone invites staff', async ({ pag
     kind: 'resident',
   });
 
-  await segment(page, 'Staff and roles');
+  // Staff and roles sit under the residents, in the same part.
   await page.getByRole('button', { name: 'Add someone' }).click();
   const team = page.getByRole('dialog', { name: 'Add someone to the team' });
   await expect(team.getByRole('group', { name: 'Kind' }).getByRole('button')).toHaveText([
@@ -266,7 +265,7 @@ test('the office puts on an event, picking the day and the time from dropdowns',
   await sheet.getByLabel('Where').fill('Common room');
   await sheet.getByRole('switch', { name: 'Ask who is coming' }).click();
   await sheet.getByRole('button', { name: 'Save' }).click();
-  await expect(page.getByText('It is on. Residents see it in their diary.')).toBeVisible();
+  await expect(page.getByText('It is in every diary.')).toBeVisible();
   expect(db.calls.find((c) => c.method === 'POST' && c.path === 'events')?.body).toMatchObject({
     title: 'Creston Lecture',
     starts_at: '2027-03-17T08:30:00.000Z',
@@ -280,7 +279,7 @@ test('the office puts one named person on a birthday cake, and can take her off'
   const db = staffDb();
   await openAs(page, db, OFFICE, '/schedule/events');
   const missing = page.getByRole('region', { name: 'Birthdays with nobody on the cake' });
-  await expect(missing).toContainText('Nobody has the cake. This is the one that gets missed.');
+  await expect(missing).toContainText('Nobody has the cake');
   const who = (await missing.getByRole('button').first().getAttribute('aria-label'))!;
   const birthdayGirl = who.replace(/^Cake for /, '').replace(/:.*$/, '');
   await missing.getByRole('button').first().click();
@@ -353,14 +352,12 @@ test('the office overview has the five numbers and the three lists, each row ope
   await expect(page.getByRole('region', { name: 'Yours' })).toContainText(
     'You have not taken anything on. Pick something up below.',
   );
-  await expect(page.getByRole('region', { name: 'Nobody has picked these up' })).toContainText(
-    'Cover for Reception',
-  );
+  await expect(page.getByRole('region', { name: 'Not taken yet' })).toContainText('Cover for Reception');
   const look = page.getByRole('region', { name: 'Nobody owns these, so somebody should look' });
-  await expect(look).toContainText('Night phone on Wed has nobody on it');
-  await expect(look).toContainText('1 invited, not signed in yet');
-  await expect(look).toContainText('Doors and the night phone is out of date');
-  await look.getByRole('button', { name: /is out of date/ }).click();
+  await expect(look).toContainText('Night phone, Wed 3 MarNobody on it');
+  await expect(look).toContainText('1 not signed in');
+  await expect(look).toContainText('Doors and the night phoneReview due');
+  await look.getByRole('button', { name: /Doors and the night phone/ }).click();
   await expect(page).toHaveURL(/\/house$/);
   await expect(page.getByRole('region', { name: 'Needs review' })).toBeVisible();
 });
@@ -371,7 +368,7 @@ test('an Overview row opens that request, not just the list', async ({ page }) =
   db.rpc.kitchen_marks = () => [];
   await openAs(page, db, OFFICE, '/overview');
   await page
-    .getByRole('region', { name: 'Nobody has picked these up' })
+    .getByRole('region', { name: 'Not taken yet' })
     .getByRole('button', { name: /Cover for Reception/ })
     .click();
   await expect(page).toHaveURL(/\/requests$/);

@@ -94,11 +94,7 @@ export function Requests({ client, me }: ScreenProps) {
               ? 'One request.'
               : `${list.length} requests.`
         }
-        lede={
-          hk
-            ? 'Guests, meals, repairs and cover for kitchen shifts. Whoever takes one puts her name on it.'
-            : 'Cover, the car, messages and anything else. Whoever takes one puts her name on it.'
-        }
+        lede="Take one and your name goes on it."
       />
       <div className="mt-gin">
         <Card>
@@ -117,9 +113,9 @@ export function Requests({ client, me }: ScreenProps) {
           onChange={setFilter}
           options={[
             { value: 'mine', label: 'Mine' },
-            { value: 'free', label: 'Nobody has these' },
-            { value: 'open', label: 'All open' },
-            { value: 'done', label: 'Finished' },
+            { value: 'free', label: 'Untaken' },
+            { value: 'open', label: 'Open' },
+            { value: 'done', label: 'Done' },
           ]}
         />
       </div>
@@ -132,6 +128,7 @@ export function Requests({ client, me }: ScreenProps) {
               <Row
                 key={r.id}
                 title={r.subject}
+                free
                 subtitle={line(h, r)}
                 action={<StatusChip r={r} />}
                 onClick={() => sheet.show(r.id)}
@@ -170,20 +167,21 @@ export function Requests({ client, me }: ScreenProps) {
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 function line(h: House, r: Request): string {
+  const first = (n: string) => n.split(' ')[0] ?? n;
   const who = r.about_person_id
-    ? `To ${fullName(personOf(h, r.about_person_id))}`
-    : accountName(h, r.created_by);
+    ? `To ${first(fullName(personOf(h, r.about_person_id)))}`
+    : first(accountName(h, r.created_by));
   const extra =
     r.kind === 'cover'
       ? r.covered_by_person_id
-        ? `${fullName(personOf(h, r.covered_by_person_id))} offered`
-        : 'nobody has offered'
+        ? `${first(fullName(personOf(h, r.covered_by_person_id)))} offered`
+        : 'no offer yet'
       : r.kind === 'car'
         ? 'for the dean'
         : r.owner
-          ? `${accountName(h, r.owner)} has it`
-          : null;
-  return [who, extra, whenWords(r.created_at, h.zone)].filter(Boolean).join(' · ');
+          ? `${first(accountName(h, r.owner))} has it`
+          : whenWords(r.created_at, h.zone);
+  return [who, extra].filter(Boolean).join(' · ');
 }
 
 function MessageForm({

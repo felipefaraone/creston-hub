@@ -2,7 +2,19 @@ import { useEffect, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { ScreenProps } from '../registry.ts';
 import type { Me } from '../../auth/me.ts';
-import { Button, Buttons, Chip, Empty, fieldClass, Hint, Label, Title } from '../../components/Controls.tsx';
+import {
+  Button,
+  Buttons,
+  Chip,
+  Empty,
+  fieldClass,
+  Hint,
+  Label,
+  Seg,
+  Title,
+} from '../../components/Controls.tsx';
+import { DatePick, TimePick } from '../../components/DatePick.tsx';
+import { Select } from '../../components/Select.tsx';
 import { Card, Row } from '../../components/Row.tsx';
 import { Group } from '../../components/Group.tsx';
 import { Sheet } from '../../components/Sheet.tsx';
@@ -35,7 +47,7 @@ const TITLES: Record<Form, string> = {
   duty: 'Which duty?',
   broken: 'Something is broken',
   car: 'Use of the car',
-  meal: 'Feedback on a meal',
+  meal: 'About a meal',
   other: 'Something else',
 };
 
@@ -71,28 +83,12 @@ export function Help({ client, me }: ScreenProps) {
   const current = h.requests.find((r) => r.id === open.subject);
 
   const actions: [string, string, () => void][] = [
-    [
-      "I can't do my duty",
-      'The house is asked for cover; the office, or housekeeping for the kitchen, confirms it.',
-      () => form.show('duty'),
-    ],
-    [
-      "I'll be away for a few days",
-      'Takes you off the kitchen count. On the Meals screen.',
-      () => navigate('/meals'),
-    ],
-    [
-      'Can I bring a friend to a meal?',
-      'Goes to housekeeping. On the Meals screen.',
-      () => navigate('/meals'),
-    ],
-    ['Something is broken', 'Goes to housekeeping. You see every reply.', () => form.show('broken')],
-    ['Can I use the car?', 'Goes to the dean, who says yes or no.', () => form.show('car')],
-    [
-      'I want to say something about a meal',
-      'Goes to housekeeping, who runs the kitchen with the cook.',
-      () => form.show('meal'),
-    ],
+    ["I can't do my duty", 'The house is asked to cover it.', () => form.show('duty')],
+    ["I'll be away for a few days", 'Takes you off the kitchen count.', () => navigate('/meals/away')],
+    ['Can I bring a friend to a meal?', 'Housekeeping confirms it.', () => navigate('/meals/guest')],
+    ['Something is broken', 'Goes to housekeeping.', () => form.show('broken')],
+    ['Can I use the car?', 'The dean says yes or no.', () => form.show('car')],
+    ['Something about a meal', 'Goes to housekeeping and the cook.', () => form.show('meal')],
     ['Something else', 'Goes to the office.', () => form.show('other')],
   ];
 
@@ -107,7 +103,7 @@ export function Help({ client, me }: ScreenProps) {
               ? 'One thing in progress.'
               : `${live.length} things in progress.`
         }
-        lede="Pick the one that fits. It goes to the right person and every reply comes back here."
+        lede="Pick one. Every reply comes back here."
       />
       <div className="mt-gin">
         <Card>
@@ -203,10 +199,10 @@ export function Help({ client, me }: ScreenProps) {
 
 function progress(h: House, r: Request): string {
   if (r.kind === 'cover')
-    return r.status === 'offered' ? 'Someone offered. Waiting for confirmation.' : 'Nobody has offered yet.';
+    return r.status === 'offered' ? 'Someone offered. Waiting to confirm.' : 'Nobody has offered yet.';
   if (r.about_person_id) return 'A message for you';
   if (r.status === 'claimed') return 'Someone has picked it up';
-  return `Sent ${whenWords(r.created_at, h.zone)}. Nobody has picked it up yet.`;
+  return `Sent ${whenWords(r.created_at, h.zone)}. Not picked up yet.`;
 }
 
 function PickDuty({ h, me, onPick }: { h: House; me: Me; onPick: (d: Duty) => void }) {
@@ -234,8 +230,9 @@ function PickDuty({ h, me, onPick }: { h: House; me: Me; onPick: (d: Duty) => vo
 }
 
 const PLACES = ['My room', 'A bathroom', 'Kitchenette', 'Laundry', 'Common room', 'Somewhere else'];
-const HOURS = Array.from({ length: 16 }, (_, i) => `${String(i + 7).padStart(2, '0')}:00`);
-const MEAL_NAMES = ['Breakfast', 'Lunch', 'Dinner'];
+const MEAL_NAMES = ['Breakfast', 'Lunch', 'Dinner'] as const;
+/** Feedback reaches back two weeks: older than that, the kitchen cannot do much with it. */
+const FEEDBACK_DAYS = 14;
 
 function AskForm({
   client,
@@ -259,7 +256,7 @@ function AskForm({
   const [day, setDay] = useState<Day>(form === 'meal' ? h.today : addDays(h.today, 1));
   const [from, setFrom] = useState('10:00');
   const [back, setBack] = useState('12:00');
-  const [meal, setMeal] = useState('Dinner');
+  const [meal, setMeal] = useState<(typeof MEAL_NAMES)[number]>('Dinner');
   const [shot, setShot] = useState<{ blob: Blob; url: string } | null>(null);
   const [photoProblem, setPhotoProblem] = useState(false);
   const photo = shot?.blob ?? null;
@@ -276,7 +273,6 @@ function AskForm({
       setPhotoProblem(true);
     }
   };
-  const week = Array.from({ length: 7 }, (_, i) => addDays(h.today, form === 'meal' ? -i : i));
 
   const send = () => {
     const body = text.trim();
@@ -309,30 +305,74 @@ function AskForm({
   return (
     <>
       {form === 'car' && (
-        <p className="m-0 mb-1 text-t4 text-body">
-          The college car is for college business and the odd errand. The dean decides, and you see her answer
-          here.
-        </p>
+        <p className="m-0 mb-1 text-t4 text-body">For college business and the odd errand.</p>
       )}
       {form === 'broken' && (
         <>
           <Label>Where</Label>
-          <Chips label="Where" items={PLACES} value={where} onPick={setWhere} />
+          <div className="mt-[6px]">
+            <Select
+              label="Where"
+              value={where}
+              options={PLACES.map((p) => ({ value: p, label: p }))}
+              onChange={setWhere}
+            />
+          </div>
         </>
       )}
-      {(form === 'car' || form === 'meal') && (
+      {form === 'meal' && (
         <>
-          <Label>{form === 'car' ? 'Which day' : 'Which meal'}</Label>
-          <Chips label="Day" items={week} value={day} onPick={setDay} word={niceDay} />
+          <Label>Which day</Label>
+          <div className="mt-[6px]">
+            <DatePick
+              label="Which day"
+              value={day}
+              today={h.today}
+              back={FEEDBACK_DAYS}
+              onPick={(d) => d && setDay(d)}
+            />
+          </div>
+          <Label>Which meal</Label>
+          <div className="mt-[6px]">
+            <Seg
+              label="Which meal"
+              value={meal}
+              onChange={setMeal}
+              options={MEAL_NAMES.map((m) => ({ value: m, label: m }))}
+            />
+          </div>
         </>
       )}
-      {form === 'meal' && <Chips label="Meal" items={MEAL_NAMES} value={meal} onPick={setMeal} />}
       {form === 'car' && (
         <>
-          <Label>From</Label>
-          <Chips label="From" items={HOURS.slice(0, -1)} value={from} onPick={setFrom} />
-          <Label>Back by</Label>
-          <Chips label="Back by" items={HOURS.filter((t) => t > from)} value={back} onPick={setBack} />
+          <Label>Which day</Label>
+          <div className="mt-[6px]">
+            <DatePick
+              label="Which day"
+              value={day}
+              today={h.today}
+              days={60}
+              onPick={(d) => d && setDay(d)}
+            />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <Label>From</Label>
+              <div className="mt-[6px]">
+                <TimePick
+                  label="From"
+                  value={from}
+                  onPick={(t) => (setFrom(t), t >= back && setBack(later(t)))}
+                />
+              </div>
+            </div>
+            <div>
+              <Label>Back by</Label>
+              <div className="mt-[6px]">
+                <TimePick label="Back by" value={back} after={from} onPick={setBack} />
+              </div>
+            </div>
+          </div>
         </>
       )}
       <Label htmlFor="ask-text">
@@ -362,10 +402,10 @@ function AskForm({
         }
       />
       {form === 'other' && (
-        <Hint>
-          It goes to the office. Anything about how you are: talk to the dean in person. Sexual misconduct or
-          gendered violence: the UNSW portal in House, Who to ask. Neither goes through this app.
-        </Hint>
+        <>
+          <Hint>How you are: talk to the dean in person.</Hint>
+          <Hint>Misconduct: the UNSW portal, under House.</Hint>
+        </>
       )}
       {form === 'broken' && (
         <>
@@ -394,13 +434,13 @@ function AskForm({
               className="mt-2 block max-h-[140px] rounded-box border border-rule"
             />
           )}
-          {photoProblem && <Hint>That photo could not be read. Try another, or send without one.</Hint>}
+          {photoProblem && <Hint>That photo did not work. Try another.</Hint>}
         </>
       )}
       <Hint>
         {form === 'broken' || form === 'meal'
-          ? 'Goes to housekeeping with your name on it, so she can reply to you here.'
-          : 'You will see it here with whatever comes back.'}
+          ? 'Housekeeping replies to you here.'
+          : 'Replies come back here.'}
       </Hint>
       <Buttons className="mt-4">
         <Button disabled={!text.trim() || (form === 'car' && back <= from) || busy} onClick={send}>
@@ -411,26 +451,8 @@ function AskForm({
   );
 }
 
-function Chips<T extends string>({
-  label,
-  items,
-  value,
-  onPick,
-  word,
-}: {
-  label: string;
-  items: T[];
-  value: T;
-  onPick: (v: T) => void;
-  word?: (v: T) => string;
-}) {
-  return (
-    <div className="mt-[6px] flex flex-wrap gap-[6px]" role="group" aria-label={label}>
-      {items.map((v) => (
-        <Chip key={v} on={value === v} onClick={() => onPick(v)}>
-          {word ? word(v) : v}
-        </Chip>
-      ))}
-    </div>
-  );
-}
+/** An hour after a time, for "back by" (at most 23:00). */
+const later = (t: string) => {
+  const h = Math.min(Number(t.slice(0, 2)) + 1, 23);
+  return `${String(h).padStart(2, '0')}:${t.slice(3, 5)}`;
+};

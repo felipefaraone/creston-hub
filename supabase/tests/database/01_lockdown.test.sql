@@ -31,7 +31,7 @@ select set_eq(
   array['set_my_usual_week', 'set_away', 'cancel_away', 'invite_member', 'cancel_invitation',
         'ask_for_guest', 'kitchen_marks', 'kitchen_residents', 'offer_cover', 'confirm_cover',
         'take_cake', 'give_up_cake', 'register_my_device', 'submit_my_photo', 'review_photo',
-        'remove_my_photo', 'set_calendar_address', 'calendar_status'],
+        'remove_my_photo', 'set_calendar_address', 'calendar_status', 'house_contacts'],
   'Only the usual week, away, guest, kitchen, cover and invitation functions can be called from the browser'
 );
 

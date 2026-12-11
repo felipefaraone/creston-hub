@@ -112,7 +112,8 @@ test('the cook sees the week ahead and the guests, counted', async ({ page }) =>
   await expect(page.locator('tr[data-day]')).toHaveCount(7);
   const guests = page.getByRole('region', { name: 'Guests this week' });
   await expect(guests).toContainText('Maria Test');
-  await expect(guests).toContainText('Guest of Ana Test, dinner on Wed 3 Mar');
+  await expect(guests).toContainText('Maria Test, with Ana');
+  await expect(guests).toContainText('Wed 3 Mar, dinner');
   await expect(guests.getByText('Counted')).toBeVisible();
 });
 

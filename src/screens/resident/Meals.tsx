@@ -1,23 +1,16 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { ScreenProps } from '../registry.ts';
 import { Card, Row } from '../../components/Row.tsx';
 import { DayEditor } from './DayEditor.tsx';
 import { useRun, type Ctx } from './useRun.ts';
 import { Group } from '../../components/Group.tsx';
-import { navigate } from '../../shell/route.ts';
+import { linkedPart, navigate } from '../../shell/route.ts';
+import { DatePick } from '../../components/DatePick.tsx';
+import { Select } from '../../components/Select.tsx';
+import { DIET_LABEL, DIETS, type Diet } from '../../lib/diets.ts';
 import { Sheet } from '../../components/Sheet.tsx';
 import { useSheet } from '../../components/useSheet.ts';
-import {
-  Button,
-  Buttons,
-  Chip,
-  Hint,
-  Label,
-  Opt,
-  Seg,
-  Title,
-  fieldClass,
-} from '../../components/Controls.tsx';
+import { Button, Buttons, Hint, Label, Opt, Seg, Title, fieldClass } from '../../components/Controls.tsx';
 import { DayRow, Legend, type MarkState } from '../../components/DayRow.tsx';
 import { MonthCal, MonthNav, type CellState } from '../../components/MonthCal.tsx';
 import {
@@ -54,15 +47,7 @@ import {
   type Guest,
   type Slot,
 } from './mealsData.ts';
-import {
-  deadlineSentences,
-  MEAL_CODE,
-  MEAL_LABEL,
-  mealWord,
-  NOT_EATING,
-  openTodayHeadline,
-  OPTION_LABEL,
-} from './mealCopy.ts';
+import { MEAL_CODE, MEAL_LABEL, mealWord, NOT_EATING, openTodayHeadline, OPTION_LABEL } from './mealCopy.ts';
 
 /* Resident Meals, ported from prototype v4.2 (`Meals`, `DayEditor`, `PatEditor`, `Away`, `Guest`).
    Decisions in doc 12: G1 no prices, G2 no feedback shortcut yet, G4 the database decides,
@@ -88,15 +73,10 @@ function UsualEditor({ weekday, ctx }: { weekday: number; ctx: Ctx }) {
   };
   return (
     <>
-      <p className="m-0 mb-4 text-t4 text-body">
-        This sets every {weekdayName(weekday)} from now on. Days you have already changed stay as they are.
-      </p>
-      {!version && (
-        <Hint>
-          Meals you leave out mean not eating. Once your usual week is set, it is your answer, so meal
-          reminders stop.
-        </Hint>
-      )}
+      <p className="m-0 mb-1 text-t4 text-body">Every {weekdayName(weekday)} from now on.</p>
+      <Hint>Days you changed stay as they are.</Hint>
+      {!version && <Hint>Once it is set, meal reminders stop.</Hint>}
+      <div className="mb-4" />
       {MEALS.map((meal) => {
         const cur = usualFor(version, weekday, meal);
         return (
@@ -138,8 +118,8 @@ function AwayForm({ ctx, onDone }: { ctx: Ctx; onDone: () => void }) {
     a === null || b === null
       ? 'Tap the first day, then the last.'
       : a === b
-        ? `${niceDay(a)}. Meals that day cleared.`
-        : `${dayRange(a, b)}. Meals cleared, kitchen told.`;
+        ? `${niceDay(a)}. That day's meals are cleared.`
+        : `${dayRange(a, b)}. Meals cleared.`;
   return (
     <>
       <MonthNav
@@ -176,11 +156,12 @@ function GuestForm({ ctx, onDone }: { ctx: Ctx; onDone: () => void }) {
   const { data, run, busy, client } = ctx;
   const [name, setName] = useState('');
   const [meal, setMeal] = useState<Meal>('dinner');
-  const [day, setDay] = useState<Day | null>(null);
   const notice = Number(data.settings['guest.notice_days']);
   const noticeOk = Number.isInteger(notice) && notice >= 0;
-  const days = Array.from({ length: DAYS_SHOWN }, (_, i) => addDays(data.today, i));
-  const tooLate = (d: Day) => !noticeOk || d < addDays(data.today, notice);
+  const first = addDays(data.today, noticeOk ? notice : 1);
+  const [day, setDay] = useState<Day | null>(first);
+  const [diet, setDiet] = useState<Diet | ''>('');
+  const [note, setNote] = useState('');
   return (
     <>
       <Label htmlFor="guest-name">Your friend's name</Label>
@@ -192,28 +173,57 @@ function GuestForm({ ctx, onDone }: { ctx: Ctx; onDone: () => void }) {
         autoComplete="off"
         onChange={(e) => setName(e.target.value)}
       />
-      <Label>Which day</Label>
-      <div className="mt-2 flex flex-wrap gap-[6px]" role="group" aria-label="Which day">
-        {days.map((d) => (
-          <Chip key={d} on={day === d} disabled={tooLate(d)} onClick={() => setDay(d)}>
-            {shortWeekday(d)} {Number(d.slice(8, 10))}
-          </Chip>
-        ))}
+      <div className="grid grid-cols-2 gap-3">
+        <div>
+          <Label>Which day</Label>
+          <div className="mt-[6px]">
+            <DatePick
+              label="Which day"
+              value={day}
+              today={data.today}
+              min={first}
+              days={60}
+              onPick={setDay}
+            />
+          </div>
+        </div>
+        <div>
+          <Label>Which meal</Label>
+          <div className="mt-[6px]">
+            <Seg
+              label="Which meal"
+              value={meal}
+              onChange={setMeal}
+              options={(['lunch', 'dinner'] as const).map((m) => ({ value: m, label: MEAL_LABEL[m] }))}
+            />
+          </div>
+        </div>
       </div>
       {noticeOk && notice > 0 && (
         <Hint>
-          Guests need {notice === 1 ? "a day's" : `${notice} days'`} notice, so the greyed days are too late.
+          {notice === 1 ? "A day's notice" : `${notice} days' notice`}, so from {niceDay(first)}.
         </Hint>
       )}
-      <Label>Which meal</Label>
-      <div className="mt-2 flex flex-wrap gap-[6px]" role="group" aria-label="Which meal">
-        {(['lunch', 'dinner'] as const).map((m) => (
-          <Chip key={m} on={meal === m} onClick={() => setMeal(m)}>
-            {MEAL_LABEL[m]}
-          </Chip>
-        ))}
+      <Label>Dietary need</Label>
+      <div className="mt-[6px]">
+        <Select
+          label="Dietary need"
+          value={diet}
+          options={[{ value: '', label: 'None' }, ...DIETS.map((d) => ({ value: d, label: DIET_LABEL[d] }))]}
+          onChange={(v) => setDiet(v as Diet | '')}
+        />
       </div>
-      <Hint>She is counted as soon as you send this. Housekeeping confirms and tells you how to pay.</Hint>
+      <Label htmlFor="guest-note">For housekeeping (optional)</Label>
+      <textarea
+        id="guest-note"
+        className={fieldClass}
+        rows={2}
+        maxLength={500}
+        value={note}
+        placeholder="Anything they should know"
+        onChange={(e) => setNote(e.target.value)}
+      />
+      <Hint>Counted once you send. Housekeeping confirms.</Hint>
       <Buttons className="mt-4">
         <Button
           disabled={!name.trim() || day === null || busy}
@@ -221,13 +231,8 @@ function GuestForm({ ctx, onDone }: { ctx: Ctx; onDone: () => void }) {
             if (!day) return;
             const who = name.trim();
             const ok = await run(
-              () =>
-                askForGuest(client, {
-                  name: who,
-                  day,
-                  meal,
-                }),
-              `${who} is on the count. Housekeeping has it.`,
+              () => askForGuest(client, { name: who, day, meal, diet: diet || null, note }),
+              `${who} is on the count.`,
             );
             if (ok) onDone();
           }}
@@ -283,7 +288,14 @@ export function Meals({ client, me }: ScreenProps) {
   const now = useNow();
   const { run, busy } = useRun(reload);
   const [view, setView] = useState<'week' | 'usual'>('week');
-  const sheet = useSheet<Window>();
+  // /meals/away and /meals/guest open that form straight away (Help).
+  const [link] = useState(linkedPart);
+  const sheet = useSheet<Window>(
+    link === 'away' ? { kind: 'away' } : link === 'guest' ? { kind: 'guest' } : null,
+  );
+  useEffect(() => {
+    if (link) navigate('/meals', { replace: true });
+  }, [link]);
 
   if (!data) {
     return (
@@ -324,13 +336,7 @@ export function Meals({ client, me }: ScreenProps) {
       <Title
         eyebrow="Meals"
         title={usual ? 'Your usual week.' : openTodayHeadline(data.settings, now, data.today)}
-        lede={
-          <span className="block min-h-12">
-            {usual
-              ? 'Every week starts from this. Changing a single day does not change it.'
-              : `Nothing marked means you are not eating. ${deadlineSentences(data.settings)}`}
-          </span>
-        }
+        lede={usual ? 'Each week starts from this.' : 'Not marked means not eating.'}
       />
 
       <div className="mt-gin">
@@ -388,7 +394,7 @@ export function Meals({ client, me }: ScreenProps) {
               <Row
                 key={a.id}
                 title={dayRange(a.starts_on, a.ends_on)}
-                subtitle="Your meals are out of the kitchen count for those days."
+                subtitle="Out of the kitchen count."
                 action={
                   <Button kind="quiet" tiny onClick={() => sheet.show({ kind: 'back', away: a })}>
                     I am not away
@@ -407,7 +413,7 @@ export function Meals({ client, me }: ScreenProps) {
               <Row
                 key={g.id}
                 title={`${g.guest_names ?? 'Guest'} at ${g.meal}`}
-                subtitle={`${niceDay(g.on_date)}. ${GUEST_STATE[g.status]}`}
+                subtitle={`${niceDay(g.on_date)}. ${GUEST_STATE[g.status]}${g.diet ? `. ${DIET_LABEL[g.diet]}` : ''}`}
                 action={
                   g.status === 'requested' ? (
                     <Button kind="quiet" tiny onClick={() => sheet.show({ kind: 'withdraw', guest: g })}>
@@ -425,19 +431,19 @@ export function Meals({ client, me }: ScreenProps) {
         <Card>
           <Row
             title="I will be away"
-            subtitle="Clears your meals for a run of days and tells the kitchen"
+            subtitle="Clears your meals and tells the kitchen"
             chevron
             onClick={() => sheet.show({ kind: 'away' })}
           />
           <Row
             title="Bring a friend to a meal"
-            subtitle="Housekeeping confirms and tells you how to pay"
+            subtitle="Housekeeping confirms it"
             chevron
             onClick={() => sheet.show({ kind: 'guest' })}
           />
           <Row
             title="Say something about a meal"
-            subtitle="Goes to housekeeping, who runs the kitchen with the cook"
+            subtitle="Goes to housekeeping"
             chevron
             onClick={() => navigate('/help/meal')}
           />

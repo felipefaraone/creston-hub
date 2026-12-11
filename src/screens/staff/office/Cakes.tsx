@@ -99,7 +99,7 @@ export function Cakes({
                 stripe="var(--color-red)"
                 at={ddmm(b.on)}
                 title={b.p.full_name}
-                subtitle="Nobody has the cake. This is the one that gets missed."
+                subtitle="Nobody has the cake"
                 action={
                   <Select
                     shape="state"
@@ -131,7 +131,7 @@ export function Cakes({
               />
             ))}
           </Card>
-          <Hint>One name per birthday. Shared between everyone is how it has been missed before.</Hint>
+          <Hint>One name per cake, so it is never missed.</Hint>
         </Group>
       )}
       <Group title="Birthdays coming up">

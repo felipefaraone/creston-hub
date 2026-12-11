@@ -1,3 +1,4 @@
+import type { Diet } from '../../lib/diets.ts';
 import { useFreshDay } from '../../lib/useFreshDay.ts';
 import { useCallback, useEffect, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
@@ -37,6 +38,8 @@ export type Guest = {
   on_date: Day;
   meal: Meal;
   guest_names: string | null;
+  /** Her dietary code, from the same closed list as residents' (change record 007). */
+  diet?: Diet | null;
   status: GuestStatus;
 };
 
@@ -99,7 +102,7 @@ export async function loadMeals(client: SupabaseClient, personId: string): Promi
       .order('starts_on'),
     client
       .from('guest_meals')
-      .select('id, request_id, on_date, meal, guest_names, status')
+      .select('id, request_id, on_date, meal, guest_names, diet, status')
       .eq('host_person_id', personId)
       .gte('on_date', today)
       .order('on_date'),
@@ -226,8 +229,17 @@ export async function cancelAway(client: SupabaseClient, away: string) {
 }
 
 /** A guest: one call makes the request to housekeeping and the counted guest together (S4, G7). */
-export async function askForGuest(client: SupabaseClient, g: { name: string; day: Day; meal: Meal }) {
-  const { error } = await client.rpc('ask_for_guest', { on_date: g.day, meal: g.meal, guest_name: g.name });
+export async function askForGuest(
+  client: SupabaseClient,
+  g: { name: string; day: Day; meal: Meal; diet?: Diet | null; note?: string },
+) {
+  const { error } = await client.rpc('ask_for_guest', {
+    on_date: g.day,
+    meal: g.meal,
+    guest_name: g.name,
+    diet: g.diet ?? null,
+    note: g.note?.trim() || null,
+  });
   if (error) throw error;
 }
 

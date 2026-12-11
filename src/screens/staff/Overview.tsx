@@ -18,7 +18,7 @@ import { deadlineSentences } from '../resident/mealCopy.ts';
 import { neverSetUp, useKitchenData } from './kitchenData.ts';
 import { useHouse, typeOf, accountName, called, personOf, staffStarted } from '../duties/data.ts';
 import { StatusChip } from '../duties/StatusChip.tsx';
-import { KIND_LABEL, whenWords } from '../duties/requestWords.ts';
+import { whenWords } from '../duties/requestWords.ts';
 import { must, staffRefusal, useStaff, type StaffData } from './office/data.ts';
 import { digestText, whatsAppLink } from '../duties/digest.ts';
 import type { House } from '../duties/data.ts';
@@ -115,6 +115,7 @@ export function Overview({ client, me }: ScreenProps) {
                 key={r.id}
                 stripe="var(--color-green)"
                 title={r.subject}
+                free
                 subtitle={`${from(r)} · ${whenWords(r.created_at, h.zone, now)}`}
                 action={<StatusChip r={r} />}
                 onClick={() => navigate(`/requests/${r.id}`)}
@@ -125,7 +126,7 @@ export function Overview({ client, me }: ScreenProps) {
       </Group>
 
       <Group
-        title="Nobody has picked these up"
+        title="Not taken yet"
         action={free.length > 0 ? 'See all requests' : undefined}
         onAction={() => navigate('/requests')}
       >
@@ -136,8 +137,9 @@ export function Overview({ client, me }: ScreenProps) {
             {offers.map((r) => (
               <Row
                 key={r.id}
-                title={`Confirm ${called(personOf(h, r.covered_by_person_id))} for ${r.subject.toLowerCase()}`}
-                subtitle={`${from(r)} asked for cover and ${called(personOf(h, r.covered_by_person_id))} offered`}
+                title={r.subject}
+                free
+                subtitle={`${called(personOf(h, r.covered_by_person_id))} offered for ${from(r)}`}
                 action={<State tone="wait">Confirm</State>}
                 onClick={() => navigate(`/requests/${r.id}`)}
               />
@@ -146,7 +148,8 @@ export function Overview({ client, me }: ScreenProps) {
               <Row
                 key={r.id}
                 title={r.subject}
-                subtitle={`${from(r)} · ${KIND_LABEL[r.kind].toLowerCase()} · ${whenWords(r.created_at, h.zone, now)}`}
+                free
+                subtitle={`${from(r)} · ${whenWords(r.created_at, h.zone, now)}`}
                 action={<State>{r.kind === 'cover' ? 'Look' : 'Take it on'}</State>}
                 onClick={() => navigate(`/requests/${r.id}`)}
               />
@@ -159,11 +162,11 @@ export function Overview({ client, me }: ScreenProps) {
         <Card>
           {notSetUp.length > 0 && (
             <Row
-              title={`${notSetUp.length} ${notSetUp.length === 1 ? 'resident has' : 'residents have'} not set up their meals`}
-              subtitle={`${notSetUp
-                .slice(0, 4)
+              title={`${notSetUp.length} ${notSetUp.length === 1 ? 'meal plan' : 'meal plans'} missing`}
+              subtitle={notSetUp
+                .slice(0, 3)
                 .map((p) => p.nickname ?? p.full_name.split(' ')[0])
-                .join(', ')} · the kitchen is not cooking for them`}
+                .join(', ')}
               action={<State>Look</State>}
               onClick={() => setLooking(true)}
             />
@@ -172,16 +175,16 @@ export function Overview({ client, me }: ScreenProps) {
             <Row
               key={`${name}${d}`}
               stripe="var(--color-warn)"
-              title={`${name} on ${niceDay(d).split(' ')[0]} has nobody on it`}
-              subtitle={niceDay(d)}
+              title={`${name}, ${niceDay(d)}`}
+              subtitle="Nobody on it"
               action={<State>Fill it</State>}
               onClick={() => navigate('/schedule')}
             />
           ))}
           {drafts.length > 0 && (
             <Row
-              title={`${drafts.length} ${drafts.length === 1 ? 'duty is' : 'duties are'} not published`}
-              subtitle="Nobody else sees a duty until the week is published."
+              title={`${drafts.length} ${drafts.length === 1 ? 'draft duty' : 'draft duties'}`}
+              subtitle="Unseen until published"
               action={<State>Publish</State>}
               onClick={() => navigate('/schedule')}
             />
@@ -189,24 +192,25 @@ export function Overview({ client, me }: ScreenProps) {
           {stale.map((g) => (
             <Row
               key={g.id}
-              title={`${g.title} is out of date`}
-              subtitle={`Review was due ${niceDay(g.review_due_on)}`}
+              title={g.title}
+              free
+              subtitle={`Review due ${niceDay(g.review_due_on)}`}
               action={<State>Review</State>}
               onClick={() => navigate('/house/guides')}
             />
           ))}
           {invited.length > 0 && (
             <Row
-              title={`${invited.length} invited, not signed in yet`}
-              subtitle="They sign in with their email and a code."
+              title={`${invited.length} not signed in`}
+              subtitle="Invited by email"
               action={<State>Look</State>}
               onClick={() => navigate('/house')}
             />
           )}
           {!committee && (
             <Row
-              title="The House Committee login is not set up"
-              subtitle="One shared login for events and the board."
+              title="No committee login"
+              subtitle="For events and the board"
               action={<State>Invite</State>}
               onClick={() => navigate('/house/team')}
             />
@@ -224,14 +228,14 @@ export function Overview({ client, me }: ScreenProps) {
           <Row
             icon={<Icon n="bell" size={17} />}
             title="Post a notice"
-            subtitle="The board. It must have a date to come down."
+            subtitle="It needs a date to come down"
             chevron
             onClick={() => navigate('/house/post')}
           />
           <Row
             icon={<Icon n="chat" size={17} />}
             title="Message someone"
-            subtitle="One resident at a time. She reads it under Help."
+            subtitle="One resident, in her Help"
             chevron
             onClick={() => navigate('/requests/message')}
           />
