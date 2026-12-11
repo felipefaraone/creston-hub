@@ -9,6 +9,7 @@ import { Card, Row } from '../../components/Row.tsx';
 import { Group } from '../../components/Group.tsx';
 import { Sheet } from '../../components/Sheet.tsx';
 import { useSheet } from '../../components/useSheet.ts';
+import { WeekdayHead } from '../../components/MonthCal.tsx';
 import { Icon } from '../../components/Icon.tsx';
 import { addMonths, clockWords, longDate, MONTHS, monthCells, monthOf, niceDay } from '../../lib/dates.ts';
 import { dayIn, wallTime, type Day } from '../../lib/meals.ts';
@@ -45,10 +46,10 @@ type Item = {
 
 /* The prototype's four colours (.pip): a duty yellow, a booking ink, an event green, a birthday red. */
 const DOT: Record<Exclude<Item['dot'], 'away'>, string> = {
-  duty: 'var(--color-yellow)',
-  book: 'var(--color-ink)',
-  event: 'var(--color-green)',
-  cake: 'var(--color-red)',
+  duty: 'var(--color-dot-duty)',
+  book: 'var(--color-dot-book)',
+  event: 'var(--color-dot-going)',
+  cake: 'var(--color-dot-birthday)',
 };
 const KEY: [keyof typeof DOT, string][] = [
   ['duty', 'Duty'],
@@ -117,7 +118,7 @@ function itemsOf(h: HouseData, me: Me): Item[] {
     out.push({
       key: `p${p.id}`,
       day: on,
-      at: 'cake',
+      at: '',
       title: `${p.full_name}'s birthday`,
       sub: cake ? `${called(personOf(h, cake.person_id))} has the cake` : 'No cake yet',
       dot: 'cake',
@@ -198,20 +199,13 @@ export function Diary({ client, me }: ScreenProps) {
     ) : (
       <State>Open</State>
     );
+  // The stripe on a row is its dot's colour, so a colour means one thing across the diary.
   const stripeOf = (i: Item) =>
-    i.dot === 'cake'
-      ? 'var(--color-red)'
-      : i.dot === 'duty'
-        ? me.corridor
-          ? `var(--color-${me.corridor.colour})`
-          : 'var(--color-yellow)'
-        : i.dot === 'book'
-          ? 'var(--color-ink)'
-          : i.dot === 'away'
-            ? 'var(--color-rule)'
-            : answers.get(i.event!.id) === 'yes'
-              ? 'var(--color-green)'
-              : 'transparent';
+    i.dot === 'away'
+      ? 'var(--color-rule)'
+      : i.dot === 'event' && answers.get(i.event!.id) !== 'yes'
+        ? 'transparent'
+        : DOT[i.dot];
   const eventDay = (e: HouseEvent) => dayIn(new Date(e.starts_at), h.zone);
   const programme = h.events
     .filter((e) => eventDay(e) >= h.today)
@@ -297,12 +291,8 @@ export function Diary({ client, me }: ScreenProps) {
               </button>
             </div>
             <div className="mt-2 rounded-card border border-rule bg-paper px-2 py-[6px]">
-              <div className="grid grid-cols-7">
-                {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((d, i) => (
-                  <span key={i} aria-hidden className="py-1 text-center font-mono text-t6 text-mute">
-                    {d}
-                  </span>
-                ))}
+              <div className="pt-1">
+                <WeekdayHead />
               </div>
               <div className="grid grid-cols-7 gap-y-[2px]">
                 {weeksOf(shownMonth).map((d, i) => {
@@ -329,13 +319,9 @@ export function Diary({ client, me }: ScreenProps) {
                       }`}
                     >
                       {Number(d.slice(8, 10))}
-                      <span className="flex h-1 gap-[2px]">
+                      <span className="flex h-[6px] gap-[2px]">
                         {dots.map((k) => (
-                          <i
-                            key={k}
-                            className="size-1 rounded-[2px]"
-                            style={{ background: on ? 'var(--color-on-ink)' : DOT[k] }}
-                          />
+                          <i key={k} className="size-[6px] rounded-full" style={{ background: DOT[k] }} />
                         ))}
                       </span>
                     </button>
@@ -349,7 +335,7 @@ export function Diary({ client, me }: ScreenProps) {
             >
               {KEY.map(([k, words]) => (
                 <span key={k} className="flex items-center gap-[5px]">
-                  <i aria-hidden className="block size-[7px] rounded-[4px]" style={{ background: DOT[k] }} />
+                  <i aria-hidden className="block size-[9px] rounded-full" style={{ background: DOT[k] }} />
                   {words}
                 </span>
               ))}

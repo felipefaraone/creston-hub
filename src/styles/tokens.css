@@ -66,6 +66,12 @@
 
   /* ---- Named from the prototype: colours that lived only in the script ---- */
   --color-cake: #c8a24a; /* birthdays on calendars and rows */
+  /* Diary dots (12 Dec): four hues far apart, told apart at a glance and by most colour blind
+     eyes too (after Okabe and Ito), each clear on white and on the ink of a chosen day. */
+  --color-dot-duty: #e08a00;
+  --color-dot-book: #1f7ac4;
+  --color-dot-going: #12a37a;
+  --color-dot-birthday: #d0559a;
   --color-housekeeping: #5b4a2e; /* housekeeping account avatar */
   --color-on-ink: #ffffff; /* text and icons on ink or green */
   --color-crop: #111111; /* photo cropper backdrop */

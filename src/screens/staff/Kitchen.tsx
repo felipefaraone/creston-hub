@@ -9,6 +9,7 @@ import { Group } from '../../components/Group.tsx';
 import { Icon } from '../../components/Icon.tsx';
 import { Sheet } from '../../components/Sheet.tsx';
 import { useSheet } from '../../components/useSheet.ts';
+import { WeekdayHead } from '../../components/MonthCal.tsx';
 import { addMonths, longDate, MONTHS, monthCells, monthOf } from '../../lib/dates.ts';
 import { dayIn, type Day } from '../../lib/meals.ts';
 import { useRun } from '../resident/useRun.ts';
@@ -131,6 +132,7 @@ export function KitchenCalendar({ client, me }: ScreenProps) {
         </button>
       </div>
       <div className="mt-2 grid grid-cols-7 gap-[3px] rounded-card border border-rule bg-paper p-3">
+        <WeekdayHead />
         {monthCells(shown).map((d, i) => {
           if (!d) return <div key={`x${i}`} className="h-[46px]" />;
           const f = c.feasts.some((x) => x.on_date === d);

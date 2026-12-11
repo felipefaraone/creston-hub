@@ -62,15 +62,7 @@ export function MonthCal({
 }) {
   return (
     <div className="mt-2 grid grid-cols-7 gap-[3px] rounded-card border border-rule bg-paper p-3">
-      {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((d, i) => (
-        <div
-          key={i}
-          aria-hidden
-          className="py-[5px] text-center font-mono text-t6 tracking-[0.06em] text-mute"
-        >
-          {d}
-        </div>
-      ))}
+      <WeekdayHead />
       {monthCells(month).map((d, i) => {
         if (!d) return <div key={`x${i}`} className="h-[42px]" />;
         const s = state(d);
@@ -98,6 +90,20 @@ export function MonthCal({
           </button>
         );
       })}
+    </div>
+  );
+}
+
+/** The weekday names over a month: two letters (no two Ts or Ss alike), bold and in the sans
+    face, over a hairline, so they never read as dates (Felipe, 12 Dec). One per calendar. */
+export function WeekdayHead() {
+  return (
+    <div aria-hidden className="col-span-7 mb-1 grid grid-cols-7 border-b border-line pb-[6px]">
+      {['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'].map((d) => (
+        <span key={d} className="text-center text-t6 font-bold tracking-[0.04em] text-body uppercase">
+          {d}
+        </span>
+      ))}
     </div>
   );
 }
