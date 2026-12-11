@@ -170,8 +170,8 @@ export function Shell({ client, me, screens, onSignOut, fallback, top, notificat
       aria-expanded={panel}
       aria-label={unread ? `Notifications, ${unread} new` : 'Notifications'}
       aria-current={onNotes ? 'page' : undefined}
-      className={`relative grid size-tap flex-none place-items-center rounded-box border ${
-        onNotes ? 'border-green-soft bg-green-soft text-green' : 'border-rule bg-paper text-body'
+      className={`relative grid size-tap flex-none place-items-center rounded-box ${
+        onNotes || panel ? 'bg-green-soft text-green' : 'bg-transparent text-body hover:bg-wash'
       }`}
       onClick={() => {
         // A panel under the bell on a computer; the page itself on a phone.
@@ -247,7 +247,7 @@ export function Shell({ client, me, screens, onSignOut, fallback, top, notificat
             <button
               type="button"
               aria-label="Account"
-              className="flex h-tap flex-none items-center rounded-full border border-rule bg-paper px-[6px] py-[5px]"
+              className="flex size-tap flex-none items-center justify-center rounded-full bg-transparent hover:bg-wash"
               onClick={() => setMenu((m) => !m)}
             >
               <Avatar me={me} />
