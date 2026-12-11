@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Chip, fieldClass } from '../../components/Controls.tsx';
+import { Chip, SearchField } from '../../components/Controls.tsx';
+import { Group } from '../../components/Group.tsx';
 import { niceDay, shortDate, shortWeekday } from '../../lib/dates.ts';
 import { MEALS, type Day, type Meal, type Variant } from '../../lib/meals.ts';
 import { MEAL_LABEL } from '../resident/mealCopy.ts';
@@ -19,9 +20,9 @@ import { addDays } from '../../lib/meals.ts';
 
 const ALT_WORD: Record<Meal, string | null> = { breakfast: null, lunch: 'packed', dinner: 'late' };
 
-const th =
-  'border-b border-rule py-[11px] text-left font-mono text-t6 font-medium tracking-[0.08em] whitespace-nowrap text-mute uppercase';
-const td = 'border-b border-line py-3 align-top text-t4 [tr:last-child_&]:border-b-0';
+// Column heads in the sans face, sentence case: short enough to fit a phone column (12 Dec).
+const th = 'border-b border-rule bg-wash py-[11px] text-t5 font-semibold whitespace-nowrap text-mute';
+const td = 'border-b border-line py-3 align-middle text-t4 [tr:last-child_&]:border-b-0';
 const num = 'text-right font-mono font-medium tabular-nums';
 // Cell padding: wide in the week table; narrow on a phone in the names table so it fits without scrolling.
 const pad = 'px-[15px]';
@@ -53,7 +54,7 @@ export function CountBoxes({ data, day }: { data: KitchenData; day: Day }) {
                   <b className="font-mono">{c[m].alt}</b> {alt === 'packed' ? 'packed lunch' : 'late dinner'}
                 </>
               ) : (
-                <span className="text-mute">All in the dining room</span>
+                <span className="text-mute">Dining room</span>
               )}
             </div>
           </section>
@@ -71,7 +72,7 @@ export function WeekCounts({ data, onDay }: { data: KitchenData; onDay?: (d: Day
       <table className="w-full min-w-[540px] border-collapse">
         <thead>
           <tr>
-            <th className={`${th} ${pad}`}>Day</th>
+            <th className={`${th} ${pad} text-left`}>Day</th>
             <th className={`${th} ${pad} text-right`}>Breakfast</th>
             <th className={`${th} ${pad} text-right`}>Lunch</th>
             <th className={`${th} ${pad} text-right`}>Packed</th>
@@ -168,7 +169,6 @@ export function NamesTable({
 }) {
   const [q, setQ] = useState('');
   const [onlyGaps, setOnlyGaps] = useState(false);
-  const c = countDay(data, day);
   const shown = data.residents.filter(
     (r) =>
       r.full_name.toLowerCase().includes(q.trim().toLowerCase()) &&
@@ -177,33 +177,24 @@ export function NamesTable({
   const guests = q || onlyGaps ? [] : data.guests.filter((g) => g.on_date === day);
   const host = (id: string) => data.residents.find((r) => r.id === id);
   return (
-    <>
+    // Print sits with the table it prints, in the group's header (12 Dec), not loose at the top.
+    <Group title="Names" action="Print" onAction={() => window.print()}>
       {onPick && (
-        <div className="mt-gin flex flex-wrap items-center gap-2 print:hidden">
-          <input
-            aria-label="Find a resident"
-            placeholder="Find a resident"
-            className={`${fieldClass} mt-0 max-w-[280px]`}
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-          />
+        <div className="mb-3 flex items-center gap-2 print:hidden">
+          <SearchField label="Find a resident" value={q} onChange={setQ} />
           <Chip on={onlyGaps} onClick={() => setOnlyGaps(!onlyGaps)}>
             Only gaps
           </Chip>
         </div>
       )}
-      <div className="mt-gin overflow-x-auto rounded-card border border-rule bg-paper print:overflow-visible">
+      <div className="overflow-x-auto rounded-card border border-rule bg-paper print:overflow-visible">
         <table aria-label={`Names for ${niceDay(day)}`} className="w-full table-fixed border-collapse">
           <thead>
             <tr>
-              <th className={`${th} ${pad} sticky left-0 z-[1] w-[36%] bg-wash`}>Resident</th>
+              <th className={`${th} ${pad} sticky left-0 z-[1] w-[38%] text-left`}>Name</th>
               {MEALS.map((m) => (
                 <th key={m} className={`${th} ${padMeal} text-center`}>
                   {MEAL_LABEL[m]}
-                  <span className="block font-mono text-t5 tracking-normal whitespace-normal normal-case">
-                    {c[m].normal + c[m].guests}
-                    {ALT_WORD[m] ? ` + ${c[m].alt} ${ALT_WORD[m]}` : ''}
-                  </span>
                 </th>
               ))}
             </tr>
@@ -224,7 +215,7 @@ export function NamesTable({
                     <span className="block text-t4 font-medium">{r.full_name}</span>
                   )}
                   {r.diets.length > 0 && (
-                    <span className="block font-mono text-t5 text-mute">
+                    <span className="block truncate text-t5 text-mute">
                       {r.diets.map((d) => DIET_LABEL[d]).join(', ')}
                     </span>
                   )}
@@ -254,10 +245,14 @@ export function NamesTable({
             {guests.map((g) => (
               <tr key={g.id} className="bg-wash">
                 <td className={`${td} ${pad} sticky left-0 z-[1] bg-wash`}>
-                  <span className="block text-t4 font-medium">{g.guest_names ?? 'Guest'}</span>
-                  <span className="block font-mono text-t5 text-mute">
-                    Guest of {host(g.host_person_id)?.full_name.split(' ')[0] ?? 'a resident'}
-                    {g.diet ? `, ${DIET_LABEL[g.diet]}` : ''}
+                  <span className="block truncate text-t4 font-medium">{g.guest_names ?? 'Guest'}</span>
+                  <span
+                    className="block truncate text-t5 text-mute"
+                    title={`Guest of ${host(g.host_person_id)?.full_name ?? 'a resident'}`}
+                  >
+                    {g.diet
+                      ? `Guest · ${DIET_LABEL[g.diet]}`
+                      : `${host(g.host_person_id)?.full_name.split(' ')[0] ?? 'A'}'s guest`}
                   </span>
                 </td>
                 {MEALS.map((m) => (
@@ -274,23 +269,6 @@ export function NamesTable({
           </tbody>
         </table>
       </div>
-    </>
-  );
-}
-
-/* A paper copy of the day for the kitchen (M5 review): during the parallel run with Homebook
-   (doc 08, condition 3) the kitchen may want the list on the bench. Prints the counts and the
-   names table only; menus, search and buttons are left off the page. */
-export function PrintDay() {
-  return (
-    <div className="mt-2 flex print:hidden">
-      <button
-        type="button"
-        onClick={() => window.print()}
-        className="inline-flex min-h-tap-sm items-center rounded-control border border-rule bg-paper px-[13px] text-t4 font-semibold text-body"
-      >
-        Print this day
-      </button>
-    </div>
+    </Group>
   );
 }

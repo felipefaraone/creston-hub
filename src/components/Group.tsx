@@ -21,7 +21,7 @@ export function Group({ title, label, action, onAction, children }: GroupProps) 
           {action && (
             <button
               type="button"
-              className="min-h-8 border-0 bg-transparent py-1 text-t4 font-semibold text-green underline underline-offset-3"
+              className="min-h-8 border-0 bg-transparent py-1 text-t4 font-semibold text-green underline underline-offset-3 print:hidden"
               onClick={onAction}
             >
               {action}

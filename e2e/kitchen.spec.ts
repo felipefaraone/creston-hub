@@ -10,14 +10,14 @@ const names = (page: Page) => page.getByRole('table', { name: /^Names for/ });
 test('housekeeping sees who is eating today: counts, names, dietary labels and guests', async ({ page }) => {
   await openAs(page, HOUSEKEEPING, kitchenDb(), '/meals');
   await expect(page.getByRole('heading', { name: 'Who is eating today.' })).toBeVisible();
-  await expect(page.getByText('Lunch and dinner close at 9am, in 30 minutes.')).toBeVisible();
+  await expect(page.getByText('Lunch and dinner close in 30 minutes.')).toBeVisible();
   await expect(count(page, 'Breakfast')).toHaveText('2');
   await expect(count(page, 'Lunch')).toHaveText('1');
   // Bea in the dining room, Ana's guest; Ana is on late dinner.
   await expect(count(page, 'Dinner')).toHaveText('2');
   await expect(page.getByRole('region', { name: 'Dinner count' })).toContainText('1 late dinner');
   await expect(names(page).getByText('Halal')).toBeVisible();
-  await expect(names(page).getByText('Guest of Ana')).toBeVisible();
+  await expect(names(page).getByText("Ana's guest")).toBeVisible();
   await expect(names(page).getByText('Dee Left')).toHaveCount(0);
 });
 
@@ -68,7 +68,7 @@ test('housekeeping looks at tomorrow and the week ahead, and opens any day for n
 test('housekeeping sees who never set up meals, and who is away', async ({ page }) => {
   await openAs(page, HOUSEKEEPING, kitchenDb(), '/meals');
   await expect(page.getByRole('region', { name: 'Never set up their meals' })).toContainText(
-    'Cleo has no usual week',
+    'Cleo TestNo usual week, so not counted',
   );
   await expect(page.getByRole('region', { name: 'Away this week' })).toContainText('Bea Test');
   await expect(page.getByRole('region', { name: 'Away this week' })).toContainText('Sat 6 Mar to Sun 7 Mar');
@@ -92,7 +92,7 @@ test('the cook sees today and tomorrow, with names and labels, and cannot change
   const db = kitchenDb();
   await openAs(page, COOK, db, '/today');
   await expect(page.getByRole('heading', { name: "Today's names." })).toBeVisible();
-  await expect(page.getByText('Names can change until then.')).toBeVisible();
+  await expect(page.getByText('Lunch and dinner close in 30 minutes.')).toBeVisible();
   await expect(count(page, 'Breakfast')).toHaveText('2');
   await expect(names(page).getByText('Halal')).toBeVisible();
   await expect(names(page).getByRole('button')).toHaveCount(0);
@@ -137,10 +137,11 @@ test('the kitchen can print the day: counts and names on paper, no menus or sear
       (window as unknown as { printed: number }).printed++;
     };
   });
-  await page.getByRole('button', { name: 'Print this day' }).click();
+  // Print sits with the names it prints (12 Dec).
+  await page.getByRole('region', { name: 'Names' }).getByRole('button', { name: 'Print' }).click();
   expect(await page.evaluate(() => (window as unknown as { printed: number }).printed)).toBe(1);
   await page.emulateMedia({ media: 'print' });
   await expect(page.getByRole('table', { name: /Names for/ })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Print this day' })).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Print' })).toBeHidden();
   await expect(page.getByRole('group', { name: 'Which day' })).toBeHidden();
 });

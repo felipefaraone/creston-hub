@@ -272,6 +272,33 @@ export function Label({ htmlFor, children }: { htmlFor?: string; children: React
 export const fieldClass =
   'mt-[6px] min-h-[46px] w-full rounded-control border border-rule bg-wash px-[13px] py-[11px] text-t3';
 
+/** A search box: a magnifier inside it, the same height as a chip beside it (42px). */
+export function SearchField({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+}) {
+  return (
+    <label className="relative block w-full max-w-[300px] min-w-0 flex-1">
+      <span className="pointer-events-none absolute top-1/2 left-[12px] -translate-y-1/2 text-mute">
+        <Icon n="search" size={16} />
+      </span>
+      <input
+        type="search"
+        aria-label={label}
+        placeholder={label}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className="h-[42px] w-full rounded-control border border-rule bg-paper pr-3 pl-[36px] text-t4"
+      />
+    </label>
+  );
+}
+
 /** A note in a window: waiting (amber) or refused (red). */
 export function Note({ tone, children }: { tone: 'wait' | 'no'; children: ReactNode }) {
   return (

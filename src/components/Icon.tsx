@@ -43,9 +43,10 @@ const PATHS = {
   ),
   people: (
     <g>
-      <circle cx="9" cy="8" r="3.2" />
-      <path d="M3 20a6 6 0 0 1 12 0" />
-      <path d="M16 5.5a3 3 0 0 1 0 5.6M17.5 20a6 6 0 0 0-2-4.3" />
+      <circle cx="9" cy="8" r="3.5" />
+      <path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6" />
+      <path d="M15.5 4.8a3.5 3.5 0 0 1 0 6.4" />
+      <path d="M18 14.6c2.1.8 3.5 2.8 3.5 5.4" />
     </g>
   ),
   bell: (
@@ -70,6 +71,12 @@ const PATHS = {
   chev: <path d="M9 5l7 7-7 7" />,
   chevl: <path d="M15 5l-7 7 7 7" />,
   chevd: <path d="M5 9l7 7 7-7" />,
+  search: (
+    <g>
+      <circle cx="11" cy="11" r="6.5" />
+      <path d="M20 20l-4.4-4.4" />
+    </g>
+  ),
   link: (
     <g>
       <path d="M14 4h6v6M20 4l-9 9" />

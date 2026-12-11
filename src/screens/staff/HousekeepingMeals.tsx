@@ -6,12 +6,12 @@ import { Group } from '../../components/Group.tsx';
 import { Sheet } from '../../components/Sheet.tsx';
 import { useSheet } from '../../components/useSheet.ts';
 import { useSay } from '../../components/say.ts';
-import { Button, Buttons, Chip, Hint, Opt, Seg, Title } from '../../components/Controls.tsx';
+import { Button, Buttons, Chip, Empty, Hint, Opt, Seg, Title } from '../../components/Controls.tsx';
 import { clockWords, dayRange, longDate, shortWeekday } from '../../lib/dates.ts';
 import { addDays, CHOICES, MEALS, type Day, type Meal, type Variant } from '../../lib/meals.ts';
 import { refusalWords, useNow, zoneOf } from '../resident/mealsData.ts';
-import { deadlineSentences, MEAL_LABEL, NOT_EATING, OPTION_LABEL } from '../resident/mealCopy.ts';
-import { CountBoxes, NamesTable, PrintDay, WeekCounts } from './Counts.tsx';
+import { MEAL_LABEL, NOT_EATING, OPTION_LABEL } from '../resident/mealCopy.ts';
+import { CountBoxes, NamesTable, WeekCounts } from './Counts.tsx';
 import {
   KITCHEN_DAYS,
   neverSetUp,
@@ -138,10 +138,10 @@ export function HousekeepingMeals({ client }: ScreenProps) {
         }
         lede={
           view === 'week'
-            ? 'Numbers for shopping. They firm up as each day closes. Tap a day for names.'
+            ? 'Numbers for shopping. Tap a day for names.'
             : shown === data.today
               ? housekeepingTodayLede(data.settings, now, data.today, zone)
-              : 'Tap a name to change what she is down for. She is told.'
+              : 'Tap a name to change her meals.'
         }
       />
       <div className="mt-gin print:hidden">
@@ -189,44 +189,37 @@ export function HousekeepingMeals({ client }: ScreenProps) {
         </>
       ) : (
         <>
-          <PrintDay />
           <CountBoxes data={data} day={shown} />
           <NamesTable data={data} day={shown} onPick={(r) => sheet.show(r)} />
-          <Hint>Tap a name to change what she is down for. She is told each time.</Hint>
+          <Hint>Tap a name to change her meals. She is told.</Hint>
         </>
       )}
 
       {gaps.length > 0 && (
         <Group title="Never set up their meals">
-          <p className="m-0 mb-2 text-t4 text-mute">
-            {gaps.map((r) => r.nickname || r.full_name.split(' ')[0]).join(', ')}{' '}
-            {gaps.length === 1 ? 'has' : 'have'} no usual week at all, so nothing is counted for{' '}
-            {gaps.length === 1 ? 'her' : 'them'}. Most likely just arrived.
-          </p>
+          <Card>
+            {gaps.map((r) => (
+              <Row key={r.id} title={r.full_name} subtitle="No usual week, so not counted" />
+            ))}
+          </Card>
         </Group>
       )}
 
       <Group title="Away this week">
         {away.length === 0 ? (
-          <div className="rounded-banner border border-dashed border-rule bg-paper px-4 py-[18px] text-t4 text-mute">
-            Nobody has told us they are away.
-          </div>
+          <Empty>Nobody is away.</Empty>
         ) : (
           <Card>
             {away.map((a) => (
               <Row
                 key={a.id}
                 title={data.residents.find((r) => r.id === a.person_id)?.full_name ?? 'A resident'}
-                subtitle={`${dayRange(a.starts_on, a.ends_on)}. Already out of the numbers.`}
+                subtitle={`${dayRange(a.starts_on, a.ends_on)}, not counted`}
               />
             ))}
           </Card>
         )}
       </Group>
-      <Hint>
-        {deadlineSentences(data.settings)} The office sets these. The cook sees these same names on her own
-        screen.
-      </Hint>
 
       <Sheet open={sheet.open} title={sheet.subject?.full_name ?? ''} onClose={sheet.close}>
         {sheet.subject && (

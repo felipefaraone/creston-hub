@@ -3,7 +3,7 @@ import { Loading } from '../../components/Loading.tsx';
 import { useCallback, useEffect, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { ScreenProps } from '../registry.ts';
-import { Button, Buttons, Chip, fieldClass, Hint, Label, Seg, Title } from '../../components/Controls.tsx';
+import { Button, Buttons, fieldClass, Hint, Label, Seg, Title } from '../../components/Controls.tsx';
 import { Card, Row } from '../../components/Row.tsx';
 import { Group } from '../../components/Group.tsx';
 import { Icon } from '../../components/Icon.tsx';
@@ -260,27 +260,16 @@ function FeastForm({
 
 // ---- housekeeping residents ----------------------------------------------------------------
 
-const ROOM_ITEMS = [
-  'Keys',
-  'Heater',
-  'Box fan',
-  'Desk',
-  'Walls',
-  'Decorations: print, icon, crucifix',
-  'Cupboards',
-  'Pillow',
-  'Mattress skirting',
-  'Doona',
-  'Sheets',
-  'Towels',
-  'Blanket',
-  'Bed lamp',
-  'Blinds',
-  'Door',
-  'Carpet',
-  'Towel rack',
-  'Shower and sink',
+/* The prototype's nineteen items, grouped by where she stands to check them (12 Dec): a
+   checklist reads faster as short lists by area than as one cloud of chips. The words are what is
+   stored, so they do not change. */
+const ROOM_AREAS: [string, string[]][] = [
+  ['Room', ['Keys', 'Door', 'Walls', 'Carpet', 'Blinds', 'Heater', 'Box fan', 'Desk', 'Cupboards']],
+  ['On the walls', ['Decorations: print, icon, crucifix']],
+  ['Bed', ['Pillow', 'Mattress skirting', 'Doona', 'Sheets', 'Blanket', 'Bed lamp']],
+  ['Bathroom', ['Towels', 'Towel rack', 'Shower and sink']],
 ];
+const ROOM_ITEMS = ROOM_AREAS.flatMap(([, items]) => items);
 
 type Check = {
   id: string;
@@ -407,32 +396,63 @@ function RoomCheck({
           { value: 'move_out', label: 'Moving out' },
         ]}
       />
-      <p className="mt-3 mb-2 text-t4 text-body">
-        {ticked.size} of {ROOM_ITEMS.length} checked{check ? `, started ${niceDay(check.checked_on)}` : ''}.
-        Saved as you go.
-      </p>
-      <div className="flex flex-wrap gap-[6px]" role="group" aria-label="Items">
-        {ROOM_ITEMS.map((item) => (
-          <Chip
-            key={item}
-            on={ticked.has(item)}
-            disabled={busy}
-            onClick={() => save(ticked.has(item) ? [...ticked].filter((x) => x !== item) : [...ticked, item])}
-          >
-            {item}
-          </Chip>
-        ))}
-      </div>
-      <Buttons className="mt-4">
-        <Button
-          kind="quiet"
+      <div className="mt-4 flex items-center justify-between gap-3">
+        <span className="text-t4 font-semibold text-body">
+          {ticked.size} of {ROOM_ITEMS.length} checked
+        </span>
+        <button
+          type="button"
+          className="border-0 bg-transparent p-0 text-t4 font-semibold text-green disabled:text-faint"
           disabled={busy || ticked.size === ROOM_ITEMS.length}
           onClick={() => save(ROOM_ITEMS)}
         >
-          Everything is fine
-        </Button>
-      </Buttons>
-      <Hint>Only housekeeping sees these checks.</Hint>
+          All fine
+        </button>
+      </div>
+      <div className="mt-2 h-[6px] overflow-hidden rounded-full bg-line" aria-hidden>
+        <div
+          className="h-full rounded-full bg-green transition-[width] duration-200"
+          style={{ width: `${(ticked.size / ROOM_ITEMS.length) * 100}%` }}
+        />
+      </div>
+      <div role="group" aria-label="Items">
+        {ROOM_AREAS.map(([area, items]) => (
+          <div key={area}>
+            <p className="mt-4 mb-[6px] font-mono text-t6 tracking-[0.12em] text-mute uppercase">{area}</p>
+            <div className="overflow-hidden rounded-card border border-rule bg-paper">
+              {items.map((item) => {
+                const on = ticked.has(item);
+                return (
+                  <button
+                    key={item}
+                    type="button"
+                    role="checkbox"
+                    aria-checked={on}
+                    disabled={busy}
+                    onClick={() => save(on ? [...ticked].filter((x) => x !== item) : [...ticked, item])}
+                    className="flex min-h-[48px] w-full items-center gap-3 border-0 border-b border-line bg-transparent px-[15px] text-left last:border-b-0 hover:bg-wash"
+                  >
+                    <span
+                      aria-hidden
+                      className={`grid size-[22px] flex-none place-items-center rounded-[6px] border-[1.5px] ${
+                        on ? 'border-green bg-green text-on-ink' : 'border-faint bg-paper'
+                      }`}
+                    >
+                      {on && <Icon n="check" size={14} />}
+                    </span>
+                    <span className={`truncate text-t4 ${on ? 'text-mute line-through' : 'text-body'}`}>
+                      {item}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        ))}
+      </div>
+      {/* Always there, so ticking the first item adds nothing to the window. */}
+      <Hint>{check ? `Started ${niceDay(check.checked_on)}. Saved as you go.` : 'Saved as you go.'}</Hint>
+      <Hint>Only housekeeping sees these.</Hint>
     </>
   );
 }

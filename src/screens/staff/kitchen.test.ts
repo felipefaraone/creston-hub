@@ -106,23 +106,17 @@ describe('deadline words for housekeeping and the cook', () => {
   it('before 9am, lunch and dinner are still open, with minutes left', () => {
     const now = new Date('2027-03-02T21:30:00Z'); // 8:30am
     expect(housekeepingTodayLede(settings, now, '2027-03-03', Z)).toBe(
-      'Lunch and dinner close at 9am, in 30 minutes. Residents can still change until then.',
+      'Lunch and dinner close in 30 minutes.',
     );
-    expect(cookTodayLede(settings, now, '2027-03-03', Z)).toBe(
-      'Lunch and dinner close at 9am, in 30 minutes. Names can change until then.',
-    );
+    expect(cookTodayLede(settings, now, '2027-03-03', Z)).toBe('Lunch and dinner close in 30 minutes.');
   });
-  it('early in the morning the minutes are left out', () => {
+  it('early in the morning it says the time instead', () => {
     const now = new Date('2027-03-02T17:00:00Z'); // 4am
-    expect(cookTodayLede(settings, now, '2027-03-03', Z)).toBe(
-      'Lunch and dinner close at 9am. Names can change until then.',
-    );
+    expect(cookTodayLede(settings, now, '2027-03-03', Z)).toBe('Lunch and dinner close at 9am.');
   });
   it('after 9am the day is final', () => {
     const now = new Date('2027-03-02T22:00:00Z');
-    expect(housekeepingTodayLede(settings, now, '2027-03-03', Z)).toBe(
-      "Today's meals have closed. The names are final unless you change one.",
-    );
+    expect(housekeepingTodayLede(settings, now, '2027-03-03', Z)).toBe("Today's meals have closed.");
     expect(cookTodayLede(settings, now, '2027-03-03', Z)).toBe("Closed. Today's names are final.");
   });
 });

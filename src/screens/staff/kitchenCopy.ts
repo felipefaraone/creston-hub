@@ -37,23 +37,23 @@ export function stillOpen(settings: MealSettings, now: Date, day: Day, zone: str
   return { meals, at, minutes, words: cap(andJoin(meals)) };
 }
 
-/** "Lunch and dinner close at 9am, in 30 minutes." Minutes only when under two hours. */
+/** "Lunch and dinner close in 30 minutes." under two hours, else "close at 9am". One line. */
 function closing(o: ReturnType<typeof stillOpen>): string {
   const verb = o.meals.length === 1 ? 'closes' : 'close';
   if (!o.at) return `${o.words} can still change.`;
-  const left =
-    o.minutes !== null && o.minutes <= 120 ? `, in ${o.minutes} minute${o.minutes === 1 ? '' : 's'}` : '';
-  return `${o.words} ${verb} at ${o.at}${left}.`;
+  return o.minutes !== null && o.minutes <= 120
+    ? `${o.words} ${verb} in ${o.minutes} minute${o.minutes === 1 ? '' : 's'}.`
+    : `${o.words} ${verb} at ${o.at}.`;
 }
 
 export function housekeepingTodayLede(settings: MealSettings, now: Date, today: Day, zone: string): string {
   const o = stillOpen(settings, now, today, zone);
-  if (o.meals.length === 0) return "Today's meals have closed. The names are final unless you change one.";
-  return `${closing(o)} Residents can still change until then.`;
+  if (o.meals.length === 0) return "Today's meals have closed.";
+  return closing(o);
 }
 
 export function cookTodayLede(settings: MealSettings, now: Date, today: Day, zone: string): string {
   const o = stillOpen(settings, now, today, zone);
   if (o.meals.length === 0) return "Closed. Today's names are final.";
-  return `${closing(o)} Names can change until then.`;
+  return closing(o);
 }

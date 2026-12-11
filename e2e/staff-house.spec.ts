@@ -402,7 +402,7 @@ test('housekeeping ticks a move in check, saved as she goes', async ({ page }) =
   await page
     .getByRole('dialog')
     .getByRole('group', { name: 'Items' })
-    .getByRole('button', { name: 'Keys' })
+    .getByRole('checkbox', { name: 'Keys' })
     .click();
   expect(db.calls.find((c) => c.method === 'POST' && c.path === 'room_checks')?.body).toMatchObject({
     person_id: 'p-bea',
