@@ -77,6 +77,7 @@ export function Notices({ h, onOpen }: { h: HouseData; onOpen: (n: Notice) => vo
             key={n.id}
             stripe={n.important && !h.reads.includes(n.id) ? 'var(--color-green)' : undefined}
             title={n.title}
+            free
             subtitle={by(n)}
             meta={`until ${niceDay(lastDayBefore(n.expires_at, h.zone)).split(' ').slice(1).join(' ')}`}
             onClick={() => onOpen(n)}

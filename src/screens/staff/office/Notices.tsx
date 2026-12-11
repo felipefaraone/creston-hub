@@ -63,6 +63,7 @@ export function NoticesAdmin({
               key={n.id}
               stripe={n.important ? 'var(--color-green)' : undefined}
               title={n.title}
+              free
               subtitle={`${n.important ? 'Important · ' : ''}${by(n)} · ${whenWords(n.published_at, s.zone, now)}`}
               meta={`until ${niceDay(lastDayBefore(n.expires_at, s.zone))}`}
               actions={

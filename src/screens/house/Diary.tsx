@@ -367,6 +367,7 @@ export function Diary({ client, me }: ScreenProps) {
                       stripe={stripeOf(i)}
                       at={i.at}
                       title={i.title}
+                      free={!!i.event}
                       subtitle={i.event ? (i.event.location ?? 'Tap to read it') : i.sub}
                       action={i.event ? stand(i.event) : undefined}
                       onClick={i.event ? () => sheet.show(i.event!.id) : undefined}
@@ -399,6 +400,7 @@ export function Diary({ client, me }: ScreenProps) {
                       stripe={answers.get(e.id) === 'yes' ? 'var(--color-green)' : 'transparent'}
                       at={eventDay(e).slice(8)}
                       title={e.title}
+                      free
                       subtitle={`${when(e, h.zone)}${runsTo(e)}`}
                       action={stand(e)}
                       onClick={() => sheet.show(e.id)}

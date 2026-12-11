@@ -474,6 +474,7 @@ function Guides({
               <Row
                 key={g.id}
                 title={g.title}
+                free
                 subtitle={[g.category, fresh(g)].filter(Boolean).join(' · ')}
                 chevron
                 onClick={() => onOpen(g)}
@@ -670,7 +671,6 @@ function Birthdays({
               <div key={p.id}>
                 <Row
                   at={`${on.slice(8)}/${on.slice(5, 7)}`}
-                  lead={<Face name={p.full_name} path={p.photo_path} />}
                   title={p.full_name}
                   subtitle={
                     self
