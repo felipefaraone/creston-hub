@@ -4,7 +4,7 @@ import type { ScreenProps } from '../../registry.ts';
 import { Button, Hint, IconActions, IconButton, Seg, State, Title } from '../../../components/Controls.tsx';
 import { Card, Row } from '../../../components/Row.tsx';
 import { Group } from '../../../components/Group.tsx';
-import { Pill, Table } from '../../../components/Table.tsx';
+import { Table } from '../../../components/Table.tsx';
 import { Sheet } from '../../../components/Sheet.tsx';
 import { Confirm } from '../../../components/Confirm.tsx';
 import { useSheet } from '../../../components/useSheet.ts';
@@ -110,11 +110,11 @@ const invited = (s: StaffData, p: Person) =>
   s.invitations.some((i) => i.person_id === p.id && !i.accepted_at);
 const status = (s: StaffData, p: Person, gone: string) =>
   !p.active ? (
-    <Pill tone="n">{gone}</Pill>
+    <State>{gone}</State>
   ) : invited(s, p) ? (
-    <Pill tone="w">INVITED</Pill>
+    <State tone="wait">Invited</State>
   ) : (
-    <Pill tone="g">HERE</Pill>
+    <State tone="go">Here</State>
   );
 /** On a phone only the unusual status shows; "here" is what most rows would say. */
 const unusual = (s: StaffData, p: Person, gone: string) =>
@@ -126,6 +126,9 @@ const tutorWords = (s: StaffData, p: Person) => {
   const t = tutorOf(s, p.corridor_id);
   return !t ? 'Not assigned' : t.id === p.id ? 'She is the tutor' : t.full_name;
 };
+/** "Ana, Bea and Cleo". */
+const andWords = (xs: string[]) =>
+  xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}`;
 const byName = (a: Person, b: Person) => a.full_name.localeCompare(b.full_name);
 
 /** The resident tutor of a corridor: whoever holds that role and lives on it. */
@@ -201,7 +204,7 @@ function Residents({ client, s, run, busy }: Shared) {
                   }
                   freeSubtitle
                   faded={!p.active}
-                  action={unusual(s, p, 'LEFT')}
+                  action={unusual(s, p, 'Left')}
                   onClick={() => person.show(p.id)}
                 />
               ))
@@ -214,7 +217,7 @@ function Residents({ client, s, run, busy }: Shared) {
               <td className="font-mono tabular-nums">{roomOf(s, p)}</td>
               <td>{corridorOf(s, p)}</td>
               <td className="text-mute">{tutorWords(s, p)}</td>
-              <td>{status(s, p, 'LEFT')}</td>
+              <td>{status(s, p, 'Left')}</td>
             </tr>
           ))}
           {list.length === 0 && (
@@ -267,15 +270,18 @@ function Team({ client, s, run, busy }: Shared) {
               <Row
                 key={r.id}
                 title={r.label}
+                // One holder: her full name (and corridor, for a tutor). Several: first names only,
+                // so the line never runs out of room (13 Dec); the residents list has who is where.
                 subtitle={
-                  hs.length > 0
-                    ? hs
-                        .map((p) =>
-                          r.key === 'tutor' && corridor(p) ? `${p.full_name} · ${corridor(p)}` : p.full_name,
-                        )
-                        .join(', ')
-                    : 'Nobody holds this. Residents see nobody to ask.'
+                  hs.length === 0
+                    ? 'Nobody holds this. Residents see nobody to ask.'
+                    : hs.length === 1
+                      ? r.key === 'tutor' && corridor(hs[0]!)
+                        ? `${hs[0]!.full_name} · ${corridor(hs[0]!)}`
+                        : hs[0]!.full_name
+                      : andWords(hs.map((p) => p.full_name.split(' ')[0]!))
                 }
+                freeSubtitle
                 action={hs.length === 0 ? <State tone="wait">Empty</State> : undefined}
               />
             );
@@ -295,7 +301,7 @@ function Team({ client, s, run, busy }: Shared) {
               subtitle={[KIND_WORD[kindOf(s, p) ?? ''], ...rolesOf(p)].join(' · ')}
               freeSubtitle
               faded={!p.active}
-              action={unusual(s, p, 'GONE')}
+              action={unusual(s, p, 'Gone')}
               onClick={() => person.show(p.id)}
             />
           ))}
@@ -305,7 +311,7 @@ function Team({ client, s, run, busy }: Shared) {
               <td className="font-semibold">{p.full_name}</td>
               <td className="text-mute">{[KIND_WORD[kindOf(s, p) ?? ''], ...rolesOf(p)].join(' · ')}</td>
               <td className="text-mute">{s.details.find((d) => d.person_id === p.id)?.email ?? ''}</td>
-              <td>{status(s, p, 'GONE')}</td>
+              <td>{status(s, p, 'Gone')}</td>
             </tr>
           ))}
         </Table>

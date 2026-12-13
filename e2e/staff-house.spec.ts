@@ -63,10 +63,10 @@ test('House has four parts, opening on the residents table', async ({ page }) =>
   const bea = recordOf(page, 'Residents', /Bea Test/);
   await expect(bea).toContainText('12');
   // On a phone only the unusual status shows: "here" is what most would say.
-  if (onPhone()) await expect(bea).not.toContainText('HERE');
-  else await expect(bea).toContainText('HERE');
+  if (onPhone()) await expect(bea).not.toContainText('Here');
+  else await expect(bea).toContainText('Here');
   // Invited, not signed in yet.
-  await expect(recordOf(page, 'Residents', /Cleo Test/)).toContainText('INVITED');
+  await expect(recordOf(page, 'Residents', /Cleo Test/)).toContainText('Invited');
   // Ana lives on North Wing, whose resident tutor is Tess (the tutor shows on a computer).
   await expect(recordOf(page, 'Residents', /Ana Test/)).toContainText('North Wing');
   if (!onPhone()) await expect(recordOf(page, 'Residents', /Ana Test/)).toContainText('Tess Tutor');

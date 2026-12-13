@@ -140,7 +140,7 @@ export function Overview({ client, me }: ScreenProps) {
                 title={r.subject}
                 free
                 subtitle={`${called(personOf(h, r.covered_by_person_id))} offered for ${from(r)}`}
-                action={<State tone="wait">Confirm</State>}
+                action={<State tone="wait">To confirm</State>}
                 onClick={() => navigate(`/requests/${r.id}`)}
               />
             ))}

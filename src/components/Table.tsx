@@ -23,7 +23,10 @@ export function Table({
     // Decided by the room the table has, not the screen: a sidebar or a sheet can squeeze it too.
     <div className="@container">
       {phone && (
-        <div data-table-phone={label} className="overflow-hidden rounded-card border border-rule bg-paper @min-[600px]:hidden">
+        <div
+          data-table-phone={label}
+          className="overflow-hidden rounded-card border border-rule bg-paper @min-[600px]:hidden"
+        >
           {phone}
         </div>
       )}
@@ -56,19 +59,6 @@ export function Table({
         </table>
       </div>
     </div>
-  );
-}
-
-/** A small status word in a table or a row (.pill): green for here, plain for gone, amber for waiting. */
-export function Pill({ tone, children }: { tone: 'g' | 'n' | 'w'; children: ReactNode }) {
-  const look =
-    tone === 'g' ? 'bg-ok-bg text-ok' : tone === 'w' ? 'bg-warn-bg text-warn' : 'bg-line text-body';
-  return (
-    <span
-      className={`inline-flex items-center rounded-full px-[9px] py-[3px] font-mono text-t5 font-semibold whitespace-nowrap ${look}`}
-    >
-      {children}
-    </span>
   );
 }
 

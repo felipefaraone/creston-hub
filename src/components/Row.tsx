@@ -8,7 +8,8 @@ import type { ReactNode } from 'react';
    - Title and subtitle stay on one line on every screen, phones included (Felipe, 11 Dec 2026).
      Copy is shortened rather than wrapped; the copy check in e2e fails on any row it cuts.
    - Every trailing element is vertically centred.
-   - Every small button or status chip in a row is 124px wide (the action slot enforces it). */
+   - Every small button in a row is 124px wide (the action slot enforces it). A status chip
+     hugs its word, right aligned, so it reads as a label, not a button (13 Dec). */
 
 type RowProps = {
   title: string;
@@ -102,7 +103,7 @@ export function Row({
           data-row-trail
           data-row-action
           // Icon buttons take only their own room, leaving the words more (13 Dec).
-          className="flex w-act flex-none justify-end self-center *:w-full has-[[data-icons]]:w-auto"
+          className="flex w-act flex-none justify-end self-center *:w-full has-[[data-icons]]:w-auto has-[[data-state]]:w-auto has-[[data-state]]:*:w-auto"
         >
           {action}
         </span>
@@ -112,7 +113,7 @@ export function Row({
           key={i}
           data-row-trail
           data-row-action
-          className="flex w-act flex-none justify-end self-center *:w-full has-[[data-icons]]:w-auto"
+          className="flex w-act flex-none justify-end self-center *:w-full has-[[data-icons]]:w-auto has-[[data-state]]:w-auto has-[[data-state]]:*:w-auto"
         >
           {a}
         </span>

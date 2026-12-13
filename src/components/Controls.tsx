@@ -259,17 +259,16 @@ export function SwitchRow({
   );
 }
 
-/** A status word the size of a small button (.state): what tapping the row does, or where it stands. */
+/** A status at the end of a row: Going, Invited, Empty, Nothing set. The only status chip in the
+    app (13 Dec: Pill and State were two looks for one job). Round and borderless, so it never
+    looks like a button: a box with a border is something to press, a pill is something to read. */
 export function State({ tone, children }: { tone?: 'go' | 'wait'; children: ReactNode }) {
   const look =
-    tone === 'go'
-      ? 'border-ok-line bg-ok-bg text-ok'
-      : tone === 'wait'
-        ? 'border-warn-line bg-warn-bg text-warn'
-        : 'border-rule bg-paper text-body';
+    tone === 'go' ? 'bg-ok-bg text-ok' : tone === 'wait' ? 'bg-warn-bg text-warn' : 'bg-wash text-body';
   return (
     <span
-      className={`inline-flex min-h-tap-sm min-w-0 items-center justify-center overflow-hidden rounded-control border px-[13px] text-center text-t4 font-semibold whitespace-nowrap ${look}`}
+      data-state
+      className={`inline-flex min-w-0 items-center justify-center overflow-hidden rounded-full px-[11px] py-[5px] text-center text-t5 font-semibold whitespace-nowrap ${look}`}
     >
       {children}
     </span>
