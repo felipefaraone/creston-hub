@@ -78,7 +78,7 @@ function itemsOf(h: HouseData, me: Me): Item[] {
     out.push({
       key: `e${e.id}`,
       day: dayIn(new Date(e.starts_at), h.zone),
-      at: e.all_day ? 'Day' : hm(e.starts_at, h.zone),
+      at: e.all_day ? 'Day' : clockWords(hm(e.starts_at, h.zone)),
       title: e.title,
       sub: [going.has(e.id) ? 'Going' : e.rsvp_required ? 'Say if you are coming' : null, e.location]
         .filter(Boolean)

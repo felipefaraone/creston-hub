@@ -279,6 +279,26 @@ export function EventsAdmin({
     const d = dayIn(new Date(iso), s.zone);
     return `${d.slice(8)}/${d.slice(5, 7)}`;
   };
+  // One row per event: the committee's list, and the office's programme on a phone.
+  const eventRows = upcoming.map((e) => (
+    <Row
+      key={e.id}
+      title={e.title}
+      free
+      freeSubtitle
+      subtitle={[
+        niceDay(dayIn(new Date(e.starts_at), s.zone)),
+        e.all_day ? 'All day' : clockWords(hm(e.starts_at)),
+        e.location,
+        e.source !== 'app' ? 'from Google Calendar' : null,
+      ]
+        .filter(Boolean)
+        .join(' · ')}
+      meta={e.rsvp_required ? `${coming(e)} yes` : undefined}
+      chevron={canEdit(e)}
+      onClick={canEdit(e) ? () => edit.show(e) : undefined}
+    />
+  ));
   return (
     <>
       <Buttons className="mt-gin">
@@ -290,7 +310,11 @@ export function EventsAdmin({
           {upcoming.length === 0 ? (
             <Empty>Nothing on yet.</Empty>
           ) : (
-            <Table label="The programme" head={['Event', 'When', 'Where', { text: 'Coming', right: true }]}>
+            <Table
+              label="The programme"
+              head={['Event', 'When', 'Where', { text: 'Coming', right: true }]}
+              phone={eventRows}
+            >
               {upcoming.map((e) => {
                 const open = canEdit(e) ? () => edit.show(e) : undefined;
                 return (
@@ -319,7 +343,7 @@ export function EventsAdmin({
                     <td className="font-mono tabular-nums">
                       {ddmm(e.starts_at)}
                       <span className="block text-t5 text-mute">
-                        {e.all_day ? 'All day' : hm(e.starts_at)}
+                        {e.all_day ? 'All day' : clockWords(hm(e.starts_at))}
                       </span>
                     </td>
                     <td className="text-mute">{e.location ?? ''}</td>
@@ -335,29 +359,7 @@ export function EventsAdmin({
         </Group>
       ) : (
         <Group title="Coming up">
-          {upcoming.length === 0 ? (
-            <Empty>Nothing on yet.</Empty>
-          ) : (
-            <Card>
-              {upcoming.map((e) => (
-                <Row
-                  key={e.id}
-                  title={e.title}
-                  subtitle={[
-                    niceDay(dayIn(new Date(e.starts_at), s.zone)),
-                    e.all_day ? 'All day' : clockWords(hm(e.starts_at)),
-                    e.location,
-                    e.source !== 'app' ? 'from Google Calendar' : null,
-                  ]
-                    .filter(Boolean)
-                    .join(' · ')}
-                  meta={e.rsvp_required ? `${coming(e)} yes` : undefined}
-                  chevron={canEdit(e)}
-                  onClick={canEdit(e) ? () => edit.show(e) : undefined}
-                />
-              ))}
-            </Card>
-          )}
+          {upcoming.length === 0 ? <Empty>Nothing on yet.</Empty> : <Card>{eventRows}</Card>}
           <Hint>Posted as House Committee.</Hint>
         </Group>
       )}

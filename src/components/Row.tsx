@@ -33,6 +33,8 @@ type RowProps = {
   chevron?: boolean;
   /** The title is words someone typed (a request, a notice), not the app's: it may be cut. */
   free?: boolean;
+  /** The subtitle is made of typed words too (a corridor, a place): it may be cut. */
+  freeSubtitle?: boolean;
   onClick?: () => void;
 };
 
@@ -52,6 +54,7 @@ export function Row({
   faded,
   chevron,
   free,
+  freeSubtitle,
   onClick,
 }: RowProps) {
   const several = !!actions && actions.length > 1;
@@ -80,7 +83,11 @@ export function Row({
           {title}
         </span>
         {subtitle && (
-          <span data-row-subtitle className="mt-[3px] block truncate text-t4 leading-[1.45] text-mute">
+          <span
+            data-row-subtitle
+            data-free={freeSubtitle || undefined}
+            className="mt-[3px] block truncate text-t4 leading-[1.45] text-mute"
+          >
             {subtitle}
           </span>
         )}

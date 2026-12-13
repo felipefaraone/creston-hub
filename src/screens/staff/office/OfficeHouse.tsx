@@ -116,6 +116,16 @@ const status = (s: StaffData, p: Person, gone: string) =>
   ) : (
     <Pill tone="g">HERE</Pill>
   );
+/** On a phone only the unusual status shows; "here" is what most rows would say. */
+const unusual = (s: StaffData, p: Person, gone: string) =>
+  !p.active || invited(s, p) ? status(s, p, gone) : undefined;
+const roomOf = (s: StaffData, p: Person) => s.details.find((d) => d.person_id === p.id)?.room ?? '';
+const corridorOf = (s: StaffData, p: Person) => s.corridors.find((c) => c.id === p.corridor_id)?.name ?? '';
+/** A resident tutor lives on her own corridor, so she is not shown as her own tutor (13 Dec). */
+const tutorWords = (s: StaffData, p: Person) => {
+  const t = tutorOf(s, p.corridor_id);
+  return !t ? 'Not assigned' : t.id === p.id ? 'She is the tutor' : t.full_name;
+};
 const byName = (a: Person, b: Person) => a.full_name.localeCompare(b.full_name);
 
 /** The resident tutor of a corridor: whoever holds that role and lives on it. */
@@ -173,15 +183,37 @@ function Residents({ client, s, run, busy }: Shared) {
   return (
     <>
       <Group title="Living here" action="Admit someone" onAction={() => invite.show('new')}>
-        <Table label="Residents" head={['Name', 'Room', 'Corridor', 'Resident tutor', 'Status']}>
+        <Table
+          label="Residents"
+          head={['Name', 'Room', 'Corridor', 'Resident tutor', 'Status']}
+          phone={
+            list.length === 0 ? (
+              <Row title="Nobody yet. Admit the first resident." />
+            ) : (
+              list.map((p) => (
+                <Row
+                  key={p.id}
+                  title={p.full_name}
+                  free
+                  subtitle={
+                    [roomOf(s, p) && `Room ${roomOf(s, p)}`, corridorOf(s, p)].filter(Boolean).join(' · ') ||
+                    'No room yet'
+                  }
+                  freeSubtitle
+                  faded={!p.active}
+                  action={unusual(s, p, 'LEFT')}
+                  onClick={() => person.show(p.id)}
+                />
+              ))
+            )
+          }
+        >
           {list.map((p) => (
             <tr key={p.id} {...rowClick(() => person.show(p.id))} style={{ opacity: p.active ? 1 : 0.45 }}>
               <td className="font-semibold">{p.full_name}</td>
-              <td className="font-mono tabular-nums">
-                {s.details.find((d) => d.person_id === p.id)?.room ?? ''}
-              </td>
-              <td>{s.corridors.find((c) => c.id === p.corridor_id)?.name ?? ''}</td>
-              <td className="text-mute">{tutorOf(s, p.corridor_id)?.full_name ?? 'Not assigned'}</td>
+              <td className="font-mono tabular-nums">{roomOf(s, p)}</td>
+              <td>{corridorOf(s, p)}</td>
+              <td className="text-mute">{tutorWords(s, p)}</td>
               <td>{status(s, p, 'LEFT')}</td>
             </tr>
           ))}
@@ -252,7 +284,22 @@ function Team({ client, s, run, busy }: Shared) {
         <Hint>Tap a name to give or take a role.</Hint>
       </Group>
       <Group title="The team">
-        <Table label="The team" head={['Name', 'Login and roles', 'Email', 'Status']}>
+        <Table
+          label="The team"
+          head={['Name', 'Login and roles', 'Email', 'Status']}
+          phone={team.map((p) => (
+            <Row
+              key={p.id}
+              title={p.full_name}
+              free
+              subtitle={[KIND_WORD[kindOf(s, p) ?? ''], ...rolesOf(p)].join(' · ')}
+              freeSubtitle
+              faded={!p.active}
+              action={unusual(s, p, 'GONE')}
+              onClick={() => person.show(p.id)}
+            />
+          ))}
+        >
           {team.map((p) => (
             <tr key={p.id} {...rowClick(() => person.show(p.id))} style={{ opacity: p.active ? 1 : 0.45 }}>
               <td className="font-semibold">{p.full_name}</td>
@@ -325,6 +372,20 @@ function Settling({ client, s, run, busy }: Shared) {
           <Table
             label="Settling in progress"
             head={['Name', 'Room', { text: 'Done', right: true }, 'Still to do']}
+            phone={residents.map((p) => {
+              const d = done(p);
+              const left = steps.filter((g) => !d.has(g.id));
+              return (
+                <Row
+                  key={p.id}
+                  title={p.full_name}
+                  free
+                  subtitle={left.length ? `Next: ${left[0]!.title}` : 'All done'}
+                  freeSubtitle
+                  meta={`${steps.length - left.length} of ${steps.length}`}
+                />
+              );
+            })}
           >
             {residents.map((p) => {
               const d = done(p);

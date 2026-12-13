@@ -300,5 +300,5 @@ test('if a screen fails while drawing, she sees a plain message instead of a bla
     .locator('visible=true')
     .getByRole('button', { name: 'Schedule' })
     .click();
-  await expect(page.getByRole('table', { name: 'Roster' })).toBeVisible();
+  await expect(page.getByText(/^Week of/)).toBeVisible();
 });

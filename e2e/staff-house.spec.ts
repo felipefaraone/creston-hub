@@ -5,6 +5,7 @@ import { openedFromHomeScreen } from './support/device.ts';
 import { servePostgrest, type FakeDb } from './support/postgrest.ts';
 import { houseDb } from './support/house.ts';
 import { KEEPER, OFFICE } from './support/duties.ts';
+import { onPhone, recordOf } from './support/tables.ts';
 
 // The office's House, events, and the committee (M4 block B). Fixed clock: 8:30am, 3 March 2027.
 
@@ -50,22 +51,27 @@ test('House has four parts, opening on the residents table', async ({ page }) =>
     'Guides',
     'Rules',
   ]);
-  const table = page.getByRole('table', { name: 'Residents' });
-  await expect(table.getByRole('columnheader')).toHaveText([
-    'Name',
-    'Room',
-    'Corridor',
-    'Resident tutor',
-    'Status',
-  ]);
-  const bea = table.getByRole('row', { name: /Bea Test/ });
+  if (!onPhone()) {
+    await expect(page.getByRole('table', { name: 'Residents' }).getByRole('columnheader')).toHaveText([
+      'Name',
+      'Room',
+      'Corridor',
+      'Resident tutor',
+      'Status',
+    ]);
+  }
+  const bea = recordOf(page, 'Residents', /Bea Test/);
   await expect(bea).toContainText('12');
-  await expect(bea).toContainText('HERE');
+  // On a phone only the unusual status shows: "here" is what most would say.
+  if (onPhone()) await expect(bea).not.toContainText('HERE');
+  else await expect(bea).toContainText('HERE');
   // Invited, not signed in yet.
-  await expect(table.getByRole('row', { name: /Cleo Test/ })).toContainText('INVITED');
-  // Ana lives on North Wing, whose resident tutor is Tess.
-  await expect(table.getByRole('row', { name: /Ana Test/ })).toContainText('North Wing');
-  await expect(table.getByRole('row', { name: /Ana Test/ })).toContainText('Tess Tutor');
+  await expect(recordOf(page, 'Residents', /Cleo Test/)).toContainText('INVITED');
+  // Ana lives on North Wing, whose resident tutor is Tess (the tutor shows on a computer).
+  await expect(recordOf(page, 'Residents', /Ana Test/)).toContainText('North Wing');
+  if (!onPhone()) await expect(recordOf(page, 'Residents', /Ana Test/)).toContainText('Tess Tutor');
+  // Nothing on the page scrolls sideways.
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
 
 test('Admit someone invites a resident; Add someone invites staff', async ({ page }) => {
@@ -108,18 +114,14 @@ test('Staff and roles shows who holds each role and the team as a table', async 
   await openAs(page, staffDb(), OFFICE, '/house/team');
   const roles = page.getByRole('region', { name: 'Who holds what' });
   await expect(roles).toContainText('Resident tutorTess Tutor · North Wing');
-  const team = page.getByRole('table', { name: 'The team' });
-  await expect(team.getByRole('row', { name: /Hana Keeper/ })).toContainText('Housekeeping');
-  await expect(team.getByRole('row', { name: /Ana Test/ })).toHaveCount(0);
+  await expect(recordOf(page, 'The team', /Hana Keeper/)).toContainText('Housekeeping');
+  await expect(recordOf(page, 'The team', /Ana Test/)).toHaveCount(0);
 });
 
 test('marking someone as left asks first, then ends her access', async ({ page }) => {
   const db = staffDb();
   await openAs(page, db, OFFICE, '/house');
-  await page
-    .getByRole('table', { name: 'Residents' })
-    .getByRole('row', { name: /Bea Test/ })
-    .click();
+  await recordOf(page, 'Residents', /Bea Test/).click();
   const sheet = page.getByRole('dialog');
   await expect(sheet).toContainText('bea@example.test');
   await sheet.getByRole('button', { name: 'She has left the college' }).click();
@@ -157,7 +159,10 @@ test('a notice on the board can be edited, and taking it down asks first', async
   const db = staffDb();
   await openAs(page, db, OFFICE, '/house/notices');
   const board = page.getByRole('region', { name: 'On the board now' });
-  await board.getByRole('button', { name: /^Edit / }).first().click();
+  await board
+    .getByRole('button', { name: /^Edit / })
+    .first()
+    .click();
   const sheet = page.getByRole('dialog', { name: 'Edit notice' });
   await sheet.getByLabel('Title').fill('Hot water off on Friday');
   await sheet.getByRole('button', { name: 'Save changes' }).click();
@@ -166,7 +171,10 @@ test('a notice on the board can be edited, and taking it down asks first', async
     title: 'Hot water off on Friday',
   });
   const before = db.calls.filter((c) => c.method === 'PATCH' && c.path === 'notices').length;
-  await board.getByRole('button', { name: /^Take down / }).first().click();
+  await board
+    .getByRole('button', { name: /^Take down / })
+    .first()
+    .click();
   const ask = page.getByRole('dialog', { name: 'Take it down?' });
   await expect(ask).toContainText('It comes off every Today screen straight away.');
   expect(db.calls.filter((c) => c.method === 'PATCH' && c.path === 'notices')).toHaveLength(before);
@@ -240,8 +248,7 @@ test('Settling in: the list every new resident gets, and how the intake is going
   await openAs(page, db, OFFICE, '/house/settling');
   const list = page.getByRole('region', { name: 'The list every new resident gets' });
   await expect(list).toContainText('Set your usual week');
-  const progress = page.getByRole('table', { name: 'Settling in progress' });
-  await expect(progress.getByRole('row', { name: /Ana Test/ })).toContainText('1 of 2');
+  await expect(recordOf(page, 'Settling in progress', /Ana Test/)).toContainText('1 of 2');
   await list.getByRole('button', { name: 'Remove Set your usual week' }).click();
   await page
     .getByRole('dialog', { name: 'Remove this step?' })
@@ -529,7 +536,7 @@ test('an all day event from Google Calendar shows as all day, not at midnight', 
   ];
   await openAs(page, db, OFFICE, '/schedule');
   await page.getByRole('group', { name: 'Schedule' }).getByRole('button', { name: 'Events' }).click();
-  const row = page.getByRole('table', { name: 'The programme' }).getByRole('row', { name: /Retreat/ });
+  const row = recordOf(page, 'The programme', /Retreat/);
   await expect(row).toContainText('from Google Calendar');
   await expect(row).toContainText('All day');
   await expect(row).not.toContainText('00:00');

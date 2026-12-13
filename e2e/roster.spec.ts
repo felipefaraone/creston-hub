@@ -4,6 +4,7 @@ import { signedIn } from './support/supabase.ts';
 import { openedFromHomeScreen } from './support/device.ts';
 import { servePostgrest } from './support/postgrest.ts';
 import { dutyDb, KEEPER, OFFICE } from './support/duties.ts';
+import { onPhone, rosterCell } from './support/tables.ts';
 
 // Rosters (M3). Fixed clock: 8:30am on Wednesday 3 March 2027, so the week shown starts Monday
 // 1 March. The office writes reception and the night phone; housekeeping the kitchen shifts.
@@ -26,18 +27,17 @@ test('the office sees the week of reception and the night phone, without kitchen
 }) => {
   await open(page, dutyDb(), OFFICE, '/schedule');
   await expect(page.getByText('Week of 1 March')).toBeVisible();
-  const roster = page.getByRole('table', { name: 'Roster' });
-  await expect(roster.getByRole('row')).toHaveCount(3);
-  await expect(roster.getByRole('button', { name: 'Reception, Wed 3 Mar' })).toContainText('Ana');
-  await expect(roster.getByRole('button', { name: 'Night phone, Wed 3 Mar' })).toContainText('Bea');
-  await expect(roster).not.toContainText('Kitchen shift');
+  if (!onPhone()) await expect(page.getByRole('table', { name: 'Roster' }).getByRole('row')).toHaveCount(3);
+  await expect(await rosterCell(page, 'Reception', 'Wed 3 Mar')).toContainText('Ana');
+  await expect(await rosterCell(page, 'Night phone', 'Wed 3 Mar')).toContainText('Bea');
+  await expect(page.getByRole('main')).not.toContainText('Kitchen shift');
   await expect(page.getByText('Everything this week is published.')).toBeVisible();
 });
 
 test('putting someone on makes a draft, and publishing tells everyone once', async ({ page }) => {
   const db = dutyDb();
   await open(page, db, OFFICE, '/schedule');
-  await page.getByRole('button', { name: 'Reception, Fri 5 Mar' }).click();
+  await (await rosterCell(page, 'Reception', 'Fri 5 Mar')).click();
   const sheet = page.getByRole('dialog');
   // A dropdown for who, and the start time said the Australian way (13 Dec).
   await sheet.getByRole('button', { name: 'Put someone on' }).click();
@@ -66,7 +66,7 @@ test('putting someone on makes a draft, and publishing tells everyone once', asy
 test('taking a published duty off asks first, because she is told at once', async ({ page }) => {
   const db = dutyDb();
   await open(page, db, OFFICE, '/schedule');
-  await page.getByRole('button', { name: 'Reception, Wed 3 Mar' }).click();
+  await (await rosterCell(page, 'Reception', 'Wed 3 Mar')).click();
   const sheet = page.getByRole('dialog');
   await sheet.getByRole('button', { name: /^Take .* off$/ }).click();
   await expect(sheet).toContainText('Ana Test is told straight away');
@@ -93,9 +93,8 @@ test('copy into next week makes drafts a week later and moves to that week', asy
 test('housekeeping writes the kitchen roster and sets chores', async ({ page }) => {
   const db = dutyDb();
   await open(page, db, KEEPER, '/house-care');
-  const roster = page.getByRole('table', { name: 'Roster' });
-  await expect(roster.getByRole('button', { name: 'Kitchen shift, Fri 5 Mar' })).toContainText('Ana');
-  await expect(roster).not.toContainText('Reception');
+  await expect(await rosterCell(page, 'Kitchen shift', 'Fri 5 Mar')).toContainText('Ana');
+  await expect(page.getByRole('main')).not.toContainText('Reception');
 
   await page.getByRole('group', { name: 'House care' }).getByRole('button', { name: 'Chores' }).click();
   await page.getByRole('button', { name: /Bea Test/ }).click();

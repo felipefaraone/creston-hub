@@ -1,45 +1,60 @@
 import type { ReactNode } from 'react';
 
 /* A table, ported from the prototype's `.tw table` (003 §6: muted small caps header, regular
-   weight body, right aligned numbers). On a phone it scrolls sideways inside its own frame
-   rather than squeezing its columns. */
+   weight body, right aligned numbers).
+
+   No table scrolls sideways (Felipe, 13 Dec 2026; replaces R6 of change record 007). On a
+   phone a table is not squeezed either: the screen passes `phone`, the same records as rows
+   (name first, the rest on one line under it, a status only when it is not the usual one),
+   and the table itself shows once it has 600px. */
 export function Table({
   label,
   head,
+  phone,
   children,
 }: {
   label: string;
   head: (string | { text: string; right?: boolean })[];
+  /** The same records as rows, shown instead of the table below tablet width. */
+  phone?: ReactNode;
   children: ReactNode;
 }) {
   return (
-    // Office tables may scroll sideways on a phone: the office works on a computer [A] (change
-    // record 007, R6). Marked so the copy check lets them be.
-    <div data-free className="overflow-x-auto rounded-card border border-rule bg-paper">
-      <table
-        aria-label={label}
-        className="w-full min-w-[540px] border-collapse [&_td]:border-b [&_td]:border-line [&_td]:px-[15px] [&_td]:py-3 [&_td]:align-top [&_td]:text-t4 [&_tr:last-child_td]:border-b-0"
+    // Decided by the room the table has, not the screen: a sidebar or a sheet can squeeze it too.
+    <div className="@container">
+      {phone && (
+        <div data-table-phone={label} className="overflow-hidden rounded-card border border-rule bg-paper @min-[600px]:hidden">
+          {phone}
+        </div>
+      )}
+      <div
+        className={`overflow-x-auto rounded-card border border-rule bg-paper ${phone ? '@max-[600px]:hidden' : ''}`}
       >
-        <thead>
-          <tr>
-            {head.map((h) => {
-              const text = typeof h === 'string' ? h : h.text;
-              return (
-                <th
-                  key={text}
-                  scope="col"
-                  className={`border-b border-rule px-[15px] py-[11px] font-mono text-t6 font-medium tracking-[0.08em] whitespace-nowrap text-mute uppercase ${
-                    typeof h !== 'string' && h.right ? 'text-right' : 'text-left'
-                  }`}
-                >
-                  {text}
-                </th>
-              );
-            })}
-          </tr>
-        </thead>
-        <tbody>{children}</tbody>
-      </table>
+        <table
+          aria-label={label}
+          className="w-full border-collapse [&_td]:border-b [&_td]:border-line [&_td]:px-[15px] [&_td]:py-3 [&_td]:align-top [&_td]:text-t4 [&_tr:last-child_td]:border-b-0"
+        >
+          <thead>
+            <tr>
+              {head.map((h) => {
+                const text = typeof h === 'string' ? h : h.text;
+                return (
+                  <th
+                    key={text}
+                    scope="col"
+                    className={`border-b border-rule px-[15px] py-[11px] font-mono text-t6 font-medium tracking-[0.08em] whitespace-nowrap text-mute uppercase ${
+                      typeof h !== 'string' && h.right ? 'text-right' : 'text-left'
+                    }`}
+                  >
+                    {text}
+                  </th>
+                );
+              })}
+            </tr>
+          </thead>
+          <tbody>{children}</tbody>
+        </table>
+      </div>
     </div>
   );
 }

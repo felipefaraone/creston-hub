@@ -64,6 +64,7 @@ export function WeekRoster({ client, keys }: { client: SupabaseClient; keys: Dut
   const { run, busy } = useRun(reload, houseRefusal);
   const cell = useSheet<Cell>();
   const [asking, setAsking] = useState<'publish' | 'copy' | null>(null);
+  const [picked, setPicked] = useState<Day | null>(null);
 
   if (!h) {
     return failed ? (
@@ -77,6 +78,17 @@ export function WeekRoster({ client, keys }: { client: SupabaseClient; keys: Dut
 
   const types = h.types.filter((t) => keys.includes(t.key));
   const days = weekFrom(h.from);
+  // On a phone one day shows at a time: the one picked, else today, else the Monday.
+  const day = picked && days.includes(picked) ? picked : days.includes(h.today) ? h.today : days[0]!;
+  const onDay = (t: DutyType, d: Day) => mine.filter((x) => x.duty_type_id === t.id && x.on_date === d);
+  const who = (x: Duty) =>
+    [
+      called(personOf(h, x.person_id)),
+      x.starts_at ? clockWords(hhmm(x.starts_at)!) : null,
+      x.published_at ? null : 'draft',
+    ]
+      .filter(Boolean)
+      .join(', ');
   const mine = h.duties.filter((d) => types.some((t) => t.id === d.duty_type_id));
   const drafts = mine.filter((d) => !d.published_at);
   const covers = h.requests.filter(
@@ -108,60 +120,106 @@ export function WeekRoster({ client, keys }: { client: SupabaseClient; keys: Dut
         </button>
       </div>
 
-      {/* The week grid still scrolls sideways on a phone; a day by day list for phones is the
-          next step (Felipe to decide, 12 Dec). Marked so the copy check lets it be meanwhile. */}
-      <div data-free className="mt-gin overflow-x-auto rounded-card border border-rule bg-paper">
-        <table aria-label="Roster" className="w-full min-w-[720px] table-fixed border-collapse">
-          <thead>
-            <tr>
-              <th className={`${th} w-[120px]`}>Duty</th>
-              {days.map((d) => (
-                <th key={d} className={`${th} ${d === h.today ? 'bg-green-soft' : ''}`}>
-                  {shortWeekday(d)} <span className="text-faint">{shortDate(d).split(' ')[0]}</span>
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {types.map((t) => (
-              <tr key={t.id}>
-                <td className="border-b border-line px-[11px] py-3 align-top text-t4 font-semibold [tr:last-child_&]:border-b-0">
-                  {t.name}
-                </td>
-                {days.map((day) => {
-                  const on = mine.filter((d) => d.duty_type_id === t.id && d.on_date === day);
-                  return (
-                    <td key={day} className={`${td} ${day === h.today ? 'bg-green-soft' : ''}`}>
-                      <button
-                        type="button"
-                        aria-label={`${t.name}, ${niceDay(day)}`}
-                        className="block min-h-[56px] w-full border-0 bg-transparent px-[11px] py-3 text-left text-inherit hover:bg-wash"
-                        onClick={() => cell.show({ type: t, day })}
-                      >
-                        {on.length === 0 ? (
-                          <span className="text-faint">not filled</span>
-                        ) : (
-                          on.map((d) => (
-                            <span key={d.id} className="mb-[6px] block last:mb-0">
-                              <span className="block truncate font-semibold">
-                                {called(personOf(h, d.person_id))}
-                              </span>
-                              <span className="block font-mono text-t6 text-mute">
-                                {[hhmm(d.starts_at), d.published_at ? null : 'draft']
-                                  .filter(Boolean)
-                                  .join(' · ')}
-                              </span>
-                            </span>
-                          ))
-                        )}
-                      </button>
-                    </td>
-                  );
-                })}
-              </tr>
+      {/* No sideways scrolling (Felipe, 13 Dec): the week grid shows only where it fits; anywhere
+          narrower the roster is one day at a time, picked from a strip of the week. */}
+      <div className="@container mt-gin">
+        <div className="@min-[760px]:hidden">
+          <div role="group" aria-label="Day" className="grid grid-cols-7 gap-1">
+            {days.map((d) => (
+              <button
+                key={d}
+                type="button"
+                aria-pressed={d === day}
+                aria-label={niceDay(d)}
+                className={`flex h-[52px] flex-col items-center justify-center rounded-box border text-t5 ${
+                  d === day
+                    ? 'border-green bg-green text-paper'
+                    : 'border-rule bg-paper text-body hover:bg-wash'
+                }`}
+                onClick={() => setPicked(d)}
+              >
+                <span className="font-semibold">{shortWeekday(d).slice(0, 2)}</span>
+                <span className={`font-mono ${d === h.today && d !== day ? 'text-green' : ''}`}>
+                  {shortDate(d).split(' ')[0]}
+                </span>
+              </button>
             ))}
-          </tbody>
-        </table>
+          </div>
+          <div
+            data-roster-day={day}
+            className="mt-3 overflow-hidden rounded-card border border-rule bg-paper"
+          >
+            {types.map((t) => {
+              const on = onDay(t, day);
+              return (
+                <Row
+                  key={t.id}
+                  title={t.name}
+                  subtitle={on.length ? on.map(who).join(' · ') : 'Not filled'}
+                  freeSubtitle
+                  chevron
+                  onClick={() => cell.show({ type: t, day })}
+                />
+              );
+            })}
+          </div>
+        </div>
+        <div className="overflow-hidden rounded-card border border-rule bg-paper @max-[760px]:hidden">
+          <table aria-label="Roster" className="w-full table-fixed border-collapse">
+            <thead>
+              <tr>
+                <th className={`${th} w-[120px]`}>Duty</th>
+                {days.map((d) => (
+                  <th key={d} className={`${th} ${d === h.today ? 'bg-green-soft' : ''}`}>
+                    {shortWeekday(d)} <span className="text-faint">{shortDate(d).split(' ')[0]}</span>
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {types.map((t) => (
+                <tr key={t.id}>
+                  <td className="border-b border-line px-[11px] py-3 align-top text-t4 font-semibold [tr:last-child_&]:border-b-0">
+                    {t.name}
+                  </td>
+                  {days.map((day) => {
+                    const on = mine.filter((d) => d.duty_type_id === t.id && d.on_date === day);
+                    return (
+                      <td key={day} className={`${td} ${day === h.today ? 'bg-green-soft' : ''}`}>
+                        <button
+                          type="button"
+                          aria-label={`${t.name}, ${niceDay(day)}`}
+                          className="block min-h-[56px] w-full border-0 bg-transparent px-[11px] py-3 text-left text-inherit hover:bg-wash"
+                          onClick={() => cell.show({ type: t, day })}
+                        >
+                          {on.length === 0 ? (
+                            <span className="text-faint">not filled</span>
+                          ) : (
+                            on.map((d) => (
+                              <span key={d.id} className="mb-[6px] block last:mb-0">
+                                <span className="block truncate font-semibold">
+                                  {called(personOf(h, d.person_id))}
+                                </span>
+                                <span className="block font-mono text-t6 text-mute">
+                                  {[
+                                    d.starts_at ? clockWords(hhmm(d.starts_at)!) : null,
+                                    d.published_at ? null : 'draft',
+                                  ]
+                                    .filter(Boolean)
+                                    .join(' · ')}
+                                </span>
+                              </span>
+                            ))
+                          )}
+                        </button>
+                      </td>
+                    );
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </div>
       <Hint>
         {drafts.length === 0
