@@ -495,13 +495,17 @@ test('the committee links its Google Calendar; the address is checked and never 
     linked = true;
     return null;
   };
-  // Its own tab, as the prototype has it, with the three steps above the link.
+  // Its own tab, as the prototype has it: one connection card, the steps inside the window (13 Dec).
   await openAs(page, db, COMMITTEE, '/google-calendar');
-  await expect(page.getByRole('region', { name: 'How it works' })).toContainText('It stays in step');
   const cal = page.getByRole('region', { name: 'Google Calendar' });
   await expect(cal).toContainText('Not linked');
-  await cal.getByRole('button', { name: 'Link a calendar' }).click();
+  await expect(cal).toContainText('Read only: nothing is written back');
+  await cal.getByRole('button', { name: 'Link Google Calendar' }).click();
   const sheet = page.getByRole('dialog');
+  await expect(sheet.getByRole('link', { name: 'Open Google Calendar settings' })).toHaveAttribute(
+    'href',
+    'https://calendar.google.com/calendar/r/settings',
+  );
   const field = sheet.getByLabel('Secret address in iCal format');
   await field.fill('https://example.test/calendar.ics');
   await expect(sheet).toContainText('That is not the iCal address.');
@@ -509,12 +513,26 @@ test('the committee links its Google Calendar; the address is checked and never 
   const address =
     'https://calendar.google.com/calendar/ical/test%40group.calendar.google.com/private-0123abcd/basic.ics';
   await field.fill(address);
+  await expect(sheet).toContainText('That is the right kind of address.');
   await sheet.getByRole('button', { name: 'Link', exact: true }).click();
   await expect(page.getByText('Linked. Its events arrive within the hour.')).toBeVisible();
   expect(db.calls.find((c) => c.path === 'rpc/set_calendar_address')?.body).toEqual({ address });
   await expect(cal).toContainText('Linked');
   await expect(cal).toContainText('Read for the first time within the hour.');
   await expect(page.getByText('private-0123abcd')).toHaveCount(0);
+});
+
+test('a calendar Google stops serving shows as not reading, with what Google said', async ({ page }) => {
+  const db = staffDb();
+  db.rpc.calendar_status = () => [
+    { linked: true, pulled_at: '2027-03-03T08:00:00Z', pull_result: 'Google answered 404' },
+  ];
+  await openAs(page, db, COMMITTEE, '/google-calendar');
+  const cal = page.getByRole('region', { name: 'Google Calendar' });
+  await expect(cal).toContainText('Not reading');
+  await expect(cal).toContainText('Google said: Google answered 404.');
+  await expect(cal).toContainText('Last read Wed 3 Mar, 7pm');
+  await expect(cal.getByRole('button', { name: 'Unlink' })).toBeVisible();
 });
 
 test('an all day event from Google Calendar shows as all day, not at midnight', async ({ page }) => {

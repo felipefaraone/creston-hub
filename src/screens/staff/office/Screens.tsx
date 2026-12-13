@@ -5,8 +5,6 @@ import { staffRefusal, useStaff } from './data.ts';
 import { NoticesAdmin } from './Notices.tsx';
 import { EventsAdmin } from './Content.tsx';
 import { GoogleCalendar } from './GoogleCalendar.tsx';
-import { Card, Row } from '../../../components/Row.tsx';
-import { Group } from '../../../components/Group.tsx';
 
 /* Events for the office and the committee, the committee's Board, and housekeeping's notices
    (prototype `HCEvents`, `HCBoard`). The office's House is in OfficeHouse.tsx. */
@@ -66,8 +64,9 @@ export function CommitteeBoard({ client, me }: ScreenProps) {
   );
 }
 
-/* The committee's Google Calendar, its own tab as in prototype v4.2 (`HCCal`): how it works in
-   three steps, then the link. The address is the calendar's secret iCal address, kept where
+/* The committee's Google Calendar, its own tab as in prototype v4.2 (`HCCal`). Since 13 Dec one
+   connection card: what it does, its state and the next step; the how-to steps live in the window
+   that links it. The address is the calendar's secret iCal address, kept where
    nobody can read it back (H24). */
 export function CommitteeCalendar({ client }: ScreenProps) {
   const { s, failed, reload, run, busy } = useStaffScreen(client);
@@ -77,15 +76,8 @@ export function CommitteeCalendar({ client }: ScreenProps) {
       <Title
         eyebrow="House Committee"
         title="Keep using Google Calendar."
-        lede="Connect it once; events flow in."
+        lede="Link it once; its events reach the diary."
       />
-      <Group title="How it works">
-        <Card>
-          <Row at="1" title="Paste its secret address" subtitle="Settings, Integrate calendar, iCal" />
-          <Row at="2" title="Events appear in the app" subtitle="Private events stay out" />
-          <Row at="3" title="It stays in step" subtitle="Checked hourly, never written back" />
-        </Card>
-      </Group>
       <GoogleCalendar client={client} zone={s.zone} run={run} busy={busy} />
     </>
   );
