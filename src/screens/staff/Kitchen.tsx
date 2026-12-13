@@ -3,7 +3,17 @@ import { Loading } from '../../components/Loading.tsx';
 import { useCallback, useEffect, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { ScreenProps } from '../registry.ts';
-import { Button, Buttons, fieldClass, Hint, Label, Seg, Title } from '../../components/Controls.tsx';
+import {
+  Button,
+  Buttons,
+  fieldClass,
+  Hint,
+  IconActions,
+  IconButton,
+  Label,
+  Seg,
+  Title,
+} from '../../components/Controls.tsx';
 import { Card, Row } from '../../components/Row.tsx';
 import { Group } from '../../components/Group.tsx';
 import { Icon } from '../../components/Icon.tsx';
@@ -171,19 +181,20 @@ export function KitchenCalendar({ client, me }: ScreenProps) {
                 subtitle="Feast day"
                 action={
                   keeper ? (
-                    <Button
-                      kind="quiet"
-                      tiny
-                      disabled={busy}
-                      onClick={() =>
-                        void run(
-                          async () => must(await client.from('feasts').delete().eq('id', f.id)),
-                          'Removed.',
-                        )
-                      }
-                    >
-                      Remove
-                    </Button>
+                    <IconActions>
+                      <IconButton
+                        icon="trash"
+                        danger
+                        label={`Remove ${f.name}`}
+                        disabled={busy}
+                        onClick={() =>
+                          void run(
+                            async () => must(await client.from('feasts').delete().eq('id', f.id)),
+                            'Removed.',
+                          )
+                        }
+                      />
+                    </IconActions>
                   ) : undefined
                 }
               />

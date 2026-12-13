@@ -77,9 +77,9 @@ test('Help: she asks to use the car, and it goes to the office with her times', 
   // Day and times are the app's own dropdowns now, as everywhere else (11 Dec).
   await expect(sheet.getByRole('button', { name: 'Which day' })).toContainText('Tomorrow');
   await sheet.getByRole('button', { name: 'From' }).click();
-  await page.getByRole('option', { name: '09:00', exact: true }).click();
+  await page.getByRole('option', { name: '9am', exact: true }).click();
   await sheet.getByRole('button', { name: 'Back by' }).click();
-  await page.getByRole('option', { name: '11:00', exact: true }).click();
+  await page.getByRole('option', { name: '11am', exact: true }).click();
   await sheet.getByLabel('What for').fill('Retreat supplies');
   await sheet.getByRole('button', { name: 'Ask' }).click();
   await expect(page.getByText('Asked. You will hear back in Help.')).toBeVisible();

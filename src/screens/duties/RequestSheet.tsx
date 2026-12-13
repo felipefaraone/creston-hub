@@ -14,7 +14,7 @@ import {
   staffStarted,
 } from './data.ts';
 import { claim, close, confirmCover, PHOTO_BUCKET, sendMessage, withdrawRequest } from './actions.ts';
-import { KIND_LABEL, whenWords } from './requestWords.ts';
+import { whenWords } from './requestWords.ts';
 import { StatusChip } from './StatusChip.tsx';
 
 /* One request and its conversation (prototype `ReqSheet`). Staff take it on, reply and close;
@@ -50,6 +50,9 @@ export function RequestSheet({
     ? fullName(personOf(h, r.about_person_id))
     : accountName(h, r.created_by);
   const duty = r.assignment_id ? h.duties.find((d) => d.id === r.assignment_id) : undefined;
+  // Her account is gone: she has left, so a reply would reach nobody.
+  const gone = askerName === 'Someone who has left';
+  const first = askerName.split(' ')[0];
 
   useEffect(() => {
     let live = true;
@@ -91,12 +94,36 @@ export function RequestSheet({
         <span className="min-w-0 text-t3 font-semibold tracking-[-0.012em]">{r.subject}</span>
         <StatusChip r={r} />
       </div>
-      <p className="mt-[5px] mb-0 font-mono text-t5 text-mute">
+      <p className="mt-[5px] mb-0 truncate font-mono text-t5 text-mute">
         {r.about_person_id
-          ? `${accountName(h, r.created_by)} to ${askerName}`
+          ? `${accountName(h, r.created_by).split(' ')[0]} to ${first}`
           : `${askerName} to ${staffName(r.route_to).toLowerCase()}`}{' '}
-        · {KIND_LABEL[r.kind]} · {whenWords(r.created_at, h.zone)}
+        · {whenWords(r.created_at, h.zone)}
       </p>
+
+      {/* Who has it, first, as a strip: the one decision before anything else (13 Dec). */}
+      {staff && !closed && r.kind !== 'cover' && (
+        <div className="mt-3 flex min-h-[52px] items-center justify-between gap-3 rounded-box bg-wash px-[13px] py-2">
+          <span className="text-t4 text-body">
+            {!r.owner && !staffStarted(r)
+              ? 'Nobody has this yet.'
+              : r.owner === me.accountId
+                ? 'You have this one.'
+                : r.owner
+                  ? `${accountName(h, r.owner)} has this one.`
+                  : 'Being handled.'}
+          </span>
+          {!r.owner && !staffStarted(r) && (
+            <Button
+              tiny
+              disabled={busy}
+              onClick={() => write(() => claim(client, me.accountId, r), 'It is yours now.')}
+            >
+              Take it on
+            </Button>
+          )}
+        </div>
+      )}
 
       {r.body && <Bubble who={r.about_person_id ? accountName(h, r.created_by) : askerName} text={r.body} />}
       {r.photo_path && photoUrl && (
@@ -138,24 +165,12 @@ export function RequestSheet({
         </Hint>
       )}
 
-      {staff && !closed && r.kind !== 'cover' && !r.owner && !staffStarted(r) && (
-        <Buttons className="mt-[14px]">
-          <Button
-            disabled={busy}
-            onClick={() => write(() => claim(client, me.accountId, r), 'It is yours now.')}
-          >
-            Take it on
-          </Button>
-          <span className="text-t4 text-mute">Nobody has this yet.</span>
-        </Buttons>
+      {!closed && (r.kind !== 'cover' || staff) && gone && staff && (
+        <Hint>She has left, so a reply would reach nobody.</Hint>
       )}
-      {staff && !closed && r.owner && r.owner !== me.accountId && (
-        <Hint>{accountName(h, r.owner)} has this one.</Hint>
-      )}
-
-      {!closed && (r.kind !== 'cover' || staff) && (
+      {!closed && (r.kind !== 'cover' || staff) && !(gone && staff) && (
         <>
-          <Label htmlFor="reply">{staff ? `Reply to ${askerName.split(' ')[0]}` : 'Add something'}</Label>
+          <Label htmlFor="reply">{staff ? `Reply to ${first}` : 'Add something'}</Label>
           <textarea
             id="reply"
             className={fieldClass}
@@ -164,54 +179,63 @@ export function RequestSheet({
             value={text}
             onChange={(e) => setText(e.target.value)}
           />
-          <Buttons className="mt-3">
+          {/* Send belongs to the message, so it sits under it, on the right (13 Dec). */}
+          <div className="mt-2 flex items-center justify-between gap-3">
+            <span className="text-t5 text-mute">
+              {staff ? 'Her lock screen only says there is a reply.' : ''}
+            </span>
             <Button
+              tiny
               disabled={!text.trim() || busy}
               onClick={() => write(() => sendMessage(client, me.accountId, r.id, text), 'Sent.')}
             >
               Send
             </Button>
-            {staff && r.kind !== 'cover' && (
-              <Button
-                kind="quiet"
-                disabled={busy}
-                onClick={() =>
-                  write(
-                    async () => {
-                      if (text.trim()) await sendMessage(client, me.accountId, r.id, text);
-                      await close(client, r, 'done');
-                    },
-                    'Closed. She has been told.',
-                    onDone,
-                  )
-                }
-              >
-                {r.kind === 'broken' ? 'Fixed, close it' : 'Done, close it'}
-              </Button>
-            )}
-            {staff && !staffStarted(r) && (
-              <Button
-                kind="quiet"
-                disabled={busy}
-                onClick={() =>
-                  write(
-                    async () => {
-                      if (text.trim()) await sendMessage(client, me.accountId, r.id, text);
-                      await close(client, r, 'declined');
-                    },
-                    'Declined. She has been told.',
-                    onDone,
-                  )
-                }
-              >
-                {r.kind === 'car' ? 'Say no' : 'Decline'}
-              </Button>
-            )}
-          </Buttons>
-          {staff && (
-            <Hint>She is told there is a reply. Your words stay in the app, never on her lock screen.</Hint>
-          )}
+          </div>
         </>
+      )}
+
+      {/* Ending it is a separate decision, so it has its own footer, apart from the reply. */}
+      {staff && !closed && r.kind !== 'cover' && (
+        <div className="mt-5 flex flex-wrap items-center justify-end gap-2 border-t border-line pt-4">
+          {!staffStarted(r) && (
+            <Button
+              kind="quiet"
+              tiny
+              className="text-red"
+              disabled={busy}
+              onClick={() =>
+                write(
+                  async () => {
+                    if (text.trim()) await sendMessage(client, me.accountId, r.id, text);
+                    await close(client, r, 'declined');
+                  },
+                  gone ? 'Declined.' : 'Declined. She has been told.',
+                  onDone,
+                )
+              }
+            >
+              {r.kind === 'car' ? 'Say no' : 'Decline'}
+            </Button>
+          )}
+          <Button
+            kind="quiet"
+            tiny
+            disabled={busy}
+            onClick={() =>
+              write(
+                async () => {
+                  if (text.trim()) await sendMessage(client, me.accountId, r.id, text);
+                  await close(client, r, 'done');
+                },
+                gone ? 'Closed.' : 'Closed. She has been told.',
+                onDone,
+              )
+            }
+          >
+            {r.kind === 'broken' ? 'Fixed, close it' : 'Done, close it'}
+          </Button>
+        </div>
       )}
 
       {!staff &&

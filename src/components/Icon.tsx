@@ -71,6 +71,19 @@ const PATHS = {
   chev: <path d="M9 5l7 7-7 7" />,
   chevl: <path d="M15 5l-7 7 7 7" />,
   chevd: <path d="M5 9l7 7 7-7" />,
+  pencil: (
+    <g>
+      <path d="M4 20h4L19 9l-4-4L4 16z" />
+      <path d="M13.5 6.5l4 4" />
+    </g>
+  ),
+  trash: (
+    <g>
+      <path d="M4 7h16M9 7V4.5h6V7" />
+      <path d="M6.5 7l1 12.5h9l1-12.5" />
+      <path d="M10 11v5M14 11v5" />
+    </g>
+  ),
   search: (
     <g>
       <circle cx="11" cy="11" r="6.5" />

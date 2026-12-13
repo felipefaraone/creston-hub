@@ -1,5 +1,5 @@
 import type { ButtonHTMLAttributes, ReactNode } from 'react';
-import { Icon } from './Icon.tsx';
+import { Icon, type IconKey } from './Icon.tsx';
 
 /* Buttons, segments and options, ported from prototype v4.2 (.btn, .seg, .opt).
    Every action is ink. Disabled controls look disabled (003 §6). */
@@ -26,6 +26,40 @@ export function Button({
       } ${BUTTON[kind]} ${className}`}
       {...rest}
     />
+  );
+}
+
+/** A square button with only an icon, for the small, repeated actions on a row (edit, remove):
+    it takes a third of the room of a worded button, so rows keep one height on a phone (13 Dec).
+    The words are its accessible name and its tooltip. Remove is red only on hover. */
+export function IconButton({
+  icon,
+  label,
+  danger,
+  className = '',
+  ...rest
+}: ButtonHTMLAttributes<HTMLButtonElement> & { icon: IconKey; label: string; danger?: boolean }) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      className={`grid size-tap-sm flex-none place-items-center rounded-control border border-rule bg-paper text-body disabled:opacity-30 ${
+        danger ? 'hover:border-red hover:text-red' : 'hover:bg-wash'
+      } ${className}`}
+      {...rest}
+    >
+      <Icon n={icon} size={17} />
+    </button>
+  );
+}
+
+/** Icon buttons side by side at the end of a row. */
+export function IconActions({ children }: { children: ReactNode }) {
+  return (
+    <div data-icons className="flex justify-end gap-2">
+      {children}
+    </div>
   );
 }
 

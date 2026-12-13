@@ -1,5 +1,5 @@
 import { Select } from './Select.tsx';
-import { niceDay } from '../lib/dates.ts';
+import { clockWords, niceDay } from '../lib/dates.ts';
 import { addDays, type Day } from '../lib/meals.ts';
 
 /* Date and time pickers built on the app's own dropdown, as prototype v4.2 has them (`DatePick`,
@@ -102,7 +102,8 @@ export function TimePick({
         ...list
           .sort()
           .filter((t) => !after || t > after)
-          .map((t) => ({ value: t, label: t })),
+          // Said the Australian way, "6:30pm", stored as 18:30 (13 Dec).
+          .map((t) => ({ value: t, label: clockWords(t) })),
       ]}
       onChange={onPick}
     />

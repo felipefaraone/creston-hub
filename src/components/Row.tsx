@@ -94,7 +94,8 @@ export function Row({
         <span
           data-row-trail
           data-row-action
-          className="flex w-act flex-none justify-end self-center *:w-full"
+          // Icon buttons take only their own room, leaving the words more (13 Dec).
+          className="flex w-act flex-none justify-end self-center *:w-full has-[[data-icons]]:w-auto"
         >
           {action}
         </span>
@@ -104,7 +105,7 @@ export function Row({
           key={i}
           data-row-trail
           data-row-action
-          className="flex w-act flex-none justify-end self-center *:w-full"
+          className="flex w-act flex-none justify-end self-center *:w-full has-[[data-icons]]:w-auto"
         >
           {a}
         </span>

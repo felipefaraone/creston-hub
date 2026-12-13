@@ -1,9 +1,17 @@
 import { useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Me } from '../../../auth/me.ts';
-import { Button, Buttons, fieldClass, Hint, Label, SwitchRow } from '../../../components/Controls.tsx';
+import {
+  Button,
+  Buttons,
+  fieldClass,
+  Hint,
+  IconActions,
+  IconButton,
+  Label,
+  SwitchRow,
+} from '../../../components/Controls.tsx';
 import { Confirm } from '../../../components/Confirm.tsx';
-import { whenWords } from '../../duties/requestWords.ts';
 import { Card, Row } from '../../../components/Row.tsx';
 import { Group } from '../../../components/Group.tsx';
 import { Sheet } from '../../../components/Sheet.tsx';
@@ -45,12 +53,6 @@ export function NoticesAdmin({
   const now = useNow();
   const live = s.notices.filter((n) => Date.parse(n.expires_at) > now.getTime());
   const mine = (n: Notice) => me.kind === 'admin' || n.created_by === me.accountId;
-  const by = (n: Notice) => {
-    const a = s.accounts.find((x) => x.id === n.created_by);
-    return a?.kind === 'committee'
-      ? 'House Committee'
-      : (s.people.find((p) => p.id === a?.person_id)?.full_name.split(' ')[0] ?? 'The office');
-  };
   return (
     <>
       <Buttons className="mt-gin">
@@ -64,19 +66,25 @@ export function NoticesAdmin({
               stripe={n.important ? 'var(--color-green)' : undefined}
               title={n.title}
               free
-              subtitle={`${n.important ? 'Important · ' : ''}${by(n)} · ${whenWords(n.published_at, s.zone, now)}`}
-              meta={`until ${niceDay(lastDayBefore(n.expires_at, s.zone))}`}
-              actions={
-                mine(n)
-                  ? [
-                      <Button key="e" kind="quiet" tiny disabled={busy} onClick={() => form.show(n)}>
-                        Edit
-                      </Button>,
-                      <Button key="d" kind="quiet" tiny disabled={busy} onClick={() => down.show(n)}>
-                        Take down
-                      </Button>,
-                    ]
-                  : undefined
+              subtitle={`${n.important ? 'Important · ' : ''}Until ${niceDay(lastDayBefore(n.expires_at, s.zone))}`}
+              action={
+                mine(n) ? (
+                  <IconActions>
+                    <IconButton
+                      icon="pencil"
+                      label={`Edit ${n.title}`}
+                      disabled={busy}
+                      onClick={() => form.show(n)}
+                    />
+                    <IconButton
+                      icon="trash"
+                      danger
+                      label={`Take down ${n.title}`}
+                      disabled={busy}
+                      onClick={() => down.show(n)}
+                    />
+                  </IconActions>
+                ) : undefined
               }
             />
           ))}

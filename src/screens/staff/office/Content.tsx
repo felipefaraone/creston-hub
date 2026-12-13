@@ -1,7 +1,17 @@
 import { useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Me } from '../../../auth/me.ts';
-import { Button, Buttons, Empty, fieldClass, Hint, Label, SwitchRow } from '../../../components/Controls.tsx';
+import {
+  Button,
+  Buttons,
+  Empty,
+  fieldClass,
+  Hint,
+  IconActions,
+  IconButton,
+  Label,
+  SwitchRow,
+} from '../../../components/Controls.tsx';
 import { Card, Row } from '../../../components/Row.tsx';
 import { Group } from '../../../components/Group.tsx';
 import { Sheet } from '../../../components/Sheet.tsx';
@@ -81,15 +91,9 @@ export function GuidesAdmin({
                   >
                     Still right
                   </Button>,
-                  <Button
-                    key="edit"
-                    kind="quiet"
-                    tiny
-                    aria-label={`Edit ${g.title}`}
-                    onClick={() => edit.show(g)}
-                  >
-                    Edit
-                  </Button>,
+                  <IconActions key="edit">
+                    <IconButton icon="pencil" label={`Edit ${g.title}`} onClick={() => edit.show(g)} />
+                  </IconActions>,
                 ]}
               />
             ))}

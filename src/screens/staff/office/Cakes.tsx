@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { Button, Hint } from '../../../components/Controls.tsx';
+import { Hint, IconActions, IconButton } from '../../../components/Controls.tsx';
 import { Card, Row } from '../../../components/Row.tsx';
 import { Group } from '../../../components/Group.tsx';
 import { Select } from '../../../components/Select.tsx';
@@ -146,20 +146,20 @@ export function Cakes({
                 subtitle={c ? `${name(c.person_id)} is on the cake` : 'Nobody on the cake'}
                 action={
                   c ? (
-                    <Button
-                      kind="quiet"
-                      tiny
-                      disabled={busy}
-                      aria-label={`Take ${name(c.person_id)} off the cake for ${b.p.full_name}`}
-                      onClick={() =>
-                        void run(
-                          async () => must(await client.from('assignments').delete().eq('id', c.id)),
-                          'Taken off.',
-                        ).then(load)
-                      }
-                    >
-                      Take off
-                    </Button>
+                    <IconActions>
+                      <IconButton
+                        icon="trash"
+                        danger
+                        disabled={busy}
+                        label={`Take ${name(c.person_id)} off the cake for ${b.p.full_name}`}
+                        onClick={() =>
+                          void run(
+                            async () => must(await client.from('assignments').delete().eq('id', c.id)),
+                            'Taken off.',
+                          ).then(load)
+                        }
+                      />
+                    </IconActions>
                   ) : undefined
                 }
               />

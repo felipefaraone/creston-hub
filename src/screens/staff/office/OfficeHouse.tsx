@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { ScreenProps } from '../../registry.ts';
-import { Button, Hint, Seg, State, Title } from '../../../components/Controls.tsx';
+import { Button, Hint, IconActions, IconButton, Seg, State, Title } from '../../../components/Controls.tsx';
 import { Card, Row } from '../../../components/Row.tsx';
 import { Group } from '../../../components/Group.tsx';
 import { Pill, Table } from '../../../components/Table.tsx';
@@ -298,21 +298,18 @@ function Settling({ client, s, run, busy }: Shared) {
               key={g.id}
               title={g.title}
               subtitle={g.body_md.split('\n')[0] ?? ''}
-              actions={[
-                <Button key="e" kind="quiet" tiny aria-label={`Edit ${g.title}`} onClick={() => edit.show(g)}>
-                  Edit
-                </Button>,
-                <Button
-                  key="r"
-                  kind="quiet"
-                  tiny
-                  disabled={busy}
-                  aria-label={`Remove ${g.title}`}
-                  onClick={() => remove.show(g)}
-                >
-                  Remove
-                </Button>,
-              ]}
+              action={
+                <IconActions>
+                  <IconButton icon="pencil" label={`Edit ${g.title}`} onClick={() => edit.show(g)} />
+                  <IconButton
+                    icon="trash"
+                    danger
+                    label={`Remove ${g.title}`}
+                    disabled={busy}
+                    onClick={() => remove.show(g)}
+                  />
+                </IconActions>
+              }
             />
           ))}
           {steps.length === 0 && (

@@ -1,13 +1,23 @@
 import { useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { Button, Buttons, Chip, Empty, Hint, Label } from '../../components/Controls.tsx';
+import {
+  Button,
+  Buttons,
+  Empty,
+  Hint,
+  IconActions,
+  IconButton,
+  Label,
+  Seg,
+} from '../../components/Controls.tsx';
+import { Select } from '../../components/Select.tsx';
 import { Card, Row } from '../../components/Row.tsx';
 import { Group } from '../../components/Group.tsx';
 import { Icon } from '../../components/Icon.tsx';
 import { Sheet } from '../../components/Sheet.tsx';
 import { Confirm } from '../../components/Confirm.tsx';
 import { useSheet } from '../../components/useSheet.ts';
-import { longDate, niceDay, shortDate, shortWeekday, weekFrom } from '../../lib/dates.ts';
+import { clockWords, longDate, niceDay, shortDate, shortWeekday, weekFrom } from '../../lib/dates.ts';
 import type { Day } from '../../lib/meals.ts';
 import { navigate } from '../../shell/route.ts';
 import { useRun } from '../resident/useRun.ts';
@@ -305,14 +315,15 @@ function CellEditor({
                 title={fullName(personOf(h, d.person_id))}
                 subtitle={[timeWords(d), d.published_at ? 'published' : 'draft'].filter(Boolean).join(' · ')}
                 action={
-                  <Button
-                    kind="quiet"
-                    tiny
-                    disabled={busy}
-                    onClick={() => (d.published_at ? setDropping(d) : onTakeOff(d))}
-                  >
-                    Take off
-                  </Button>
+                  <IconActions>
+                    <IconButton
+                      icon="trash"
+                      danger
+                      label={`Take ${fullName(personOf(h, d.person_id))} off`}
+                      disabled={busy}
+                      onClick={() => (d.published_at ? setDropping(d) : onTakeOff(d))}
+                    />
+                  </IconActions>
                 }
               />
             ))
@@ -342,28 +353,31 @@ function CellEditor({
         </div>
       )}
 
+      {/* A dropdown, not a chip per resident: the house is twenty five (13 Dec). */}
       <Label>Put someone on</Label>
-      <div className="mt-[6px] flex flex-wrap gap-[6px]" role="group" aria-label="Residents">
-        {residents.map((p) => (
-          <Chip
-            key={p!.id}
-            on={who === p!.id}
-            disabled={on.some((d) => d.person_id === p!.id)}
-            onClick={() => setWho(p!.id)}
-          >
-            {fullName(p)}
-          </Chip>
-        ))}
+      <div className="mt-[6px]">
+        <Select
+          label="Put someone on"
+          value={who ?? ''}
+          placeholder="Choose a resident"
+          options={residents.map((p) => ({
+            value: p!.id,
+            label: fullName(p),
+            disabled: on.some((d) => d.person_id === p!.id),
+          }))}
+          onChange={(v) => setWho(v || null)}
+        />
       </div>
       {slots.length > 0 && (
         <>
           <Label>Starts</Label>
-          <div className="mt-[6px] flex flex-wrap gap-[6px]" role="group" aria-label="Start time">
-            {slots.map((t) => (
-              <Chip key={t} on={start === t} onClick={() => setStart(t)}>
-                {t}
-              </Chip>
-            ))}
+          <div className="mt-[6px]">
+            <Seg
+              label="Start time"
+              value={start ?? slots[0]!}
+              onChange={setStart}
+              options={slots.map((t) => ({ value: t, label: clockWords(t) }))}
+            />
           </div>
         </>
       )}

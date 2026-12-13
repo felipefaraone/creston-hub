@@ -39,8 +39,10 @@ test('putting someone on makes a draft, and publishing tells everyone once', asy
   await open(page, db, OFFICE, '/schedule');
   await page.getByRole('button', { name: 'Reception, Fri 5 Mar' }).click();
   const sheet = page.getByRole('dialog');
-  await sheet.getByRole('group', { name: 'Residents' }).getByRole('button', { name: 'Bea Test' }).click();
-  await sheet.getByRole('group', { name: 'Start time' }).getByRole('button', { name: '17:00' }).click();
+  // A dropdown for who, and the start time said the Australian way (13 Dec).
+  await sheet.getByRole('button', { name: 'Put someone on' }).click();
+  await page.getByRole('option', { name: 'Bea Test' }).click();
+  await sheet.getByRole('group', { name: 'Start time' }).getByRole('button', { name: '5pm' }).click();
   await sheet.getByRole('button', { name: 'Put her on' }).click();
   await expect(page.getByText('Bea is on. Publish to tell her.')).toBeVisible();
   const put = db.calls.find((c) => c.method === 'POST' && c.path === 'assignments')?.body;
@@ -66,7 +68,7 @@ test('taking a published duty off asks first, because she is told at once', asyn
   await open(page, db, OFFICE, '/schedule');
   await page.getByRole('button', { name: 'Reception, Wed 3 Mar' }).click();
   const sheet = page.getByRole('dialog');
-  await sheet.getByRole('button', { name: 'Take off' }).click();
+  await sheet.getByRole('button', { name: /^Take .* off$/ }).click();
   await expect(sheet).toContainText('Ana Test is told straight away');
   expect(db.calls.some((c) => c.method === 'DELETE')).toBe(false);
   await sheet.getByRole('button', { name: 'Take her off' }).click();

@@ -157,7 +157,7 @@ test('a notice on the board can be edited, and taking it down asks first', async
   const db = staffDb();
   await openAs(page, db, OFFICE, '/house/notices');
   const board = page.getByRole('region', { name: 'On the board now' });
-  await board.getByRole('button', { name: 'Edit' }).first().click();
+  await board.getByRole('button', { name: /^Edit / }).first().click();
   const sheet = page.getByRole('dialog', { name: 'Edit notice' });
   await sheet.getByLabel('Title').fill('Hot water off on Friday');
   await sheet.getByRole('button', { name: 'Save changes' }).click();
@@ -166,7 +166,7 @@ test('a notice on the board can be edited, and taking it down asks first', async
     title: 'Hot water off on Friday',
   });
   const before = db.calls.filter((c) => c.method === 'PATCH' && c.path === 'notices').length;
-  await board.getByRole('button', { name: 'Take down' }).first().click();
+  await board.getByRole('button', { name: /^Take down / }).first().click();
   const ask = page.getByRole('dialog', { name: 'Take it down?' });
   await expect(ask).toContainText('It comes off every Today screen straight away.');
   expect(db.calls.filter((c) => c.method === 'PATCH' && c.path === 'notices')).toHaveLength(before);
@@ -208,7 +208,7 @@ test('a house rule is a dropdown at the end of its row; the database decides if 
 test('a meal deadline changes its day and its time separately', async ({ page }) => {
   const db = staffDb();
   await openAs(page, db, OFFICE, '/house/rules');
-  await pick(page, /^Dinner closes at/, '10:00');
+  await pick(page, /^Dinner closes at/, '10am');
   await expect(page.getByText('Changed. It applies everywhere now.')).toBeVisible();
   const sent = db.calls.find((c) => c.method === 'PATCH' && c.path === 'settings')?.body as {
     value: { days_before: number; at: string };
@@ -261,7 +261,7 @@ test('the office puts on an event, picking the day and the time from dropdowns',
   const sheet = page.getByRole('dialog');
   await sheet.getByLabel('Title').fill('Creston Lecture');
   await pick(page, /^Day:/, 'Wed 17 Mar');
-  await pick(page, /^Starts:/, '19:30');
+  await pick(page, /^Starts:/, '7:30pm');
   await sheet.getByLabel('Where').fill('Common room');
   await sheet.getByRole('switch', { name: 'Ask who is coming' }).click();
   await sheet.getByRole('button', { name: 'Save' }).click();
