@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { Button, Buttons, fieldClass, Hint, Label, State } from '../../../components/Controls.tsx';
+import { Button, fieldClass, Hint, Label, State } from '../../../components/Controls.tsx';
 import { Icon } from '../../../components/Icon.tsx';
 import { Group } from '../../../components/Group.tsx';
 import { Sheet } from '../../../components/Sheet.tsx';
@@ -53,6 +53,12 @@ export function GoogleCalendar({
   const [editing, setEditing] = useState(false);
   const [unlinking, setUnlinking] = useState(false);
   const [address, setAddress] = useState('');
+  // The linking window goes one step at a time: one thing to do per screen (13 Dec).
+  const [step, setStep] = useState(1);
+  const start = () => {
+    setStep(1);
+    setEditing(true);
+  };
   const refresh = useCallback(async () => {
     const { data } = await client.rpc('calendar_status');
     const row = (data as Status[] | null)?.[0];
@@ -131,7 +137,7 @@ export function GoogleCalendar({
         <div className="flex flex-wrap gap-2 border-t border-line px-[15px] py-3">
           {status.linked ? (
             <>
-              <Button kind="quiet" tiny disabled={busy} onClick={() => setEditing(true)}>
+              <Button kind="quiet" tiny disabled={busy} onClick={start}>
                 Change the address
               </Button>
               <Button
@@ -145,89 +151,128 @@ export function GoogleCalendar({
               </Button>
             </>
           ) : (
-            <Button className="max-tablet:w-full" disabled={busy} onClick={() => setEditing(true)}>
+            <Button className="max-tablet:w-full" disabled={busy} onClick={start}>
               Link Google Calendar
             </Button>
           )}
         </div>
       </div>
       <Sheet open={editing} title="Link Google Calendar" onClose={() => setEditing(false)}>
-        <ol className="m-0 mb-4 list-none p-0">
-          {[
-            {
-              t: 'Open its settings',
-              s: 'On a computer: the phone app does not have this.',
-              a: (
-                <a
-                  href="https://calendar.google.com/calendar/r/settings"
-                  target="_blank"
-                  rel="noreferrer"
-                  className="mt-2 inline-flex min-h-tap-sm items-center gap-2 rounded-control border border-rule bg-paper px-[13px] text-t4 font-semibold text-ink no-underline"
-                >
-                  Open Google Calendar settings <Icon n="link" size={15} />
-                </a>
-              ),
-            },
-            { t: 'Pick the committee calendar', s: 'On the left, then Integrate calendar.' },
-            { t: 'Copy its secret address', s: 'The one marked "in iCal format". Paste it below.' },
-          ].map((step, i) => (
-            <li key={step.t} className="flex gap-3 pb-4 last:pb-0">
-              <span className="grid size-7 flex-none place-items-center rounded-full bg-ink font-mono text-t5 font-semibold text-on-ink">
-                {i + 1}
-              </span>
-              <span className="min-w-0 flex-1 pt-[3px]">
-                <span className="block text-t4 font-semibold">{step.t}</span>
-                <span className="block text-t4 text-mute">{step.s}</span>
-                {step.a}
-              </span>
-            </li>
+        <p className="m-0 mb-3 font-mono text-t5 font-semibold tracking-[0.06em] text-mute uppercase">
+          Step {step} of 3
+        </p>
+        <div aria-hidden className="mb-5 grid grid-cols-3 gap-[6px]">
+          {[1, 2, 3].map((n) => (
+            <span key={n} className={`h-[5px] rounded-full ${n <= step ? 'bg-green' : 'bg-line'}`} />
           ))}
-        </ol>
-        <Label htmlFor="gc-address">Secret address in iCal format</Label>
-        <div className="flex gap-2">
-          <input
-            id="gc-address"
-            type="url"
-            autoComplete="off"
-            spellCheck={false}
-            className={`${fieldClass} min-w-0 flex-1`}
-            value={address}
-            onChange={(e) => setAddress(e.target.value)}
-            placeholder="https://calendar.google.com/…/basic.ics"
-          />
-          {'clipboard' in navigator && 'readText' in navigator.clipboard && (
-            <Button kind="quiet" tiny className="flex-none" onClick={() => void paste()}>
-              Paste
+        </div>
+        <div data-no-flash>
+          {step === 1 && (
+            <>
+              <h3 className="m-0 text-t2 font-semibold tracking-[-0.015em]">
+                Open Google Calendar on a computer
+              </h3>
+              <p className="mt-2 mb-0 text-t4 text-body">
+                Signed in with the account that owns the committee calendar, not your own. The phone app does
+                not have this setting.
+              </p>
+              <a
+                href="https://calendar.google.com/calendar/r/settings"
+                target="_blank"
+                rel="noreferrer"
+                className="mt-4 inline-flex min-h-tap items-center gap-2 rounded-control border border-rule bg-paper px-4 text-t4 font-semibold text-ink no-underline"
+              >
+                Open Google Calendar settings <Icon n="link" size={15} />
+              </a>
+              <p className="mt-3 mb-0 text-t5 text-mute">It opens on General. That is expected.</p>
+            </>
+          )}
+          {step === 2 && (
+            <>
+              <h3 className="m-0 text-t2 font-semibold tracking-[-0.015em]">Find the committee calendar</h3>
+              <ol className="mt-3 mb-0 list-decimal pl-5 text-t4 leading-[1.7] text-body">
+                <li>
+                  On the left, under <b>Settings for my calendars</b>, click the committee calendar.
+                </li>
+                <li>
+                  Scroll down to <b>Integrate calendar</b>.
+                </li>
+              </ol>
+              <p className="mt-3 mb-0 text-t5 text-mute">
+                Not in that list? This account does not manage it. Sign in with the one that does.
+              </p>
+            </>
+          )}
+          {step === 3 && (
+            <>
+              <h3 className="m-0 text-t2 font-semibold tracking-[-0.015em]">Copy its secret address</h3>
+              <p className="mt-2 mb-4 text-t4 text-body">
+                Under Integrate calendar, find <b>Secret address in iCal format</b>. Click the copy icon
+                beside it, then paste it here.
+              </p>
+              <Label htmlFor="gc-address">Secret address in iCal format</Label>
+              {/* The field and Paste share one row and one height (13 Dec). */}
+              <div className="mt-[6px] flex items-stretch gap-2">
+                <input
+                  id="gc-address"
+                  type="url"
+                  autoComplete="off"
+                  spellCheck={false}
+                  className={`${fieldClass.replace('mt-[6px] ', '')} min-w-0 flex-1`}
+                  value={address}
+                  onChange={(e) => setAddress(e.target.value)}
+                  placeholder="https://calendar.google.com/…"
+                />
+                {'clipboard' in navigator && 'readText' in navigator.clipboard && (
+                  <Button kind="quiet" className="flex-none" onClick={() => void paste()}>
+                    Paste
+                  </Button>
+                )}
+              </div>
+              {address.trim() && !ok ? (
+                <Hint>
+                  That is not the secret address. It starts with calendar.google.com and ends in basic.ics.
+                </Hint>
+              ) : ok ? (
+                <p className="mt-2 mb-0 flex items-center gap-2 text-t4 font-semibold text-ok">
+                  <Icon n="check" size={16} /> That is the right kind of address.
+                </p>
+              ) : (
+                <Hint>Kept where nobody can read it from the app, not even you.</Hint>
+              )}
+            </>
+          )}
+        </div>
+        {/* Back on the left, the way forward on the right, as every step by step flow has it. */}
+        <div data-no-flash className="mt-6 flex items-center justify-between gap-2 border-t border-line pt-4">
+          {step > 1 ? (
+            <Button kind="quiet" onClick={() => setStep(step - 1)}>
+              Back
+            </Button>
+          ) : (
+            <span />
+          )}
+          {step < 3 ? (
+            <Button onClick={() => setStep(step + 1)}>{step === 1 ? 'It is open' : 'I see it'}</Button>
+          ) : (
+            <Button
+              disabled={!ok || busy}
+              onClick={() =>
+                void run(async () => {
+                  must(await client.rpc('set_calendar_address', { address: address.trim() }));
+                  await refresh();
+                }, 'Linked. Its events arrive within the hour.').then((done) => {
+                  if (done) {
+                    setAddress('');
+                    setEditing(false);
+                  }
+                })
+              }
+            >
+              Link
             </Button>
           )}
         </div>
-        {address.trim() && !ok ? (
-          <Hint>That is not the iCal address. It starts with calendar.google.com and ends in basic.ics.</Hint>
-        ) : ok ? (
-          <p className="mt-2 mb-0 flex items-center gap-2 text-t4 font-semibold text-ok">
-            <Icon n="check" size={16} /> That is the right kind of address.
-          </p>
-        ) : (
-          <Hint>Kept where nobody can read it from the app, not even you.</Hint>
-        )}
-        <Buttons className="mt-4">
-          <Button
-            disabled={!ok || busy}
-            onClick={() =>
-              void run(async () => {
-                must(await client.rpc('set_calendar_address', { address: address.trim() }));
-                await refresh();
-              }, 'Linked. Its events arrive within the hour.').then((done) => {
-                if (done) {
-                  setAddress('');
-                  setEditing(false);
-                }
-              })
-            }
-          >
-            Link
-          </Button>
-        </Buttons>
       </Sheet>
       <Confirm
         open={unlinking}

@@ -8,6 +8,8 @@ const QUIET_MS = 1600;
 function worth(n: Node, within: HTMLElement): n is HTMLElement {
   if (!(n instanceof HTMLElement)) return false;
   if (n.closest('.just-added') || n.matches('[aria-live], [role="status"]')) return false;
+  // A step by step window swaps the whole step: a new view, not an addition (13 Dec).
+  if (n.closest('[data-no-flash]')) return false;
   const r = n.getBoundingClientRect();
   if (r.height < 12 || r.width < 40) return false;
   // Something that takes most of the window is a new view, not an addition to it.

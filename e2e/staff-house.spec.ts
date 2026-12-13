@@ -506,9 +506,15 @@ test('the committee links its Google Calendar; the address is checked and never 
     'href',
     'https://calendar.google.com/calendar/r/settings',
   );
+  // One step per screen (13 Dec): open it, find the calendar, then paste.
+  await expect(sheet).toContainText('Step 1 of 3');
+  await sheet.getByRole('button', { name: 'It is open' }).click();
+  await expect(sheet).toContainText('Settings for my calendars');
+  await sheet.getByRole('button', { name: 'I see it' }).click();
+  await expect(sheet).toContainText('Step 3 of 3');
   const field = sheet.getByLabel('Secret address in iCal format');
   await field.fill('https://example.test/calendar.ics');
-  await expect(sheet).toContainText('That is not the iCal address.');
+  await expect(sheet).toContainText('That is not the secret address.');
   await expect(sheet.getByRole('button', { name: 'Link', exact: true })).toBeDisabled();
   const address =
     'https://calendar.google.com/calendar/ical/test%40group.calendar.google.com/private-0123abcd/basic.ics';
